@@ -1,0 +1,16 @@
+using ImagingFlow.Gateway.Core.Domain;
+
+namespace ImagingFlow.Gateway.Persistence.Entities;
+
+public sealed class CleanupJob
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public DateTimeOffset? StartedAt { get; set; }
+
+    public DateTimeOffset? FinishedAt { get; set; }
+
+    public int DeletedCount { get; set; }
+
+    public CleanupJobStatus Status { get; set; } = CleanupJobStatus.Pending;
+}

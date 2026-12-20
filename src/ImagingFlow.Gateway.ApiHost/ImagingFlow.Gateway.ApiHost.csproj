@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Core/ImagingFlow.Gateway.Core.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Infrastructure/ImagingFlow.Gateway.Infrastructure.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Api/ImagingFlow.Gateway.Api.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Observability/ImagingFlow.Gateway.Observability.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Security/ImagingFlow.Gateway.Security.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Licensing/ImagingFlow.Gateway.Licensing.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Diagnostics/ImagingFlow.Gateway.Diagnostics.csproj" />
+  </ItemGroup>
+
+</Project>

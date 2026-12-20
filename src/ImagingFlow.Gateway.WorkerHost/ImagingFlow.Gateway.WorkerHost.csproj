@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Core/ImagingFlow.Gateway.Core.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Infrastructure/ImagingFlow.Gateway.Infrastructure.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Dicom/ImagingFlow.Gateway.Dicom.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Ingestion/ImagingFlow.Gateway.Ingestion.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Storage/ImagingFlow.Gateway.Storage.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Persistence/ImagingFlow.Gateway.Persistence.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Jobs/ImagingFlow.Gateway.Jobs.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Routing/ImagingFlow.Gateway.Routing.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Delivery/ImagingFlow.Gateway.Delivery.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Nodes/ImagingFlow.Gateway.Nodes.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Lifecycle/ImagingFlow.Gateway.Lifecycle.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Research/ImagingFlow.Gateway.Research.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Observability/ImagingFlow.Gateway.Observability.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Security/ImagingFlow.Gateway.Security.csproj" />
+  </ItemGroup>
+
+</Project>

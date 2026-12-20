@@ -1,0 +1,131 @@
+namespace ImagingFlow.Gateway.Core.Domain;
+
+public enum DicomNodeRole
+{
+    Local,
+    Remote,
+}
+
+public enum TransferJobStatus
+{
+    Pending,
+    InProgress,
+    Delivered,
+    RetryWait,
+    Failed,
+    Unknown,
+    Cancelled,
+}
+
+public enum TransferAttemptResult
+{
+    Success,
+    Failure,
+    Unknown,
+}
+
+public enum AuditOutcome
+{
+    Success,
+    Failure,
+    Denied,
+}
+
+public enum StorageVolumeKind
+{
+    Local,
+    Remote,
+}
+
+public enum StorageVolumeStatus
+{
+    Normal,
+    Warning,
+    Critical,
+    Recovery,
+    Offline,
+}
+
+public enum LocalStorageStatus
+{
+    Pending,
+    Persisted,
+    Quarantined,
+    Deleted,
+    Missing,
+}
+
+public enum ArchiveStatus
+{
+    NotArchived,
+    Pending,
+    Archived,
+    Verified,
+    Failed,
+    Restored,
+}
+
+public enum ArchiveJobStatus
+{
+    Pending,
+    Running,
+    Completed,
+    Failed,
+    Cancelled,
+}
+
+public enum ArchiveAttemptResult
+{
+    Success,
+    Failure,
+}
+
+public enum ArchiveCopyStatus
+{
+    Pending,
+    Copied,
+    Verified,
+    Failed,
+}
+
+public enum CleanupJobStatus
+{
+    Pending,
+    Running,
+    Completed,
+    Failed,
+    Cancelled,
+}
+
+public enum ExportJobStatus
+{
+    Pending,
+    Running,
+    Completed,
+    Failed,
+    Cancelled,
+}
+
+public enum ExportItemStatus
+{
+    Pending,
+    Exported,
+    Failed,
+    Blocked,
+}
+
+public enum DeidentificationProfileType
+{
+    StrictSafeHarbor,
+    LongitudinalShift,
+    Custom,
+}
+
+public enum DeidentEntityType
+{
+    Patient,
+    Study,
+    Series,
+    Sop,
+    OtherUid,
+}

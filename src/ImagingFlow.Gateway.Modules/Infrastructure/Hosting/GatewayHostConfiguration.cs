@@ -1,0 +1,69 @@
+using ImagingFlow.Gateway.Core.Configuration;
+using ImagingFlow.Gateway.Core.Hosting;
+using Microsoft.Extensions.Configuration;
+
+namespace ImagingFlow.Gateway.Infrastructure.Hosting;
+
+public static class GatewayHostConfiguration
+{
+    public const string DefaultApiListenUrl = "http://127.0.0.1:5080";
+    public const string ApiListenUrlKey = "Api:ListenUrl";
+
+    public static GatewayOptions BindGatewayOptions(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var options = new GatewayOptions();
+        configuration.GetSection(GatewayOptions.SectionName).Bind(options);
+
+        var errors = GatewayOptionsValidator.Validate(options);
+        if (errors.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Invalid Gateway configuration: {string.Join(" ", errors)}");
+        }
+
+        return options;
+    }
+
+    public static GatewayHostDescriptor CreateHostDescriptor(
+        GatewayHostRole role,
+        IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var options = BindGatewayOptions(configuration);
+
+        return role switch
+        {
+            GatewayHostRole.Api => new GatewayHostDescriptor(
+                role,
+                "ImagingFlow Gateway API",
+                options,
+                ResolveApiListenUrl(configuration)),
+            GatewayHostRole.Worker => new GatewayHostDescriptor(
+                role,
+                "ImagingFlow Gateway Worker",
+                options,
+                null),
+            _ => throw new ArgumentOutOfRangeException(nameof(role), role, "Unsupported gateway host role."),
+        };
+    }
+
+    private static Uri ResolveApiListenUrl(IConfiguration configuration)
+    {
+        var configured = configuration[ApiListenUrlKey];
+        var value = string.IsNullOrWhiteSpace(configured)
+            ? DefaultApiListenUrl
+            : configured.Trim();
+
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var listenUrl)
+            || (listenUrl.Scheme != Uri.UriSchemeHttp && listenUrl.Scheme != Uri.UriSchemeHttps))
+        {
+            throw new InvalidOperationException(
+                $"Invalid configuration '{ApiListenUrlKey}': expected an absolute http or https URL.");
+        }
+
+        return listenUrl;
+    }
+}

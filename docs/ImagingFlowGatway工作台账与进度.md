@@ -1,0 +1,374 @@
+# ImagingFlow Gateway 开发工作台账与进度
+
+**依据文档：** [ImagingFlowGatway技术方案.md](./ImagingFlowGatway技术方案.md)（V2.2）  
+**台账版本：** V1.0（基线）  
+**基线日期：** 2026-12-19  
+**当前状态：** 技术方案 V2.2 已完成；本机开发环境已就绪（.NET 10.0.405、Docker 29.10.2、Compose v5.8.1、DCMTK 3.6.6、dotnet-ef 10.0.16）；M0 进行中（M0-T1、M0-T2、M0-T3 已完成）；源码开发完成度 3/7（M0 任务）  
+**适用范围：** 开发、测试、代码审查、里程碑验收与客户试用跟踪
+
+---
+
+## 1. 进度总览
+
+### 1.1 当前进度看板
+
+| 里程碑 | 目标版本 | 状态 | 完成度 | 任务数 | 已完成 | 前置依赖 | 下一动作 |
+|---|---|---|---:|---:|---:|---|---|
+| M0 项目初始化与基础工程建设 | 0.1 | 进行中 | 43% | 7 | 3 | 仓库与开发环境准备（.NET 10 SDK、Docker、PostgreSQL、DCMTK） | 建立 Docker 开发环境与 `.env.example`（M0-T4） |
+| M1 DICOM 通信 | 0.1 | 未开始 | 0% | 6 | 0 | M0；已安装 DCMTK | 实现 C-ECHO / C-STORE 与支持矩阵 |
+| M2 可靠接收与存储容量保护 | 0.2 | 未开始 | 0% | 7 | 0 | M1 | Spool 原子写入与容量保护状态机 |
+| M3 持久化队列与路由转发 | 0.3 | 未开始 | 0% | 6 | 0 | M2 | 任务状态机与 Delivery Worker |
+| M4 管理运维与可观测性 | 0.4 | 未开始 | 0% | 5 | 0 | M3 | 认证授权、API、UI、指标与备份恢复 |
+| M4B 安全增强、TLS、授权边界与诊断包 | 0.4 | 未开始 | 0% | 5 | 0 | M4 | TLS/mTLS、License 边界、脱敏诊断包 |
+| M5 存储生命周期与远程归档（V1.1） | 1.1 | 未开始 | 0% | 7 | 0 | M2、M4B；远端存储测试环境 | StorageSyncWorker 与远端校验 |
+| M6 匿名化与科研数据筛选导出 | 0.5 | 未开始 | 0% | 9 | 0 | M3、M4、M4B | 规则表、脱敏流水线与 Fail-Closed 校验器 |
+| M7 客户试用 | 0.9 | 未开始 | 0% | 4 | 0 | M0–M6 可运行版本 | 兼容性矩阵与故障演练 |
+| M8 V1.0 发布 | 1.0 | 未开始 | 0% | 3 | 0 | M7 缺陷修复与发布准入验收 | 发布候选冻结与最终审查 |
+
+**当前总体进度：** 方案基线 100%；源码与测试 3/7（M0 任务，0/10 里程碑完成）；当前处于 **M0**（下一任务 M0-T4）。  
+**开发顺序：** M0 → M1 → M2 → M3 → M4 → M4B → M5 → M6 → M7 → M8。  
+**版本说明：** M5 的功能归属 V1.1，但按技术方案顺序在 M6 前建设；V1.0 发布验收不包含远程归档完整功能，但包含 M2 本地保留策略基础与 M6 科研导出。
+
+### 1.2 状态定义与更新规则
+
+| 状态 | 定义 |
+|---|---|
+| 未开始 | 尚未开始实现 |
+| 进行中 | 已有代码或文档产出，但任务未全部通过验证 |
+| 已完成 | 产出物齐备、单元测试通过、验证证据归档、文档更新 |
+| 阻塞 | 存在外部依赖或未解决问题，需记录阻塞原因与负责人 |
+
+- **任务完成标准（DoD）：** 代码合并主分支；单元测试覆盖正常、失败、边界路径且通过；相关集成/验证证据归档；文档与配置示例同步更新；无未处理的高危安全问题。
+- **里程碑完成标准：** 该里程碑全部任务为“已完成”；验收标准全部满足；CI 全部通过；输出 Git tag；更新本台账状态与证据链接。
+- **进度更新：** 每次提交或每日更新任务状态；缺陷修复必须附带回归测试；不得以“代码已写”代替“验证通过”。
+
+---
+
+## 2. 单元测试强制要求
+
+**总要求：所有源码必须包含完整的单元测试；没有对应单元测试的生产代码不得合并主分支。** 覆盖率是底线而非替代，禁止用无断言或空洞测试刷覆盖率。
+
+### 2.1 分层测试与执行要求
+
+| 测试类型 | 范围 | 工具/环境 | 是否依赖 DCMTK | 执行时机 |
+|---|---|---|---|---|
+| 单元测试 | 纯逻辑、状态机、规则、校验、序列化、配置绑定、权限矩阵、组件逻辑 | xUnit（后端）；Razor PageModel/ViewModel 与 i18n 资源单测（启用 UI 时）；fo-dicom + 合成 DICOM 样本；临时目录/Fake | **不依赖** | 每次 PR 必须执行 |
+| 集成测试 | PostgreSQL 迁移/并发领取、文件系统、DCMTK 互操作、TLS | Testcontainers PostgreSQL、DCMTK、临时卷 | 部分依赖（DICOM 互操作/TLS 验收） | PR 或每日流水线 |
+| 端到端/可靠性测试 | Sender → Gateway → Destination、磁盘满、进程终止、同步中断、导出续导 | DCMTK + 容器/小容量卷/故障注入 | 依赖（DCMTK 发送与接收端） | 里程碑验收与回归 |
+| 安全/性能测试 | 认证越权、日志/诊断包泄漏、吞吐与延迟基准 | 自动化脚本与可复现环境 | 视用例而定 | M4/M4B/M7/M8 |
+
+### 2.2 覆盖率与质量门槛
+
+| 范围 | 最低要求 | 说明 |
+|---|---|---|
+| 核心安全模块：`Storage.CapacityProtection`、`Research.Deidentification`、`DeidentificationValidator`、清理判定、`Routing.Engine`、任务状态迁移、远端校验判定 | 行覆盖率 ≥ 90%，分支覆盖率 ≥ 90% | 必须先覆盖失败/拒绝/中断路径，尤其是 fail-closed 与“不虚假成功”逻辑 |
+| 其他后端业务模块 | 行覆盖率 ≥ 80% | API 校验、配置、备份恢复、观测指标等 |
+| Admin UI（如启用） | 关键交互与纯逻辑组件单元测试覆盖 | 不得只做手工点击验证；Razor PageModel/ViewModel 与 i18n 资源键完整性纳入 xUnit |
+| 所有模块 | 正常路径 + 失败路径 + 边界值测试齐全 | 每个公开行为必须有明确断言；不得依赖真实患者数据 |
+
+**必须单测的核心场景：**
+1. 存储容量阈值：百分比与绝对容量任一触发、Normal/Warning/Critical/Recovery 全部状态迁移与滞回。
+2. 容量预留：并发原子预留、失败/取消释放、未知大小分块增量检查、超过 `MaxObjectSize`、卷锁约束。
+3. Spool 与持久化：原子写入、路径穿越防护、孤儿文件/隔离区分类、数据库失败不返回成功。
+4. 路由与重试：规则优先级、冲突、无路由、多目标、错误分类、退避上限、UNKNOWN、Dead Letter。
+5. 清理保护：无归档不清理、未达保留期不清理、远端校验失败不清理、清理记录先持久化。
+6. 脱敏流水线：每种标签动作、递归嵌套序列、私有标签、File Meta、Group Length、年龄 > 89 泛化、严格/纵向日期模式、全量 UID 重映射。
+7. Fail-Closed 校验器：6 项检查的正向与负向用例（声明、残留、Canary、UID 拓扑、烧录、完整性），Canary 命中必须阻断。
+8. 导出：筛选计数、快照冻结、manifest/report 字段、无 PHI、幂等续导、导出区容量保护。
+9. 安全与授权：未认证/越权矩阵、License 不门控核心安全能力、诊断包脱敏规则。
+10. TLS/License：证书校验失败与轮换、签名/过期校验、功能与许可边界。
+
+---
+
+## 3. 外部依赖安装与使用决策
+
+### 3.1 DCMTK 明确结论
+
+| 环境 | 是否需要 DCMTK | 用途与说明 |
+|---|---|---|
+| 开发机（Linux / WSL2 / Docker） | **需要** | 从 M0 起执行 C-ECHO、C-STORE 双向互操作、拒绝状态码与故障验证 |
+| CI 流水线（互操作/端到端 Job） | **需要** | 运行 DCMTK 互操作与验收测试；建议在 CI 镜像中预装并锁定版本 |
+| 单元测试 | **不需要** | 单元测试使用 fo-dicom 与合成 DICOM 样本（`tests/Fixtures`），保证快速隔离 |
+| 生产部署环境 | **不需要** | Gateway 运行时只依赖 .NET/fo-dicom/PostgreSQL，不依赖 DCMTK |
+
+**结论：** DCMTK 是**开发、测试与验收阶段的必需外部验证工具**，不是运行时依赖；不安装 DCMTK 将无法完成 M0 最小闭环、M1 双向互通、M2 拒绝状态码识别、M3 转发目标验证及 M7 第三方互操作证据。
+
+### 3.2 安装与版本锁定
+
+- Linux（Ubuntu/Debian 开发机或 CI）：安装 `dcmtk` 软件包（提供 `storescu`、`storescp`、`echoscu`、`dcmdump`、`dcm2json`、`dcmodify` 等）：`sudo apt-get update && sudo apt-get install -y dcmtk`。
+- 安装后验证：`storescu --version`、`storescp --version`、`echoscu --version`，并在测试报告中记录版本号。
+- CI：将 DCMTK 安装写入互操作测试 Job 或固定基础镜像，并在测试报告中记录 `storescu --version` 输出。
+- Windows 开发环境：推荐 WSL2 或 Docker 中运行 DCMTK，避免与生产环境行为不一致。
+- 必须使用的工具：`storescu`、`storescp`、`echoscu`；`dcmdump` 用于人工排查与测试证据核对；`dcmdump`/`dcm2json` 不用于替代自动化断言。
+- **`echoscp` 说明：** Ubuntu `dcmtk` 3.6.6 软件包不包含独立的 `echoscp` 可执行文件；实测 `storescp` 可正常响应 C-ECHO（`echoscu` 返回退出码 0，`storescp` 日志出现 `Received Echo Request`），因此 C-ECHO 接收端统一使用 `storescp`，不额外构建 `echoscp`。
+
+**本机开发环境验证记录（2026-12-20）：**
+
+| 依赖 | 验证结果 | 说明 |
+|---|---|---|
+| DCMTK | 已安装 `3.6.6-5ubuntu0.1~esm3`（`storescu`/`storescp`/`echoscu` 均为 v3.6.6；`dcmdump`、`dcm2json`、`dcmconv`、`dcmodify` 可用） | 已实测 `echoscu` → `storescp`（C-ECHO）成功 |
+| .NET SDK | 已安装 `10.0.405`（另有 `8.0.428`） | 项目锁定使用 .NET 10 SDK |
+| Docker / Docker Compose | `Docker 29.10.2` / `Compose v5.8.1` | 用于本地 PostgreSQL 16+ 与 Testcontainers |
+| dotnet-ef | 已安装 `10.0.16`（`~/.dotnet/tools/dotnet-ef`） | 与 EF Core 10.0.16 锁定一致；用于迁移创建与更新 |
+| Python 3 | 可用 | 仅用于后续 CI 生成合成 DICOM 测试样本，不用于运行时或脱敏流水线 |
+
+### 3.3 各阶段 DCMTK 使用范围
+
+| 里程碑 | 是否使用 | 具体验证 |
+|---|---|---|
+| M0 | 是 | DCMTK `storescu` → Gateway → DCMTK `storescp` 最小闭环，比较 UID/大小/SHA-256 |
+| M1 | 是 | C-ECHO/C-STORE 双向；不支持的 SOP Class / Transfer Syntax；老旧传输语法与宽容模式 |
+| M2 | 是 | `storescu` 在容量 Critical/拒绝场景能识别 Failure 状态；验证 `0xA700` 阶段行为 |
+| M3 | 是 | DCMTK `storescp` 作为转发目标；目标离线/恢复/重启场景 |
+| M4/M4B | 是（回归） | 转发与通信回归；TLS 场景按证书配置验证 |
+| M5 | 是（回归） | 归档恢复对象可重新进入转发并到达 DCMTK 目标 |
+| M6 | 否（单测）/可选（证据） | 单测用 fo-dicom 合成样本；可用 `dcmdump` 辅助核对导出文件（不替代校验器） |
+| M7 | 是 | DCMTK 作为至少两种独立 DICOM 实现之一，与客户 PACS/设备建立兼容性矩阵 |
+| M8 | 是（回归） | 发布候选运行核心互操作回归测试 |
+
+### 3.4 验证证据要求
+
+每个使用 DCMTK 的验收项必须归档：DCMTK 版本与命令、发送/接收端日志、C-ECHO/C-STORE 状态码、对象 UID/文件大小/SHA-256 对比结果、失败注入条件与结果。测试脚本放在 `scripts/test/`，测试说明放入 `docs/test-plan.md` 或对应测试报告。
+
+### 3.5 PostgreSQL（Pgsql）安装与使用决策
+
+| 环境 | 是否需要 PostgreSQL | 用途与说明 |
+|---|---|---|
+| 开发机 | **需要（推荐 Docker）** | 运行本地 Gateway、EF Core 迁移与调试；使用 PostgreSQL 16+；通过 Docker Compose 启动，不强制宿主机原生安装 |
+| CI | **集成测试需要（Testcontainers）** | Testcontainers PostgreSQL 自动拉取受控版本；要求 CI 具备 Docker 运行能力；无需提前在 CI 主机安装 PostgreSQL 服务 |
+| 单元测试 | **不需要** | 仓储/数据访问通过接口抽象与 Fake 测试；纯逻辑不连接数据库；EF Core 模型配置单测不连库 |
+| 生产环境 | **需要** | Gateway V1.0 唯一任务与元数据存储；客户部署或托管 PostgreSQL 16+；使用最小权限账号与受控连接字符串 |
+
+**结论：** PostgreSQL 16+ 是运行时必需组件；开发与 CI 通过 Docker/Testcontainers 提供，开发机不强制宿主机原生安装；单元测试阶段不连接数据库。
+
+**准备与验证：**
+
+- Docker / Docker Compose：用于本地 PostgreSQL（启用 pgcrypto 等所需扩展按迁移脚本确认）与容器化应用。
+- .NET 10 SDK 与 `dotnet-ef` 工具（`dotnet tool install --global dotnet-ef`，版本与 EF Core 锁定一致）。
+- 版本锁定为 PostgreSQL 16+；连接字符串通过环境变量/Secret 注入，禁止提交密码。
+- 验证：`docker compose up -d postgres` 后执行迁移成功；Testcontainers 集成测试通过；`OPS-001/002` 备份恢复与迁移测试通过。
+- **不保留 SQLite 或其他数据库降级路径**（技术方案已冻结 PostgreSQL 为唯一任务与元数据存储）。
+
+### 3.6 其他开发依赖（.NET SDK、Docker、EF 工具）
+
+| 依赖 | 版本/要求 | 使用范围 | 验证方式 |
+|---|---|---|---|
+| .NET 10 SDK | 与项目锁定版本一致 | 全阶段 | `dotnet --info` 与 CI 版本一致 |
+| Docker / Docker Compose | 支持 Testcontainers 与开发环境 | M0 起本地开发、CI 集成测试、部署演练 | 一键启动 PostgreSQL 与 Gateway；CI 容器 Job 通过 |
+| dotnet-ef | 与 EF Core 版本一致 | 迁移创建、更新与测试 | `dotnet ef migrations list` 成功 |
+| DCMTK | 锁定版本（本机 3.6.6） | 互操作/端到端验证（见 3.1–3.4） | `storescu --version` 记录到测试报告 |
+
+---
+
+## 4. 工作台账（按里程碑）
+
+### 4.1 M0 — 项目初始化与基础工程建设
+
+**目标版本：** 0.1  
+**前置依赖：** 无（开发环境准备；本机 DCMTK 3.6.6、.NET 10 SDK、Docker、dotnet-ef 10.0.16 已就绪）  
+**状态：** 进行中（M0-T1、M0-T2、M0-T3 已完成）
+
+| 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
+|---|---|---|---|---|---|
+| M0-T1 | 创建 .NET 10 Solution，划分模块化架构（Core/Dicom/Storage/Jobs/Routing/Delivery/Api/Worker/Infrastructure），建立 API Host 与 Worker Host | 解决方案与模块骨架；Host 启动配置；Directory.Build.props；Nullable/分析器/EditorConfig | `dotnet build` 零警告；Host 启动检查；模块依赖规则检查；CI 通过 | 配置绑定、模块边界/依赖规则、Host 配置构建单测 | 已完成 |
+| M0-T2 | 配置 PostgreSQL、EF Core、Npgsql 与初始迁移；包含存储生命周期、归档、科研导出预留实体（空表）；建立只向前兼容迁移规范与升级测试 | DbContext、初始迁移、实体配置、迁移测试工具；升级测试报告 | Testcontainers PostgreSQL 干净库迁移成功；迁移升级测试通过；Schema 覆盖核心与预留实体 | 实体配置/模型映射单测；迁移脚本与升级逻辑测试（PG 集成测试配套） | 已完成 |
+| M0-T3 | 集成 fo-dicom 并锁定版本；集成 fo-dicom.Codecs（Efferent Health 跨平台编解码器）并锁定配套版本；建立合成 DICOM 测试样本与测试数据规范 | 包引用与版本锁；Synthetic DICOM fixture 生成器；测试数据说明 | 合成样本可被 fo-dicom 解析/保存；版本锁定检查；无真实患者数据 | UID/Transfer Syntax 校验、Dataset/File Meta 读写、样本生成器单测 | 已完成 |
+| M0-T4 | 建立 Docker 开发环境（PostgreSQL + Gateway 容器），编写 `.env.example` | Dockerfile、docker-compose、健康检查配置、环境变量模板 | Linux/Docker 一键启动；健康检查通过；干净环境复现 | 配置解析与环境变量校验单测；启动配置失败路径测试 | 未开始 |
+| M0-T5 | 配置 GitHub Actions：构建、单元测试、集成测试、静态检查、覆盖率门槛与代码质量门禁 | CI 工作流；测试报告/覆盖率报告；分支保护说明 | PR 自动构建并执行全部测试；失败或覆盖率不达标阻断合并 | 保证 CI 执行单测与覆盖率门禁（脚本/配置检查） | 未开始 |
+| M0-T6 | 实现最小端到端闭环：C-STORE 接收 → 落盘 → 路由任务 → C-STORE 转发 | 最小闭环代码；集成测试报告；DCMTK 双端验证报告 | DCMTK `storescu` → Gateway → DCMTK `storescp`；对象 UID/大小/SHA-256 一致；无虚假成功 | Spool 原子写入、哈希工具、最小任务生成/状态流转、错误路径单测 | 未开始 |
+| M0-T7 | 建立仓库与开发规范文档：README、CONTRIBUTING、SECURITY、LICENSE、日志/错误码规范、DCMTK 安装说明 | 文档与模板；日志字段与错误码规范；DCMTK 安装文档 | 文档评审通过；`.env.example` 无秘密；GitHub 公共仓库规则检查 | 不需要业务单测；配置示例/文档校验脚本测试 | 未开始 |
+
+**里程碑交付物：** 解决方案与模块骨架；初始迁移（核心+预留实体）；Docker Compose；CI 工作流；最小闭环 DCMTK 集成测试报告；仓库文档。  
+**里程碑验收：** 技术方案 10 节 M0 验收标准全部满足；所有任务单元测试通过；CI 绿灯。
+
+### 4.2 M1 — DICOM 通信
+
+**目标版本：** 0.1  
+**前置依赖：** M0；DCMTK 已安装  
+**状态：** 未开始
+
+| 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
+|---|---|---|---|---|---|
+| M1-T1 | 本地 AE 配置、远端节点注册与校验、基础节点配置/校验 API | `Dicom.Communication`、`Nodes.Registry` 模块；节点配置/校验 API（基础） | API 校验合法/非法 AE、端口、主机；配置持久化与查询正确 | AE Title/端口/host 校验、重复节点、非法配置拒绝、序列化单测 | 未开始 |
+| M1-T2 | 实现 C-ECHO SCP/SCU | C-ECHO SCP/SCU 代码与配置 | DCMTK `echoscu` 验证 Gateway 作为 C-ECHO SCP；DCMTK `storescp`（替代 `echoscp`，可响应 C-ECHO）验证 Gateway 作为 C-ECHO SCU；超时/拒绝路径明确 | 状态码映射、超时配置、Association 参数构造单测 | 未开始 |
+| M1-T3 | 实现 C-STORE SCP/SCU 协议层 | C-STORE SCP/SCU 协议实现；DICOM 错误码映射 | DCMTK `storescu`/`storescp` 双向发送成功；不支持的 SOP Class/Presentation Context 有明确结果 | 状态码映射、SOP Class/Transfer Syntax 校验、请求处理分支单测 | 未开始 |
+| M1-T4 | Association 协商、超时、并发与资源限制、拒绝与失败状态码映射 | 协商与资源限制实现；状态码与异常处理规范 | DICOM-001~005：合法收发、不支持 SOP Class/Transfer Syntax 明确拒绝，无虚假成功 | 协商结果判定、并发/超时配置、失败响应映射单测 | 未开始 |
+| M1-T5 | SOP Class / Transfer Syntax 支持矩阵；老旧设备兼容范围（Implicit VR LE、Explicit VR LE、JPEG Lossless 等）与宽容解析模式（默认关闭、按节点/来源限定并审计） | 支持矩阵文档；兼容模式配置与审计事件 | COMPAT-001：各传输语法按矩阵接收或明确拒绝；宽容模式默认关闭；启用仅限指定节点且可审计 | 传输语法白名单/矩阵、宽容模式默认值/作用域/审计事件单测 | 未开始 |
+| M1-T6 | 结构化日志、错误码规范落地、镜像更新与 M1 协议集成测试报告 | 日志与错误码实现；DICOM 支持矩阵文档；DCMTK + fo-dicom 集成测试报告；Docker 镜像 | fo-dicom 与 DCMTK 双向集成测试通过；测试报告归档；异常路径无虚假成功 | 日志字段/脱敏、错误码映射、日志关联 ID 单测 | 未开始 |
+
+**里程碑交付物：** `Dicom.Communication`、`Nodes.Registry`；节点配置与校验 API；DICOM 支持矩阵（含老旧语法与宽容模式）；协议集成测试报告；部署镜像。  
+**里程碑验收：** 独立 DICOM 工具可完成 C-ECHO、C-STORE 双向；不支持上下文明确结果；所有单元测试与协议测试通过。
+
+### 4.3 M2 — 可靠接收与存储容量保护
+
+**目标版本：** 0.2  
+**前置依赖：** M1  
+**状态：** 未开始
+
+| 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
+|---|---|---|---|---|---|
+| M2-T1 | Spool 目录布局与原子写入；临时文件、隔离区、启动扫描与孤儿文件恢复；路径安全 | `Storage.Spool` 模块；Spool 布局与目录权限；启动扫描报告 | 写入 temp → fsync → 原子 rename；进程中断后可恢复/隔离；路径穿越被拒绝 | 原子写入/rename 逻辑、路径生成与穿越防护、扫描分类、异常清理单测 | 未开始 |
+| M2-T2 | DICOM 元数据提取与校验（UID/SOP Class/Transfer Syntax）、SHA-256；对象与存储实体持久化（`dicom_object`、`storage_volume`、`storage_object`） | `Ingestion.Validator`；EF Core 存储实体迁移；对象元数据记录 | DICOM-002；对象落盘后记录 PERSISTED；哈希与文件一致；DB 失败不返回成功 | 元数据提取、UID/TS 校验、哈希计算、状态字段计算单测 | 未开始 |
+| M2-T3 | StorageMonitorService：10 秒刷新；Warning 20%、Critical 10%、Minimum Free Space、Emergency Reserve；启动首次采样 | `StorageMonitorService`；容量快照与采集指标 | 阈值触发与状态查询 API 正确；磁盘采样与配置变更生效 | 阈值判定（百分比/绝对容量任一触发）、状态计算、配置边界单测 | 未开始 |
+| M2-T4 | Admission Control 原子预留/核销/释放：`MaxObjectSize` 上限、初始预留、分块写入增量检查、卷级排他锁、并发控制 | Admission Control 与 Reservation 模块；容量拒绝/预留/核销记录 | STO-003/004/006：并发不超额、失败释放、未知大小/大对象不超额、卷锁冲突拒绝；进程重启重建 | 并发预留原子性（逻辑/锁）、释放路径、增量核销、上限与边界、卷锁状态单测；PG/文件集成测试配套 | 未开始 |
+| M2-T5 | C-STORE 容量拒绝状态码与阶段行为（含 `0xA700`）；发送端识别验证 | 拒绝状态码映射；DCMTK `storescu` 识别验证记录 | STO-001/006；DCMTK 能正确识别 Failure；拒绝不留成功记录与临时文件 | 状态码阶段映射、拒绝路径、临时文件清理单测 | 未开始 |
+| M2-T6 | Normal/Warning/Critical/Recovery 滞回状态机；存储保护事件日志与 API | 存储保护状态机；事件日志；`/storage/status`、`/storage/events`、`/storage/policies` API | STO-002/005/007；状态变化、拒绝原因、阈值与时间戳可查询；滞回正确 | 全部状态迁移、滞回边界、重复事件/并发更新单测 | 未开始 |
+| M2-T7 | 保留策略评估、清理候选计算与 dry-run 审计；实现清理红线（无已验证远端副本默认不自动清理） | `Lifecycle.Retention` 模块；清理候选与 dry-run 记录；策略 API | LIFE-001/002/005；无归档不自动删除；保留期/转发状态不符不清理；审计可查 | 保留期计算、转发状态门禁、清理红线判定、dry-run 记录单测 | 未开始 |
+
+**里程碑交付物：** `Storage.Spool`、`Storage.CapacityProtection`、`Ingestion.Validator`、`Lifecycle.Retention`；存储实体迁移；存储状态/事件/策略/清理 API；STO-001~007、REC-001~004、LIFE-001/002/005 测试报告；RAID 部署与容量规划文档；部署包。  
+**里程碑验收：** 空间不足明确 Failure 且无成功记录；并发不超额；失败释放；滞回正确；成功响应严格建立在落盘+DB 提交；无归档默认不自动删除；DCMTK 正确识别拒绝结果。
+
+### 4.4 M3 — 持久化队列与路由转发
+
+**目标版本：** 0.3  
+**前置依赖：** M2  
+**状态：** 未开始
+
+| 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
+|---|---|---|---|---|---|
+| M3-T1 | `transfer_job`/`transfer_attempt` 状态机与统一状态迁移服务；任务与路由实体迁移 | `Data.Persistence`；任务/尝试实体；统一状态迁移服务 | 合法迁移成功、非法迁移拒绝；状态迁移记录可追踪；迁移测试通过 | 全部状态迁移矩阵、非法迁移抛出/拒绝、重复迁移幂等/审计单测 | 未开始 |
+| M3-T2 | Queue Scheduler 原子领取（PostgreSQL 并发安全或租约） | Scheduler 与领取逻辑 | 多 Worker 并发领取不重复；崩溃/超时后任务可回收；DB 集成测试 | 领取/续租/释放逻辑（仓储抽象）、时间边界单测；PG 并发集成测试 | 未开始 |
+| M3-T3 | Delivery Worker（C-STORE SCU）；错误分类（可恢复/永久/UNKNOWN）；指数退避+抖动、最大尝试、Dead Letter | `Delivery.Worker`；错误分类与重试策略；Dead Letter 状态 | SEND-001~004、REC-001；目标离线进入 RETRY_WAIT、永久错误 FAILED、UNKNOWN 可重试、人工重试生成新尝试 | 错误分类、退避时间与抖动边界、最大尝试、Dead Letter 转换、UNKNOWN 处理单测 | 未开始 |
+| M3-T4 | 人工重试/暂停/恢复；崩溃恢复与启动 reconciliation | 任务操作 API/服务；启动恢复逻辑；恢复报告 | REC-001~003；进程终止重启后任务恢复；孤儿文件/缺失对象正确处理 | reconciliation 分类、重试/暂停/恢复权限与状态前置条件单测 | 未开始 |
+| M3-T5 | Routing Engine：来源 AE、SOP Class、Modality、Study Description、目标、默认规则；优先级、冲突、多目标、`NO_ROUTE`、决策持久化与审计 | `Routing.Engine`；路由决策记录；路由规则与运维文档 | ROUTE-001~003；冲突按优先级决策；无匹配进入 NO_ROUTE 不丢弃；多目标独立任务；决策不被后续规则修改篡改 | 条件匹配（大小写/缺失值）、优先级/冲突、无路由、多目标拆分、决策快照单测 | 未开始 |
+| M3-T6 | 任务查询/重试/取消 API；端到端与可靠性测试报告（含 DCMTK 目标） | 任务查询/重试/取消 API；INT-001 等测试报告；部署包 | 端到端 Sender → Gateway → DCMTK 目标；多目标部分失败可观察；对象完整性校验通过 | API 校验与错误映射、取消/重试状态检查单测 | 未开始 |
+
+**里程碑交付物：** `Data.Persistence`、`Routing.Engine`、`Delivery.Worker`；任务与路由实体迁移；任务 API；ROUTE-001~003、SEND-001~004、REC-001~003、INT-001 测试报告；路由运维文档；部署包。  
+**里程碑验收：** 目标离线不丢任务并恢复后自动完成；重启可恢复；路由所有冲突/无匹配/多目标用例通过；历史决策不被修改。
+
+### 4.5 M4 — 管理运维与可观测性
+
+**目标版本：** 0.4  
+**前置依赖：** M3  
+**状态：** 未开始
+
+| 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
+|---|---|---|---|---|---|
+| M4-T1 | API 认证、角色权限（管理员/只读/审计等）与审计事件 | `Management.Api`、`Auth` 模块；认证授权策略；审计记录 | SEC-001~003；未认证拒绝、只读不能写、关键操作可审计；日志不含 PHI/秘密 | 认证/授权矩阵、角色越权、审计字段、密码/令牌处理单测 | 未开始 |
+| M4-T2 | 节点、路由、对象、任务、存储 API 完整化；OpenAPI 文档与统一错误响应 | 完整管理 API；OpenAPI 文档；错误响应规范 | API 契约测试通过；输入校验与错误码一致；UI/API 数据一致 | API 参数校验、错误码映射、分页/过滤/查询转换单测 | 未开始 |
+| M4-T3 | Admin UI（Razor Pages + HTMX + Alpine.js + Tailwind CSS，Cookie 认证，无 npm 构建链）：Dashboard、Nodes、Routing、Transfers、Objects、Storage & Archive、Logs & Audit、Settings；界面国际化（中文/英文/西班牙语，默认跟随浏览器语言并可切换持久化） | `Admin.UI` 页面（`_Layout.cshtml`、Razor Pages、HTMX/Alpine.js 静态资源、预编译 Tailwind CSS）；i18n 资源文件（zh-CN/en/es） | UI 与数据库状态一致；关键路径可操作；`dotnet build` 零警告；三种语言切换与文案完整性检查通过 | Razor PageModel/ViewModel 逻辑、i18n 资源键完整性与语言切换逻辑单测 | 未开始 |
+| M4-T4 | 指标（队列、成功率、延迟、磁盘容量与趋势、预留）、健康检查与告警；结构化日志完善 | `Observability` 模块；健康检查/指标端点；告警事件 | 指标可查询且与任务/磁盘数据一致；健康检查反映 DB/Spool/监听状态；告警触发验证 | 指标计算器、健康状态聚合、标签/基数限制、日志关联单测 | 未开始 |
+| M4-T5 | 配置导入导出；备份恢复（配置、数据库与关键元数据）；Linux systemd 原生部署与升级/回滚/备份恢复文档 | `Backup.Restore` 模块；systemd 单元；部署/运维/备份恢复文档 | OPS-001/002；干净环境安装、备份、恢复到干净环境验证；升级迁移成功 | 配置导入导出校验、备份清单/校验、恢复前置检查、版本兼容判定单测 | 未开始 |
+
+**里程碑交付物：** `Management.Api`、`Auth`、`Admin.UI`、`Observability`、`Backup.Restore`；OpenAPI；管理界面（Razor Pages 页面、HTMX/Alpine.js 静态资源、预编译 Tailwind CSS、i18n 资源文件）；SEC-001~003、OPS-001~002 测试报告；Linux 原生部署包、systemd 单元与升级/回滚/备份恢复文档。  
+**里程碑验收：** 认证授权与审计正确；UI/DB 一致；干净机器完成部署、备份与恢复演练；无高危安全问题。  
+**说明：** TLS、License 与诊断包在 M4B 交付，不在 M4 验收范围。
+
+### 4.6 M4B — 安全增强、TLS、授权边界与诊断包
+
+**目标版本：** 0.4  
+**前置依赖：** M4  
+**状态：** 未开始
+
+| 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
+|---|---|---|---|---|---|
+| M4B-T1 | DICOM TLS 1.2/1.3、可选 mTLS、证书验证、证书轮换/热加载；自签名/指纹白名单受控并告警 | `Security.Tls` 模块；TLS 配置与证书管理；轮换流程文档 | TLS-001：合法证书成功；不匹配/过期拒绝并告警；轮换后热加载生效且不跳过验证 | TLS 配置校验、证书验证失败、轮换加载状态、白名单限制单测 | 未开始 |
+| M4B-T2 | 管理 API HTTPS 配置与证书管理 | 管理 HTTPS 配置与运维文档 | HTTPS 启动与证书错误处理验证；默认不暴露公网配置检查 | HTTPS 配置绑定与非法配置拒绝单测 | 未开始 |
+| M4B-T3 | Ed25519 离线 License 验签、状态展示、过期处理；明确授权边界（不门控核心安全能力） | `Licensing` 模块；License 授权边界与离线激活文档 | SEC-005：License 过期/无效时容量保护、持久化成功语义、Verified-before-Cleanup、脱敏 Fail-Closed 校验仍生效 | Ed25519 签名校验、过期/篡改、功能开关矩阵（核心能力不受限）单测 | 未开始 |
+| M4B-T4 | 脱敏诊断包：配置结构、错误码、版本、健康状态、脱敏日志摘要；自动执行 PHI/秘密扫描 | `Diagnostics` 模块；诊断包规范；脱敏测试报告 | SEC-004：诊断包不含 PHI、原始 UID、令牌、私钥与连接凭据；导出前扫描命中则阻断 | 脱敏规则（姓名/ID/UID/令牌/私钥/路径凭据）、扫描阻断、包内容白名单单测 | 未开始 |
+| M4B-T5 | 安全基线检查、依赖漏洞扫描、安全审查清单 | 安全审查清单；漏洞扫描报告；依赖与许可证说明 | 高危漏洞清零或有处置记录；安全检查项全部验证；CI 集成扫描 | 安全配置检查规则、依赖清单解析/策略校验单测 | 未开始 |
+
+**里程碑交付物：** `Security.Tls`、`Licensing`、`Diagnostics`；TLS/证书与轮换文档；License 边界与离线激活文档；诊断包规范与脱敏测试报告；安全审查清单。  
+**里程碑验收：** 证书不匹配/过期拒绝与轮换通过；License 不门控核心安全能力；诊断包脱敏扫描通过；TLS-001、SEC-004、SEC-005 通过。
+
+### 4.7 M5 — 存储生命周期与远程归档（V1.1；M2 已交付本地保留策略基础）
+
+**目标版本：** 1.1（按建设顺序在 M6 前开发）  
+**前置依赖：** M2、M4B；可用的远端存储测试环境（SMB/NFS 或 SFTP）  
+**状态：** 未开始
+
+| 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
+|---|---|---|---|---|---|
+| M5-T1 | `StorageSyncWorker` 独立服务与默认关闭开关；03:00–06:00 本地时区窗口；06:00 优雅停止（不启动新任务，当前文件完成或安全中断） | `Lifecycle.Sync` Worker；窗口与默认关闭配置；优雅停止逻辑 | LIFE-006：窗口外不启动；06:00 边界行为正确；默认配置同步不启用 | 窗口时间计算（本地时区/闰秒/边界）、默认开关、优雅停止状态、续传判定单测 | 未开始 |
+| M5-T2 | `archive_job`/`archive_attempt`/`archive_copy` 实体与迁移；分块传输、失败重试与断点续传 | 归档实体与迁移；分块传输/重试/续传实现 | 迁移测试；中断后下个窗口续传/重试；尝试记录完整 | 分块偏移/续传状态、重试退避、归档任务状态迁移单测 | 未开始 |
+| M5-T3 | 远程存储协议实现（SMB/NFS 或 SFTP 先实现一种）；路径、权限、容量检查 | 远程存储适配器；配置与权限检查；远程存储配置文档 | 连接成功/失败、权限不足、容量不足、路径非法均有明确结果 | 适配器参数校验、错误分类、路径/目标校验（Fake 传输）单测 | 未开始 |
+| M5-T4 | 远端大小 + SHA-256 校验；仅验证通过后更新归档状态 | 校验逻辑；`archive_copy` 校验状态；校验失败告警 | LIFE-004：校验失败/中断保留本地并告警；不伪造归档成功 | 校验比较（大小/哈希）、失败不更新 ARCHIVED、状态迁移单测 | 未开始 |
+| M5-T5 | 清理与归档状态联动；远端校验通过后启用受保护自动清理；清理记录先持久化；无归档默认禁止清理 | 清理联动逻辑；清理记录；告警与审计 | LIFE-003/004：仅已验证副本可清理；先持久化清理记录再删本地；删除失败不丢状态；LIFE-001/002/005 回归 | Verified-before-Cleanup 门禁、清理记录顺序、失败保护、并发状态单测 | 未开始 |
+| M5-T6 | 按 Study/Series 归档恢复与完整性校验；恢复后进入本地管理与转发流程；审计 | 恢复服务与 API；完整性与审计记录 | LIFE-007：恢复文件完整性通过；可重新转发至 DCMTK 目标；恢复操作审计 | 恢复选择、完整性校验、状态重置与幂等、审计字段单测 | 未开始 |
+| M5-T7 | 归档/恢复 API 与 UI；同步与恢复运维文档；生命周期测试报告 | 归档/恢复 API 与 UI；运维文档；LIFE-003/004/006/007 测试报告 | 端到端同步、失败、中断、恢复演练通过；UI 状态与 DB 一致 | API 校验/错误映射与 UI 状态逻辑单测 | 未开始 |
+
+**里程碑交付物：** `Lifecycle.Sync` 模块；归档实体迁移；归档任务/副本查询/恢复 API 与 UI；LIFE-003/004/006/007 测试报告；同步与恢复运维文档、远程存储配置文档。  
+**里程碑验收：** 远端校验通过前绝不删除本地唯一副本；校验失败保留并告警；窗口结束安全停止；恢复完整性一致且可重新进入转发流程；默认关闭同步、无归档不自动清理。
+
+### 4.8 M6 — 匿名化与科研数据筛选导出
+
+**目标版本：** 0.5（V1.0 必须交付）  
+**前置依赖：** M3、M4、M4B  
+**状态：** 未开始
+
+| 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
+|---|---|---|---|---|---|
+| M6-T1 | 科研筛选条件模型、预览计数与预估容量、隔离/缺失对象排除、选择快照冻结、数量/容量上限、审计 | `Research.Filter` 模块；`research_query` 实体与 API；筛选预览 | EXP-001：Study/Series/Object 计数与预估容量正确；排除隔离/缺失；预览无原始 PHI；快照可复现 | 条件组合过滤、计数/容量汇总、排除规则、快照冻结与上限校验、预览脱敏输出单测 | 未开始 |
+| M6-T2 | 版本化匿名化 Profile 与声明式标签动作表（PS3.15 Annex E + HIPAA Safe Harbor 18 类标识）；模式 `strict_safe_harbor`/`longitudinal_shift`/`custom`；Retain 选项默认关闭；规则快照哈希 | `deidentification_profile`、JSON 规则表、Profile API、规则版本与快照哈希 | 规则表加载/校验；默认严格模式；未知标签默认移除；Profile 模式与选项记录；快照可复算 | 规则表解析/校验、动作表完整性、模式默认值、选项组合、未知标签策略、快照哈希确定性单测 | 未开始 |
+| M6-T3 | 基于 fo-dicom 的 `DeidentificationPipeline`：标签动作矩阵、递归嵌套序列、私有标签/Private Creator、File Meta 更新（含 `MediaStorageSOPInstanceUID`/`SourceApplicationEntityTitle`/PrivateInformation）、Group Length、年龄 > 89 泛化、严格/纵向日期、全量 UI VR UID 重映射（排除 SOPClass/TransferSyntax/ImplementationClassUID）、保持 Pixel Data 与 Transfer Syntax、只读源文件、临时文件+fsync+rename | `Research.Deidentification` 模块；`DeidentificationPipeline`；UID 映射与输出实现；源文件不可变证明 | DEID-001~011：无残留标识、递归清理、File Meta 合法、年龄泛化、日期模式正确、UID 一致、原始文件哈希不变 | 每种动作/每个标签规则、深层嵌套序列、私有标签、File Meta、Group Length、年龄解析/阈值、日期偏移 HMAC 确定性/时区边界、UID 映射（排除安全 UID/引用一致）、源文件只读与原子写入单测 | 未开始 |
+| M6-T4 | 敏感映射表 `deident_mapping` 加密/受限存储、独立权限、访问审计；重标识能力独立授权（如提供）；匿名患者键派生密钥管理 | 映射表存储与加解密实现；访问控制；密钥管理说明；审计事件 | DEID-006：未授权访问映射表/重标识被拒绝并审计；映射不进入导出包/清单/报告 | 加解密/密钥隔离（测试密钥）、访问授权矩阵、映射按原始 UID 值索引、重标识授权校验单测 | 未开始 |
+| M6-T5 | 导出任务状态机、导出区写入与目录组织、容量预留与 Spool 保护联动（Critical 暂停）、`manifest.csv` 与 `deidentification-report.json` 标准格式、文件/包级 SHA-256、断点续导与幂等、可选 ZIP | `Research.Export` 模块；`export_job`/`export_item`；manifest/report 生成器；导出任务 API | EXP-002~006：导出对象匿名化；manifest 与文件哈希一致；断点续导幂等；导出区容量不足暂停不影响 Spool；报告无 PHI 且与清单一致 | 导出状态迁移、容量预留/暂停判定、manifest/report 序列化与字段完整、无 PHI 输出、哈希计算、续导幂等、导出区清理保护单测 | 未开始 |
+| M6-T6 | 独立 Fail-Closed 校验器 `DeidentificationValidator`：回读磁盘文件执行 6 项检查（声明、残留、Canary、UID 合法性与拓扑、烧录、文件完整性）；失败标记 FAILED/隔离且不进入交付 | 校验器实现；校验错误码；校验报告字段；失败隔离逻辑 | DEID-004/007~011、EXP-005：每项检查的正向/负向用例通过；Canary 命中阻断；失败对象不进入 manifest/包；错误码不含原始 PHI | 6 项检查各自正/负用例、Canary 字符串 VR 范围与排除 Pixel/bulk、UID 格式/拓扑/无原 UID、声明与 DeidentificationMethod 校验、失败阻断单测 | 未开始 |
+| M6-T7 | 像素烧录策略：`BurnedInAnnotation=YES` 默认阻断；US/SC/ES 高风险模态提示/阻断；显式放行需授权与审计 | 烧录策略实现；风险标记与报告字段；确认流程 | DEID-011：YES 默认阻断；高风险模态标记 `HIGH_BURNED_IN_PHI_RISK`；显式放行有授权与审计 | 烧录标签解析、模态风险表、默认阻断、显式放行授权与审计单测 | 未开始 |
+| M6-T8 | 研究导出 API（query/profiles/exports/manifest/report/package/cancel/retry）与 UI（Research Export 页面）；`research_exporter` 授权；审计 | 完整研究 API；OpenAPI；UI 页面；权限与审计实现 | 未授权角色无法筛选/下载/访问映射表；报告/清单/包下载需授权并审计；UI 与任务状态一致 | 权限矩阵、API 校验/错误映射、报告/清单字段转换、UI 状态逻辑单测 | 未开始 |
+| M6-T9 | 匿名化与导出操作手册、合规边界与独立审查要求、模式差异与像素烧录局限说明（禁止绝对合规宣称） | 操作手册；合规边界说明；Profile 边界文档；M6 测试报告 | 文档评审通过；不出现“HIPAA Compliant/Certified”绝对措辞；测试报告含 DEID-001~011、EXP-001~006 证据 | 文档中的字段/示例与实现一致性检查；无业务逻辑免单测 | 未开始 |
+
+**里程碑交付物：** `Research.Filter`、`Research.Deidentification`、`Research.Export`；实体迁移；研究 API（含 report 下载）与 UI；规则表与 Profile 版本快照；DEID-001~011、EXP-001~006 测试报告；合规与运维文档；部署包。  
+**里程碑验收：** 默认 `strict_safe_harbor` 导出无原始 PHI 残留；年龄泛化/递归清理/File Meta/全量 UID 重映射通过；原始 Spool 哈希不变；manifest/report 无 PHI 且 `package_sha256` 可复算；纵向模式声明非 Safe Harbor；未授权无法访问；导出区容量保护生效；失败对象不进入交付。
+
+### 4.9 M7 — 客户试用
+
+**目标版本：** 0.9  
+**前置依赖：** M0–M6 可运行版本  
+**状态：** 未开始
+
+| 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
+|---|---|---|---|---|---|
+| M7-T1 | 与至少两种独立 DICOM 实现及试用客户 PACS/设备互通，建立兼容性矩阵 | 兼容性矩阵；互操作测试记录 | 至少两种独立实现测试通过；异常场景结果可解释 | 试用缺陷修复必须附回归单元测试（可单测部分） | 未开始 |
+| M7-T2 | 长时间稳定性测试与故障演练：持续接收/排队/转发/同步；断网、目标故障、重启、磁盘不足/写满、远程同步失败、导出中断 | 长时间稳定性报告；故障演练报告；缺陷清单 | 所有 P0 测试通过；无静默数据丢失、无虚假成功；进程/磁盘故障可恢复 | 缺陷修复回归单测；状态机与异常路径补充单测 | 未开始 |
+| M7-T3 | 部署体验验证（Linux/Windows/Docker）；安装、运维、故障排查文档验证 | 部署体验报告；修订后部署/运维文档；修复后候选部署包 | 客户环境按文档完成安装与基本运维；已知限制书面披露 | 部署配置校验相关回归单测 | 未开始 |
+| M7-T4 | 隐私与合规试用：仅使用合成或经授权匿名化样本，禁止真实 PHI 演示；输出合规边界声明与脱敏证据摘要；收集反馈 | 合规边界声明；脱敏测试证据摘要；试用反馈报告 | 客户批准数据与网络使用方式；Demo 无真实 PHI；匿名化边界与像素烧录风险书面明示 | 脱敏/授权缺陷修复回归单测；合规输出检查 | 未开始 |
+
+**里程碑交付物：** 兼容性矩阵；长时间稳定性与故障演练报告；试用反馈与缺陷清单；安装/运维/故障排查/隐私安全文档；合规边界声明与脱敏证据摘要；候选部署包。  
+**里程碑验收：** 所有 P0 测试通过；无未解决 Critical/High 缺陷；无静默丢失与虚假成功；客户明确批准试用数据和网络使用方式；已知限制书面披露。
+
+### 4.10 M8 — V1.0 发布
+
+**目标版本：** 1.0  
+**前置依赖：** M7 完成且缺陷修复闭环  
+**状态：** 未开始
+
+| 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
+|---|---|---|---|---|---|
+| M8-T1 | 修复阻断性缺陷；冻结配置与 API 契约；整理发布说明与版本迁移指南 | 修复提交与回归测试；API/配置契约冻结清单；发布说明；迁移指南 | 所有修复有回归测试；API 契约变更检查通过；发布说明完整 | 每个缺陷修复必须新增/强化单元测试并回归通过 | 未开始 |
+| M8-T2 | 最终安全审查、依赖漏洞扫描、脱敏规则表/Profile 版本与独立校验报告归档、合规边界声明；发布镜像与 Linux 原生包 | 安全审查报告；漏洞扫描结果；匿名化测试证据与合规边界声明；V1.0 发布包 | 高危漏洞清零或有处置；无绝对合规宣称；镜像与安装包可复现构建 | 发布质量门禁脚本/覆盖率检查；安全修复回归单测 | 未开始 |
+| M8-T3 | 干净环境安装、升级、回滚、备份与恢复演练；归档发布文档 | 发布验证报告；部署/升级/回滚/备份恢复/容量规划文档；V1.1 规划基线 | 技术方案第 15 节发布准入全部勾选；干净环境演练通过 | 全量单元测试、集成测试与关键回归测试通过 | 未开始 |
+
+**里程碑交付物：** V1.0 发布包（Docker 镜像、Linux 原生包）；发布说明与已知限制；完整测试与性能基准报告；匿名化测试证据与合规边界声明；部署/升级/备份恢复/容量规划文档；V1.1 规划基线。  
+**里程碑验收：** 技术方案第 15 节发布准入标准全部满足；干净环境按文档完成安装、升级、回滚与恢复。
+
+---
+
+## 5. 验收用例与里程碑追溯
+
+| 里程碑 | 必须验证的用例/检查 | 主要验证手段 |
+|---|---|---|
+| M0 | 最小闭环 C-STORE 接收→落盘→路由→转发；CI 绿灯；迁移成功 | DCMTK 双端 + Testcontainers + xUnit |
+| M1 | DICOM-001~005、COMPAT-001 | DCMTK + fo-dicom 协议集成测试 + 单元测试 |
+| M2 | STO-001~007、REC-001~004、LIFE-001/002/005 | 故障注入（小容量卷/并发）、DCMTK `storescu`、xUnit |
+| M3 | ROUTE-001~003、SEND-001~004、REC-001~003、INT-001 | 单元测试 + Testcontainers + DCMTK `storescp` |
+| M4 | SEC-001~003、OPS-001~002 | 安全测试 + 干净环境部署/恢复演练 + 单元测试 |
+| M4B | TLS-001、SEC-004、SEC-005 | 证书/轮换测试、诊断包扫描、License 边界测试 + 单元测试 |
+| M5 | LIFE-003/004/006/007（含 LIFE-001/002/005 回归） | 本地远端存储/模拟传输、窗口/中断/恢复演练 + 单元测试 |
+| M6 | DEID-001~011、EXP-001~006 | 合成含 PHI 样本、独立校验器回读、manifest/report 核对 + 单元测试 |
+| M7 | 所有 P0 用例、兼容性矩阵、稳定性与故障演练 | 客户环境/DCMTK/至少两种独立实现 + 回归单测 |
+| M8 | 技术方案第 15 节发布准入全部条目 | 完整回归、性能基准、干净环境部署恢复演练 |
+
+---
+
+## 6. 进度更新记录
+
+| 日期 | 里程碑/任务 | 状态变化 | 证据/提交链接 | 备注 |
+|---|---|---|---|---|
+| 2026-12-19 | 技术方案 V2.1 与工作台账 V1.0 基线 | 已建立 | `docs/ImagingFlowGatway技术方案.md`、本文件 | 源码尚未开始，下一阶段进入 M0；开发环境需准备 .NET 10 SDK、Docker、PostgreSQL（Docker/Testcontainers）与 DCMTK |
+| 2026-12-20 | M0-T1 完成 | 未开始 → 已完成 | `ImagingFlowGateway.sln`、`Directory.Build.props`、`Directory.Packages.props`、`.editorconfig`、`src/`（Core/Infrastructure/15 个领域模块/ApiHost/WorkerHost）、`tests/UnitTests`、`scripts/dev/*.sh`、`artifacts/verification/api-health.json` | `dotnet build` 零警告；98 个单元测试通过（含模块依赖规则、配置绑定、Host 描述符）；`verify-hosts.sh` 验证 ApiHost `/health/live` 与 WorkerHost 启动 |
+| 2026-12-20 | M0-T2 完成 | 未开始 → 已完成 | `src/ImagingFlow.Gateway.Modules/Persistence/`（`GatewayDbContext`、19 个实体、19 个实体配置、`GatewayDbContextFactory`、`GatewayDbContextOptionsExtensions`、初始迁移 `20261220053914_InitialCreate`）、`tests/UnitTests/Persistence/GatewayDbContextModelTests.cs`、`tests/IntegrationTests/Persistence/GatewayMigrationTests.cs` | 单元测试 98/98 通过；Testcontainers PostgreSQL 16 集成测试 7/7 通过（干净库迁移、幂等、模型快照一致、只向前迁移、预留空表、升级保留数据、enum/jsonb/uuid[] 往返）；`dotnet-ef` 10.0.16 已安装 |
+| 2026-12-20 | M0-T3 完成 | 未开始 → 已完成 | `Directory.Packages.props`（`fo-dicom` 5.2.6、`fo-dicom.Codecs` 6.1.3）、`src/ImagingFlow.Gateway.Modules/Dicom/`（`DicomRuntime`、`DicomUidValidator`、`DicomTransferSyntaxSupport`、`DicomPackageVersionLock`、`SyntheticDicomFixtureGenerator`）、`tests/UnitTests/Dicom/`（5 个测试类）、`tests/Fixtures/README.md` | `dotnet build` 零警告；单元测试 171/171 通过（UID 校验、Transfer Syntax 解析/支持矩阵、fo-dicom/fo-dicom.Codecs 版本锁、NativeTranscoderManager 编解码器可用性、合成样本 Dataset/File Meta 读写与确定性 SHA-256、JPEG 2000/JPEG-LS/RLE 无损往返、JPEG Baseline 可解码）；集成测试 7/7 通过；无真实患者数据 |
+| 2026-12-20 | 技术方案 V2.2（管理界面选型） | 已更新 | `docs/ImagingFlowGatway技术方案.md`（3 推荐技术栈、3.1 选型约束、4.2 架构图、5 模块表、7.3 管理界面技术选型、M4 任务与交付物、12 仓库结构）、本文件（测试要求、M4-T3、M4 交付物） | 管理界面放弃 React + TypeScript，改为 ASP.NET Core Razor Pages + HTMX + Alpine.js + Tailwind CSS，Cookie 认证，无 Node.js/npm 构建链；管理 API 保留 |
+
+**后续更新模板：** 每次完成任务后在本表追加记录，并在 1.1 看板中更新完成度；里程碑完成时必须同步更新状态、Git tag、测试报告与验收证据链接。

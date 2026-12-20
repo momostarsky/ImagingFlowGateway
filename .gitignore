@@ -424,3 +424,21 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# ImagingFlow Gateway project-specific ignores
+.env
+.env.*
+!.env.example
+
+# Local runtime data, test artifacts and generated DICOM fixtures
+artifacts/
+data/
+spool/
+TestResults/
+**/TestResults/
+tests/Fixtures/generated/
+tests/Fixtures/.generated/
+
+# Keep fixture generator sources and documentation, ignore generated DICOM binaries
+tests/Fixtures/**/*.dcm
+

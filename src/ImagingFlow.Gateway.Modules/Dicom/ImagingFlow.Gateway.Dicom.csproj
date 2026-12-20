@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="fo-dicom" />
+    <PackageReference Include="fo-dicom.Codecs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Core/ImagingFlow.Gateway.Core.csproj" />
+  </ItemGroup>
+
+</Project>
