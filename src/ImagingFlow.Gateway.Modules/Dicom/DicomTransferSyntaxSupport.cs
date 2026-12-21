@@ -42,6 +42,17 @@ public static class DicomTransferSyntaxSupport
         return true;
     }
 
+    public static bool IsSupportedTransferSyntax(string? uid)
+    {
+        if (!DicomUidValidator.IsValid(uid))
+        {
+            return false;
+        }
+
+        return SupportedTransferSyntaxes.Any(
+            transferSyntax => string.Equals(transferSyntax.UID.UID, uid, StringComparison.Ordinal));
+    }
+
     public static bool IsSupportedForTranscoding(DicomTransferSyntax transferSyntax)
     {
         ArgumentNullException.ThrowIfNull(transferSyntax);

@@ -117,6 +117,44 @@ public sealed class DicomMetadataExtractorTests
     }
 
     [Fact]
+    public void Extract_UsesDatasetTransferSyntax_WhenFileMetaInfoIsNull()
+    {
+        DicomRuntime.EnsureInitialized();
+        var dataset = SyntheticDicomFixtureGenerator.CreateDataset();
+        var file = new NullFileMetaDicomFile(dataset);
+
+        var metadata = DicomMetadataExtractor.Extract(file);
+
+        Assert.Equal(DicomTransferSyntax.ExplicitVRLittleEndian.UID.UID, metadata.TransferSyntaxUid);
+        Assert.Null(metadata.SourceAeTitle);
+    }
+
+    [Fact]
+    public void Extract_UsesDatasetTransferSyntax_WhenFileMetaHasNoTransferSyntax()
+    {
+        DicomRuntime.EnsureInitialized();
+        var dataset = SyntheticDicomFixtureGenerator.CreateDataset();
+        var file = new DicomFile();
+        var property = typeof(DicomFile).GetProperty(
+            nameof(DicomFile.Dataset),
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        property.SetValue(file, dataset);
+
+        var metadata = DicomMetadataExtractor.Extract(file);
+
+        Assert.Equal(DicomTransferSyntax.ExplicitVRLittleEndian.UID.UID, metadata.TransferSyntaxUid);
+    }
+
+    private sealed class NullFileMetaDicomFile : DicomFile
+    {
+        public NullFileMetaDicomFile(DicomDataset dataset)
+            : base(dataset)
+        {
+            FileMetaInfo = null!;
+        }
+    }
+
+    [Fact]
     public void ResolveTransferSyntaxUid_PrefersFileMetaValue()
     {
         var uid = DicomMetadataExtractor.ResolveTransferSyntaxUid("1.2.840.10008.1.2.1", "1.2.840.10008.1.2");

@@ -14,12 +14,16 @@ public sealed class GatewayCStoreScpServer : DicomServer<GatewayCStoreScp>
     private readonly ICStoreIngestionService _ingestionService;
     private readonly ISpoolStorage _spoolStorage;
     private readonly DicomOptions _options;
+    private readonly DicomResourceLimiter _resourceLimiter;
+    private readonly IAuditEventWriter? _auditEventWriter;
 
     public GatewayCStoreScpServer(
         DicomServerDependencies dependencies,
         ICStoreIngestionService ingestionService,
         ISpoolStorage spoolStorage,
-        DicomOptions options)
+        DicomOptions options,
+        DicomResourceLimiter? resourceLimiter = null,
+        IAuditEventWriter? auditEventWriter = null)
         : base(dependencies)
     {
         ArgumentNullException.ThrowIfNull(ingestionService);
@@ -29,6 +33,8 @@ public sealed class GatewayCStoreScpServer : DicomServer<GatewayCStoreScp>
         _ingestionService = ingestionService;
         _spoolStorage = spoolStorage;
         _options = options;
+        _resourceLimiter = resourceLimiter ?? new DicomResourceLimiter(options.MaxConcurrentStores);
+        _auditEventWriter = auditEventWriter;
     }
 
     protected override GatewayCStoreScp CreateScp(INetworkStream stream)
@@ -41,6 +47,8 @@ public sealed class GatewayCStoreScpServer : DicomServer<GatewayCStoreScp>
             dependencies,
             _ingestionService,
             _spoolStorage,
-            _options);
+            _options,
+            _resourceLimiter,
+            _auditEventWriter);
     }
 }

@@ -163,6 +163,90 @@ public sealed class DicomStoreScuTests
     }
 
     [Fact]
+    public async Task SendAsync_ReturnsUnsupportedSopClass_WithoutCreatingClient()
+    {
+        var path = CreateUnsupportedSopClassFile();
+        var factoryCalled = false;
+        var scu = new DicomStoreScu(
+            NullLoggerFactory.Instance,
+            new DicomOptions { DeliveryRequestTimeoutSeconds = 5 },
+            (_, _, _, _, _) =>
+            {
+                factoryCalled = true;
+                return new FakeDicomClient();
+            });
+        try
+        {
+            var result = await scu.SendAsync(
+                new DicomStoreSendRequest("127.0.0.1", 11112, "TEST_SCU", "IMAGINGFLOW", path, "2.25.1"),
+                CancellationToken.None);
+
+            Assert.False(result.Success);
+            Assert.False(result.Retryable);
+            Assert.Equal(DicomObjectValidator.UnsupportedSopClassErrorCode, result.ErrorCode);
+            Assert.False(factoryCalled);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task SendAsync_ReturnsUnsupportedTransferSyntax_WithoutCreatingClient()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"ifgw-scu-deflated-{Guid.NewGuid():N}.dcm");
+        SyntheticDicomFixtureGenerator.Save(
+            new SyntheticDicomFixtureSpec { TransferSyntax = DicomTransferSyntax.DeflatedExplicitVRLittleEndian },
+            path);
+        var factoryCalled = false;
+        var scu = new DicomStoreScu(
+            NullLoggerFactory.Instance,
+            new DicomOptions { DeliveryRequestTimeoutSeconds = 5 },
+            (_, _, _, _, _) =>
+            {
+                factoryCalled = true;
+                return new FakeDicomClient();
+            });
+        try
+        {
+            var result = await scu.SendAsync(
+                new DicomStoreSendRequest("127.0.0.1", 11112, "TEST_SCU", "IMAGINGFLOW", path, "2.25.1"),
+                CancellationToken.None);
+
+            Assert.False(result.Success);
+            Assert.False(result.Retryable);
+            Assert.Equal(DicomObjectValidator.UnsupportedTransferSyntaxErrorCode, result.ErrorCode);
+            Assert.False(factoryCalled);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task SendAsync_ReturnsInvalidDicomFile_WhenFileIsNotDicom()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"ifgw-scu-bad-{Guid.NewGuid():N}.dcm");
+        File.WriteAllText(path, "not a dicom file");
+        try
+        {
+            var result = await CreateScu().SendAsync(
+                new DicomStoreSendRequest("127.0.0.1", 11112, "TEST_SCU", "IMAGINGFLOW", path, "2.25.1"),
+                CancellationToken.None);
+
+            Assert.False(result.Success);
+            Assert.False(result.Retryable);
+            Assert.Equal(DicomObjectValidator.InvalidDicomFileErrorCode, result.ErrorCode);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task SendAsync_Throws_WhenCancelled()
     {
         var path = CreateSyntheticFile();
@@ -371,6 +455,21 @@ public sealed class DicomStoreScuTests
     {
         var path = Path.Combine(Path.GetTempPath(), $"ifgw-scu-{Guid.NewGuid():N}.dcm");
         SyntheticDicomFixtureGenerator.Save(null, path);
+        return path;
+    }
+
+    private static string CreateUnsupportedSopClassFile()
+    {
+        DicomRuntime.EnsureInitialized();
+        var dataset = SyntheticDicomFixtureGenerator.CreateDataset();
+        dataset.AddOrUpdate(DicomTag.SOPClassUID, DicomUID.PatientRootQueryRetrieveInformationModelFind);
+        var file = new DicomFile(dataset);
+        file.FileMetaInfo.MediaStorageSOPClassUID = DicomUID.PatientRootQueryRetrieveInformationModelFind;
+        file.FileMetaInfo.MediaStorageSOPInstanceUID = DicomUID.Parse(
+            dataset.GetSingleValue<string>(DicomTag.SOPInstanceUID));
+        file.FileMetaInfo.TransferSyntax = DicomTransferSyntax.ExplicitVRLittleEndian;
+        var path = Path.Combine(Path.GetTempPath(), $"ifgw-scu-sop-{Guid.NewGuid():N}.dcm");
+        file.Save(path);
         return path;
     }
 

@@ -18,9 +18,13 @@ public sealed class EnvironmentConfigurationTests
         "Dicom__AeTitle",
         "Dicom__MaxObjectSizeBytes",
         "Dicom__MaxClientsAllowed",
+        "Dicom__MaxConcurrentStores",
         "Dicom__DeliveryPollIntervalSeconds",
         "Dicom__DeliveryMaxAttempts",
         "Dicom__DeliveryRequestTimeoutSeconds",
+        "Dicom__Compatibility__PermissiveParsingEnabled",
+        "Dicom__Compatibility__AllowedCallingAeTitles__0",
+        "Dicom__Compatibility__AllowedTransferSyntaxUids__0",
     ];
 
     [Fact]
@@ -111,9 +115,13 @@ public sealed class EnvironmentConfigurationTests
             ("Dicom__AeTitle", "SITE_A"),
             ("Dicom__MaxObjectSizeBytes", "1048576"),
             ("Dicom__MaxClientsAllowed", "4"),
+            ("Dicom__MaxConcurrentStores", "2"),
             ("Dicom__DeliveryPollIntervalSeconds", "1"),
             ("Dicom__DeliveryMaxAttempts", "3"),
-            ("Dicom__DeliveryRequestTimeoutSeconds", "10"));
+            ("Dicom__DeliveryRequestTimeoutSeconds", "10"),
+            ("Dicom__Compatibility__PermissiveParsingEnabled", "true"),
+            ("Dicom__Compatibility__AllowedCallingAeTitles__0", "LEGACY_SCU"),
+            ("Dicom__Compatibility__AllowedTransferSyntaxUids__0", "1.2.840.10008.1.2.1.99"));
 
         var configuration = BuildEnvironmentConfiguration();
 
@@ -124,9 +132,13 @@ public sealed class EnvironmentConfigurationTests
         Assert.Equal("SITE_A", options.AeTitle);
         Assert.Equal(1048576, options.MaxObjectSizeBytes);
         Assert.Equal(4, options.MaxClientsAllowed);
+        Assert.Equal(2, options.MaxConcurrentStores);
         Assert.Equal(1, options.DeliveryPollIntervalSeconds);
         Assert.Equal(3, options.DeliveryMaxAttempts);
         Assert.Equal(10, options.DeliveryRequestTimeoutSeconds);
+        Assert.True(options.Compatibility.PermissiveParsingEnabled);
+        Assert.Equal(["LEGACY_SCU"], options.Compatibility.AllowedCallingAeTitles);
+        Assert.Equal(["1.2.840.10008.1.2.1.99"], options.Compatibility.AllowedTransferSyntaxUids);
     }
 
     [Fact]

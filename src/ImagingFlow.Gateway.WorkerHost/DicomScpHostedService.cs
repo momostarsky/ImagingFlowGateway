@@ -17,17 +17,20 @@ public sealed partial class DicomScpHostedService : BackgroundService
     private readonly DicomOptions _options;
     private readonly ICStoreIngestionService _ingestionService;
     private readonly ISpoolStorage _spoolStorage;
+    private readonly IAuditEventWriter _auditEventWriter;
 
     public DicomScpHostedService(
         ILogger<DicomScpHostedService> logger,
         DicomOptions options,
         ICStoreIngestionService ingestionService,
-        ISpoolStorage spoolStorage)
+        ISpoolStorage spoolStorage,
+        IAuditEventWriter auditEventWriter)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _ingestionService = ingestionService ?? throw new ArgumentNullException(nameof(ingestionService));
         _spoolStorage = spoolStorage ?? throw new ArgumentNullException(nameof(spoolStorage));
+        _auditEventWriter = auditEventWriter ?? throw new ArgumentNullException(nameof(auditEventWriter));
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -38,7 +41,12 @@ public sealed partial class DicomScpHostedService : BackgroundService
         var dependencies = provider.GetRequiredService<DicomServerDependencies>();
         var scope = provider.CreateScope();
 
-        var server = new GatewayCStoreScpServer(dependencies, _ingestionService, _spoolStorage, _options)
+        var server = new GatewayCStoreScpServer(
+            dependencies,
+            _ingestionService,
+            _spoolStorage,
+            _options,
+            auditEventWriter: _auditEventWriter)
         {
             ServiceScope = scope,
         };
@@ -51,9 +59,9 @@ public sealed partial class DicomScpHostedService : BackgroundService
                 _options.ListenPort,
                 null,
                 Encoding.ASCII,
-                new DicomServiceOptions(),
+                DicomScpOptionsFactory.CreateServiceOptions(_options),
                 null,
-                new DicomServerOptions { MaxClientsAllowed = _options.MaxClientsAllowed });
+                DicomScpOptionsFactory.CreateServerOptions(_options));
 
             await WaitUntilListeningAsync(server, listenTask, stoppingToken).ConfigureAwait(false);
             LogListening(_logger, _options.ListenIpAddress, _options.ListenPort, _options.AeTitle);

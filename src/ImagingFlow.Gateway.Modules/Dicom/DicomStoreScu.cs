@@ -15,6 +15,7 @@ public sealed partial class DicomStoreScu : IDicomStoreScu
     private readonly ILogger _logger;
     private readonly DicomOptions _options;
     private readonly Func<string, int, bool, string, string, IDicomClient> _clientFactory;
+    private string _correlationId = Guid.NewGuid().ToString("N");
 
     public DicomStoreScu(
         ILoggerFactory loggerFactory,
@@ -32,6 +33,7 @@ public sealed partial class DicomStoreScu : IDicomStoreScu
     public async Task<DicomStoreSendResult> SendAsync(DicomStoreSendRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        _correlationId = Guid.NewGuid().ToString("N");
 
         if (string.IsNullOrWhiteSpace(request.Host)
             || request.Port <= 0
@@ -46,6 +48,12 @@ public sealed partial class DicomStoreScu : IDicomStoreScu
         if (!File.Exists(request.FilePath))
         {
             return DicomStoreSendResult.Failed(false, "OBJECT_FILE_MISSING", $"The object file '{request.FilePath}' does not exist.");
+        }
+
+        var validation = DicomObjectValidator.ValidateFile(request.FilePath);
+        if (!validation.Success)
+        {
+            return DicomStoreSendResult.Failed(false, validation.ErrorCode, validation.ErrorMessage);
         }
 
         DicomRuntime.EnsureInitialized();
@@ -77,6 +85,7 @@ public sealed partial class DicomStoreScu : IDicomStoreScu
         {
             LogAssociationRejected(
                 _logger,
+                _correlationId,
                 exception,
                 request.Host,
                 request.Port,
@@ -91,12 +100,12 @@ public sealed partial class DicomStoreScu : IDicomStoreScu
         }
         catch (OperationCanceledException exception)
         {
-            LogDeliveryTimedOut(_logger, exception, request.Host, request.Port);
+            LogDeliveryTimedOut(_logger, _correlationId, exception, request.Host, request.Port);
             return DicomStoreSendResult.Failed(true, "DELIVERY_TIMEOUT", "The C-STORE delivery timed out.");
         }
         catch (Exception exception)
         {
-            LogDeliveryError(_logger, exception, request.Host, request.Port);
+            LogDeliveryError(_logger, _correlationId, exception, request.Host, request.Port);
             return DicomStoreSendResult.Failed(true, "DELIVERY_ERROR", exception.Message);
         }
     }
@@ -117,19 +126,18 @@ public sealed partial class DicomStoreScu : IDicomStoreScu
             return DicomStoreSendResult.Failed(true, "NO_RESPONSE", "No C-STORE response was received from the destination.");
         }
 
-        if (responseStatus.State is DicomState.Success or DicomState.Warning)
+        if (DicomStatusMapper.IsSuccessStatus(responseStatus))
         {
             return DicomStoreSendResult.Succeeded();
         }
 
-        var retryable = IsRetryableStatus(responseStatus);
-        var errorCode = $"C_STORE_{responseStatus.Code:X4}";
-        var errorMessage = string.IsNullOrWhiteSpace(responseStatus.Description)
-            ? responseStatus.ToString()
-            : responseStatus.Description;
+        var retryable = DicomStatusMapper.IsRetryableStatus(responseStatus);
+        var errorCode = DicomStatusMapper.FormatCStoreErrorCode(responseStatus.Code);
+        var errorMessage = DicomStatusMapper.ResolveErrorMessage(responseStatus);
 
         LogCStoreStatusFailure(
             _logger,
+            _correlationId,
             host,
             port,
             responseStatus.Code,
@@ -139,16 +147,12 @@ public sealed partial class DicomStoreScu : IDicomStoreScu
         return DicomStoreSendResult.Failed(retryable, errorCode, errorMessage);
     }
 
-    private static bool IsRetryableStatus(DicomStatus status)
-        => status.Code == DicomStatus.StorageStorageOutOfResources.Code
-            || status.Code == DicomStatus.ProcessingFailure.Code
-            || status.Code == DicomStatus.ResourceLimitation.Code;
-
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "C-STORE to {Host}:{Port} failed with status {StatusCode} ({StatusDescription}) Retryable={Retryable}")]
+        Message = "C-STORE to {Host}:{Port} failed with status {StatusCode} ({StatusDescription}) Retryable={Retryable} CorrelationId={CorrelationId}")]
     private static partial void LogCStoreStatusFailure(
         ILogger logger,
+        string correlationId,
         string host,
         int port,
         ushort statusCode,
@@ -157,9 +161,10 @@ public sealed partial class DicomStoreScu : IDicomStoreScu
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "Association to {Host}:{Port} was rejected Result={Result} Source={Source} Reason={Reason}")]
+        Message = "Association to {Host}:{Port} was rejected Result={Result} Source={Source} Reason={Reason} CorrelationId={CorrelationId}")]
     private static partial void LogAssociationRejected(
         ILogger logger,
+        string correlationId,
         Exception exception,
         string host,
         int port,
@@ -169,11 +174,11 @@ public sealed partial class DicomStoreScu : IDicomStoreScu
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "C-STORE to {Host}:{Port} was cancelled by timeout")]
-    private static partial void LogDeliveryTimedOut(ILogger logger, Exception exception, string host, int port);
+        Message = "C-STORE to {Host}:{Port} was cancelled by timeout CorrelationId={CorrelationId}")]
+    private static partial void LogDeliveryTimedOut(ILogger logger, string correlationId, Exception exception, string host, int port);
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "C-STORE to {Host}:{Port} failed with an error")]
-    private static partial void LogDeliveryError(ILogger logger, Exception exception, string host, int port);
+        Message = "C-STORE to {Host}:{Port} failed with an error CorrelationId={CorrelationId}")]
+    private static partial void LogDeliveryError(ILogger logger, string correlationId, Exception exception, string host, int port);
 }

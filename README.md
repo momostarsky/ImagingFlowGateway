@@ -8,7 +8,7 @@ ImagingFlow Gateway 是部署在医院、影像中心、PACS 或医学 AI 系统
 - 提供可观察、可管理、可审计的传输工作流。
 - 与现有 PACS 并存，不要求客户替换 PACS。
 
-> 当前进度：M0（项目初始化与基础工程建设）已完成，已打通最小端到端闭环：DCMTK `storescu` → Gateway（C-STORE SCP）→ Spool 原子落盘 → 路由 → PostgreSQL 持久化 → Delivery Worker → DCMTK `storescp`。后续里程碑见 [工作台账](docs/ImagingFlowGatway工作台账与进度.md)。
+> 当前进度：M0（项目初始化与基础工程建设）已完成，已打通最小端到端闭环：DCMTK `storescu` → Gateway（C-STORE SCP）→ Spool 原子落盘 → 路由 → PostgreSQL 持久化 → Delivery Worker → DCMTK `storescp`。M1（DICOM 协议与节点管理）已完成：节点管理 API（`/api/v1/nodes`）、C-ECHO SCP/SCU（`POST /api/v1/nodes/{id}/echo`）、C-STORE SCP/SCU 协议层（SOP Class / Transfer Syntax 校验与 DICOM 错误码映射）、Association 协商、超时、并发与资源限制（`MaxConcurrentStores`、`MaxClientsAllowed`、`RequestTimeout`）、DICOM 支持矩阵与默认关闭的按来源限定宽容解析模式（`Dicom:Compatibility`，审计事件 `PERMISSIVE_PARSING_USED`），以及结构化日志关联 ID 与错误码规范落地。下一里程碑为 M2。后续进度见 [工作台账](docs/ImagingFlowGatway工作台账与进度.md)。
 
 ## 1. 架构概览
 
@@ -81,7 +81,7 @@ docker compose up -d --build
 |---|---|---|
 | `Gateway` | `InstanceName`、`EnvironmentName`、`DataRootPath` | 实例标识与数据根目录（Spool/隔离区） |
 | `Database` | `ConnectionString` | PostgreSQL 连接字符串（禁止提交真实凭据） |
-| `Dicom` | `ListenIpAddress`、`ListenPort`、`AeTitle`、`MaxObjectSizeBytes`、`MaxClientsAllowed`、`DeliveryPollIntervalSeconds`、`DeliveryMaxAttempts`、`DeliveryRequestTimeoutSeconds` | DICOM SCP 与 Delivery Worker 参数 |
+| `Dicom` | `ListenIpAddress`、`ListenPort`、`AeTitle`、`MaxObjectSizeBytes`、`MaxClientsAllowed`、`MaxConcurrentStores`、`DeliveryPollIntervalSeconds`、`DeliveryMaxAttempts`、`DeliveryRequestTimeoutSeconds`、`Compatibility`（`PermissiveParsingEnabled`、`AllowedCallingAeTitles`、`AllowedTransferSyntaxUids`） | DICOM SCP 与 Delivery Worker 参数；兼容模式默认关闭且按 Calling AE Title 白名单生效并审计 |
 | `Api` | `ListenUrl` | ApiHost 监听地址（默认 `http://127.0.0.1:5080`） |
 
 环境变量示例见 [`.env.example`](.env.example) 与 `src/ImagingFlow.Gateway.WorkerHost/appsettings.json`。
@@ -94,8 +94,11 @@ docker compose up -d --build
 | [工作台账与进度](docs/ImagingFlowGatway工作台账与进度.md) | 任务分解、验收标准、进度记录 |
 | [CI 与分支保护](docs/ci.md) | GitHub Actions、质量门禁、覆盖率门槛、分支保护与仓库安全设置 |
 | [日志与错误码规范](docs/logging-and-error-codes.md) | 结构化日志字段、PHI 脱敏规则、错误码与 DICOM 状态码映射 |
+| [DICOM 支持矩阵](docs/dicom-support-matrix.md) | SOP Class / Transfer Syntax 支持矩阵、老旧设备兼容范围与宽容解析模式（[English](docs/dicom-support-matrix.en.md)） |
 | [DCMTK 安装说明](docs/dcmtk-installation.md) | DCMTK 安装、版本验证与常用工具 |
 | [M0-T6 端到端验证报告](docs/verification/m0-t6-dcmtk-loop.md) | DCMTK 双端最小闭环验证证据 |
+| [M1-T5 兼容性验证报告](docs/verification/m1-t5-compatibility.md) | 支持矩阵、宽容解析模式与审计验证证据 |
+| [M1-T6 协议集成测试报告](docs/verification/m1-t6-protocol-report.md) | 结构化日志、错误码、DCMTK + fo-dicom 双向集成测试与镜像验证 |
 | [测试样本说明](tests/Fixtures/README.md) | 合成 DICOM 样本与确定性校验和 |
 
 ## 4. 开发规范

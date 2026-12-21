@@ -21,8 +21,8 @@ public static class DicomMetadataExtractor
         var seriesInstanceUid = GetRequiredUid(dataset, DicomTag.SeriesInstanceUID, "SeriesInstanceUID");
 
         var transferSyntaxUid = ResolveTransferSyntaxUid(
-            file.FileMetaInfo?.TransferSyntax?.UID?.UID,
-            dataset.InternalTransferSyntax?.UID?.UID);
+            DicomObjectValidator.TryGetTransferSyntaxUid(file),
+            null);
 
         var sourceAeTitle = association?.CallingAE;
         if (string.IsNullOrWhiteSpace(sourceAeTitle))

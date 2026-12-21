@@ -381,11 +381,259 @@ public sealed class GatewayCStoreScpTests
         scp.OnConnectionClosed(null!);
     }
 
+    [Fact]
+    public async Task OnCStoreRequestAsync_ReturnsSopClassNotSupported_WhenSopClassNotInMatrix()
+    {
+        var ingestion = new FakeIngestionService();
+        var scp = CreateScp(out _, ingestion);
+        var path = CreateUnsupportedSopClassFile();
+        try
+        {
+            var response = await scp.OnCStoreRequestAsync(CreateCStoreRequest(path));
+
+            Assert.Equal(DicomState.Failure, response.Status.State);
+            Assert.Equal(DicomStatus.SOPClassNotSupported.Code, response.Status.Code);
+            Assert.Equal(0, ingestion.CallCount);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task OnCStoreRequestAsync_ReturnsCannotUnderstand_WhenTransferSyntaxNotInMatrix()
+    {
+        var ingestion = new FakeIngestionService();
+        var scp = CreateScp(out _, ingestion);
+        var path = Path.Combine(Path.GetTempPath(), $"ifgw-scp-deflated-{Guid.NewGuid():N}.dcm");
+        SyntheticDicomFixtureGenerator.Save(
+            new SyntheticDicomFixtureSpec { TransferSyntax = DicomTransferSyntax.DeflatedExplicitVRLittleEndian },
+            path);
+        try
+        {
+            var response = await scp.OnCStoreRequestAsync(CreateCStoreRequest(path));
+
+            Assert.Equal(DicomState.Failure, response.Status.State);
+            Assert.Equal(DicomStatus.StorageCannotUnderstand.Code, response.Status.Code);
+            Assert.Equal(0, ingestion.CallCount);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task OnReceiveAssociationRequestAsync_RejectsUnsupportedTransferSyntaxContext()
+    {
+        var scp = CreateScp(out var stream);
+        var association = new DicomAssociation("TEST_SCU", "IMAGINGFLOW");
+        association.PresentationContexts.Add(
+            DicomUID.SecondaryCaptureImageStorage,
+            [DicomTransferSyntax.DeflatedExplicitVRLittleEndian]);
+
+        await scp.OnReceiveAssociationRequestAsync(association);
+
+        var context = association.PresentationContexts.Single();
+        Assert.Equal(DicomPresentationContextResult.RejectTransferSyntaxesNotSupported, context.Result);
+        Assert.NotEmpty(stream.Bytes);
+    }
+
+    [Fact]
+    public async Task OnReceiveAssociationRequestAsync_AcceptsSupportedContext_AndRejectsUnsupportedOne()
+    {
+        var scp = CreateScp(out _);
+        var association = new DicomAssociation("TEST_SCU", "IMAGINGFLOW");
+        association.PresentationContexts.Add(
+            DicomUID.SecondaryCaptureImageStorage,
+            [DicomTransferSyntax.ExplicitVRLittleEndian]);
+        association.PresentationContexts.Add(
+            DicomUID.PatientRootQueryRetrieveInformationModelFind,
+            [DicomTransferSyntax.ExplicitVRLittleEndian]);
+
+        await scp.OnReceiveAssociationRequestAsync(association);
+
+        var accepted = association.PresentationContexts.ElementAt(0);
+        var rejected = association.PresentationContexts.ElementAt(1);
+        Assert.Equal(DicomPresentationContextResult.Accept, accepted.Result);
+        Assert.Equal(DicomPresentationContextResult.RejectAbstractSyntaxNotSupported, rejected.Result);
+    }
+
+    [Theory]
+    [InlineData(DicomObjectValidator.UnsupportedSopClassErrorCode, "0122")]
+    [InlineData(DicomObjectValidator.UnsupportedTransferSyntaxErrorCode, "C000")]
+    [InlineData(DicomObjectValidator.InvalidDicomFileErrorCode, "0110")]
+    [InlineData("UNKNOWN_CODE", "0110")]
+    [InlineData("", "0110")]
+    public void MapObjectValidationStatus_MapsErrorCodeToDicomStatus(string errorCode, string expectedCode)
+    {
+        var status = GatewayCStoreScp.MapObjectValidationStatus(errorCode);
+
+        Assert.Equal(expectedCode, status.Code.ToString("X4", System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public async Task OnCStoreRequestAsync_ReturnsOutOfResources_WhenConcurrentStoreLimitReached()
+    {
+        using var limiter = new DicomResourceLimiter(1);
+        Assert.True(limiter.TryAcquireStoreSlot());
+        var ingestion = new FakeIngestionService();
+        var scp = CreateScp(out _, ingestion, resourceLimiter: limiter);
+        var path = CreateSyntheticFile();
+        try
+        {
+            var response = await scp.OnCStoreRequestAsync(CreateCStoreRequest(path));
+
+            Assert.Equal(DicomState.Failure, response.Status.State);
+            Assert.Equal(DicomStatus.StorageStorageOutOfResources.Code, response.Status.Code);
+            Assert.Equal("Too many concurrent C-STORE requests are being processed.", response.Status.ErrorComment);
+            Assert.Equal(0, ingestion.CallCount);
+            Assert.False(File.Exists(path));
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task OnCStoreRequestAsync_ReleasesStoreSlot_AfterSuccess()
+    {
+        using var limiter = new DicomResourceLimiter(1);
+        var scp = CreateScp(out _, resourceLimiter: limiter);
+        var path = CreateSyntheticFile();
+        try
+        {
+            var response = await scp.OnCStoreRequestAsync(CreateCStoreRequest(path));
+
+            Assert.Equal(DicomState.Success, response.Status.State);
+            Assert.Equal(1, limiter.AvailableStoreSlots);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task OnCStoreRequestAsync_ReleasesStoreSlot_AfterFailure()
+    {
+        using var limiter = new DicomResourceLimiter(1);
+        var ingestion = new FakeIngestionService
+        {
+            Result = CStoreIngestionResult.Failed(CStoreFailureKind.Persistence, "PERSISTENCE_FAILED", "db down"),
+        };
+        var scp = CreateScp(out _, ingestion, resourceLimiter: limiter);
+        var path = CreateSyntheticFile();
+        try
+        {
+            var response = await scp.OnCStoreRequestAsync(CreateCStoreRequest(path));
+
+            Assert.Equal(DicomState.Failure, response.Status.State);
+            Assert.Equal(1, limiter.AvailableStoreSlots);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task OnCStoreRequestAsync_DeletesTempFile_WhenObjectExceedsMaxSize()
+    {
+        var options = new DicomOptions { MaxObjectSizeBytes = 10 };
+        var scp = CreateScp(out _, options: options);
+        var path = CreateSyntheticFile();
+        try
+        {
+            var response = await scp.OnCStoreRequestAsync(CreateCStoreRequest(path));
+
+            Assert.Equal(DicomStatus.StorageStorageOutOfResources.Code, response.Status.Code);
+            Assert.False(File.Exists(path));
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task OnCStoreRequestAsync_DeletesTempFile_WhenValidationFails()
+    {
+        var ingestion = new FakeIngestionService();
+        var scp = CreateScp(out _, ingestion);
+        var path = CreateUnsupportedSopClassFile();
+        try
+        {
+            var response = await scp.OnCStoreRequestAsync(CreateCStoreRequest(path));
+
+            Assert.Equal(DicomStatus.SOPClassNotSupported.Code, response.Status.Code);
+            Assert.Equal(0, ingestion.CallCount);
+            Assert.False(File.Exists(path));
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task OnCStoreRequestAsync_DeletesTempFile_WhenFileIsEmpty()
+    {
+        DicomRuntime.EnsureInitialized();
+        var scp = CreateScp(out _);
+        var emptyPath = Path.Combine(Path.GetTempPath(), $"ifgw-empty-{Guid.NewGuid():N}.dcm");
+        File.WriteAllBytes(emptyPath, []);
+        try
+        {
+            var file = new TestDicomFile(SyntheticDicomFixtureGenerator.CreateDataset(), new FellowOakDicom.IO.FileReference(emptyPath));
+            var request = new DicomCStoreRequest(file);
+
+            var response = await scp.OnCStoreRequestAsync(request);
+
+            Assert.Equal(DicomStatus.ProcessingFailure.Code, response.Status.Code);
+            Assert.False(File.Exists(emptyPath));
+        }
+        finally
+        {
+            if (File.Exists(emptyPath))
+            {
+                File.Delete(emptyPath);
+            }
+        }
+    }
+
+    private static string CreateUnsupportedSopClassFile()
+    {
+        DicomRuntime.EnsureInitialized();
+        var dataset = SyntheticDicomFixtureGenerator.CreateDataset();
+        dataset.AddOrUpdate(DicomTag.SOPClassUID, DicomUID.PatientRootQueryRetrieveInformationModelFind);
+        var file = new DicomFile(dataset);
+        file.FileMetaInfo.MediaStorageSOPClassUID = DicomUID.PatientRootQueryRetrieveInformationModelFind;
+        file.FileMetaInfo.MediaStorageSOPInstanceUID = DicomUID.Parse(
+            dataset.GetSingleValue<string>(DicomTag.SOPInstanceUID));
+        file.FileMetaInfo.TransferSyntax = DicomTransferSyntax.ExplicitVRLittleEndian;
+        var path = Path.Combine(Path.GetTempPath(), $"ifgw-scp-sop-{Guid.NewGuid():N}.dcm");
+        file.Save(path);
+        return path;
+    }
+
     private static GatewayCStoreScp CreateScp(
         out FakeNetworkStream stream,
         ICStoreIngestionService? ingestion = null,
         ISpoolStorage? spool = null,
-        DicomOptions? options = null)
+        DicomOptions? options = null,
+        DicomResourceLimiter? resourceLimiter = null)
     {
         DicomRuntime.EnsureInitialized();
         stream = new FakeNetworkStream();
@@ -397,7 +645,8 @@ public sealed class GatewayCStoreScpTests
             dependencies,
             ingestion ?? new FakeIngestionService(),
             spool ?? new FakeSpoolStorage(),
-            options ?? DefaultOptions);
+            options ?? DefaultOptions,
+            resourceLimiter);
     }
 
     private static string CreateSyntheticFile()

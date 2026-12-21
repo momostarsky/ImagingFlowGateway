@@ -1,3 +1,5 @@
+using ImagingFlow.Gateway.Core.Domain;
+
 namespace ImagingFlow.Gateway.Core.Configuration;
 
 public static class DicomOptionsValidator
@@ -39,6 +41,11 @@ public static class DicomOptionsValidator
             errors.Add("Dicom:MaxClientsAllowed must be greater than zero.");
         }
 
+        if (options.MaxConcurrentStores <= 0)
+        {
+            errors.Add("Dicom:MaxConcurrentStores must be greater than zero.");
+        }
+
         if (options.DeliveryPollIntervalSeconds <= 0)
         {
             errors.Add("Dicom:DeliveryPollIntervalSeconds must be greater than zero.");
@@ -54,6 +61,47 @@ public static class DicomOptionsValidator
             errors.Add("Dicom:DeliveryRequestTimeoutSeconds must be greater than zero.");
         }
 
+        ValidateCompatibility(options.Compatibility, errors);
+
         return errors;
+    }
+
+    private static void ValidateCompatibility(DicomCompatibilityOptions? compatibility, List<string> errors)
+    {
+        if (compatibility is null)
+        {
+            errors.Add("Dicom:Compatibility must not be null.");
+            return;
+        }
+
+        var allowedCallers = compatibility.AllowedCallingAeTitles ?? [];
+        var allowedTransferSyntaxes = compatibility.AllowedTransferSyntaxUids ?? [];
+
+        if (compatibility.PermissiveParsingEnabled && allowedCallers.Count == 0)
+        {
+            errors.Add("Dicom:Compatibility:AllowedCallingAeTitles must contain at least one Calling AE Title when permissive parsing is enabled.");
+        }
+
+        foreach (var caller in allowedCallers)
+        {
+            if (string.IsNullOrWhiteSpace(caller))
+            {
+                errors.Add("Dicom:Compatibility:AllowedCallingAeTitles must not contain empty entries.");
+                continue;
+            }
+
+            if (caller.Trim().Length > MaxAeTitleLength)
+            {
+                errors.Add($"Dicom:Compatibility:AllowedCallingAeTitles entries must not exceed {MaxAeTitleLength} characters.");
+            }
+        }
+
+        foreach (var transferSyntaxUid in allowedTransferSyntaxes)
+        {
+            if (!DicomUidRules.IsValid(transferSyntaxUid))
+            {
+                errors.Add($"Dicom:Compatibility:AllowedTransferSyntaxUids contains an invalid UID: '{transferSyntaxUid}'.");
+            }
+        }
     }
 }

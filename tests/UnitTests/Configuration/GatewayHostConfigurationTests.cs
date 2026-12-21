@@ -194,9 +194,13 @@ public sealed class GatewayHostConfigurationTests
         Assert.Equal("IMAGINGFLOW", options.AeTitle);
         Assert.Equal(512L * 1024 * 1024, options.MaxObjectSizeBytes);
         Assert.Equal(16, options.MaxClientsAllowed);
+        Assert.Equal(8, options.MaxConcurrentStores);
         Assert.Equal(2, options.DeliveryPollIntervalSeconds);
         Assert.Equal(5, options.DeliveryMaxAttempts);
         Assert.Equal(30, options.DeliveryRequestTimeoutSeconds);
+        Assert.False(options.Compatibility.PermissiveParsingEnabled);
+        Assert.Empty(options.Compatibility.AllowedCallingAeTitles);
+        Assert.Empty(options.Compatibility.AllowedTransferSyntaxUids);
     }
 
     [Fact]
@@ -208,9 +212,13 @@ public sealed class GatewayHostConfigurationTests
             ("Dicom:AeTitle", "SITE_A"),
             ("Dicom:MaxObjectSizeBytes", "1048576"),
             ("Dicom:MaxClientsAllowed", "4"),
+            ("Dicom:MaxConcurrentStores", "2"),
             ("Dicom:DeliveryPollIntervalSeconds", "1"),
             ("Dicom:DeliveryMaxAttempts", "3"),
-            ("Dicom:DeliveryRequestTimeoutSeconds", "10"));
+            ("Dicom:DeliveryRequestTimeoutSeconds", "10"),
+            ("Dicom:Compatibility:PermissiveParsingEnabled", "true"),
+            ("Dicom:Compatibility:AllowedCallingAeTitles:0", "LEGACY_SCU"),
+            ("Dicom:Compatibility:AllowedTransferSyntaxUids:0", "1.2.840.10008.1.2.1.99"));
 
         var options = GatewayHostConfiguration.BindDicomOptions(configuration);
 
@@ -219,9 +227,13 @@ public sealed class GatewayHostConfigurationTests
         Assert.Equal("SITE_A", options.AeTitle);
         Assert.Equal(1048576, options.MaxObjectSizeBytes);
         Assert.Equal(4, options.MaxClientsAllowed);
+        Assert.Equal(2, options.MaxConcurrentStores);
         Assert.Equal(1, options.DeliveryPollIntervalSeconds);
         Assert.Equal(3, options.DeliveryMaxAttempts);
         Assert.Equal(10, options.DeliveryRequestTimeoutSeconds);
+        Assert.True(options.Compatibility.PermissiveParsingEnabled);
+        Assert.Equal(["LEGACY_SCU"], options.Compatibility.AllowedCallingAeTitles);
+        Assert.Equal(["1.2.840.10008.1.2.1.99"], options.Compatibility.AllowedTransferSyntaxUids);
     }
 
     [Fact]

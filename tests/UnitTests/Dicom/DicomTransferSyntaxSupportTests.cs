@@ -92,4 +92,28 @@ public sealed class DicomTransferSyntaxSupportTests
         Assert.Throws<ArgumentNullException>(
             () => DicomTransferSyntaxSupport.IsSupportedForTranscoding(null!));
     }
+
+    [Theory]
+    [InlineData("1.2.840.10008.1.2.1")]
+    [InlineData("1.2.840.10008.1.2")]
+    [InlineData("1.2.840.10008.1.2.4.90")]
+    [InlineData("1.2.840.10008.1.2.4.80")]
+    [InlineData("1.2.840.10008.1.2.5")]
+    [InlineData("1.2.840.10008.1.2.4.50")]
+    public void IsSupportedTransferSyntax_ReturnsTrue_ForSupportedUids(string uid)
+    {
+        Assert.True(DicomTransferSyntaxSupport.IsSupportedTransferSyntax(uid));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("not-a-uid")]
+    [InlineData("1.2.840.10008.1.2.1.99")]
+    [InlineData("1.2.840.10008.1.2.4.51")]
+    public void IsSupportedTransferSyntax_ReturnsFalse_ForUnsupportedOrInvalidUids(string? uid)
+    {
+        Assert.False(DicomTransferSyntaxSupport.IsSupportedTransferSyntax(uid));
+    }
 }

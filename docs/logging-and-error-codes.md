@@ -19,6 +19,7 @@
 | 字段 | 说明 | 示例 |
 |---|---|---|
 | `ServiceName` | 宿主服务名 | `ImagingFlow Gateway API` |
+| `CorrelationId` | 单次 DICOM 连接/请求链路关联 ID（同一 Association 的日志共享） | `9f1c...` |
 | `InstanceName` | 实例名（`Gateway:InstanceName`） | `ImagingFlow Gateway` |
 | `ListenUrl` / `IpAddress` / `Port` | 监听地址与端口 | `127.0.0.1:11112` |
 | `AeTitle` / `CallingAe` / `CalledAe` / `ExpectedAe` | DICOM AE Title | `IMAGINGFLOW` |
@@ -57,10 +58,11 @@
 | `DicomScpHostedService` | Error | `DICOM SCP listener stopped with an error.` |
 | `TransferDeliveryHostedService` | Information | `Transfer delivery worker started. PollInterval={PollInterval}` / `Transfer delivery worker stopped.` |
 | `TransferDeliveryHostedService` | Error | `Transfer delivery iteration failed.` |
-| `GatewayCStoreScp` | Information | `Accepted association from CallingAE={CallingAe} CalledAE={CalledAe}` / `Received C-ECHO request` / `C-STORE accepted SopInstanceUid={SopInstanceUid} SizeBytes={SizeBytes} Jobs={JobCount}` |
-| `GatewayCStoreScp` | Warning | `Rejected association from CallingAE={CallingAe} CalledAE={CalledAe}: expected CalledAE={ExpectedAe}` / `Rejected association from CallingAE={CallingAe}: no supported presentation context was proposed` / `Received DICOM abort from {Source} with reason {Reason}` / `C-STORE rejected SopInstanceUid={SopInstanceUid} FailureKind={FailureKind} ErrorCode={ErrorCode} ErrorMessage={ErrorMessage}` / `Failed to parse a received C-STORE dataset TempFile={TempFile}` / `Failed to quarantine unparsable C-STORE temp file {TempFile}` |
-| `GatewayCStoreScp` | Error | `DICOM connection closed with an error` / `C-STORE request failed with an unexpected error` |
-| `DicomStoreScu` | Warning | `C-STORE to {Host}:{Port} failed with status {StatusCode} ({StatusDescription}) Retryable={Retryable}` / `Association to {Host}:{Port} was rejected Result={Result} Source={Source} Reason={Reason}` / `C-STORE to {Host}:{Port} was cancelled by timeout` / `C-STORE to {Host}:{Port} failed with an error` |
+| `GatewayCStoreScp` | Information | `Accepted association CorrelationId={CorrelationId} CallingAE={CallingAe} CalledAE={CalledAe} AcceptedContexts={AcceptedContexts} RejectedContexts={RejectedContexts}` / `Received C-ECHO request CorrelationId={CorrelationId}` / `C-STORE accepted CorrelationId={CorrelationId} SopInstanceUid={SopInstanceUid} SizeBytes={SizeBytes} Jobs={JobCount}` / `Permissive parsing mode accepted CorrelationId={CorrelationId} CallingAE={CallingAe}` / `Recorded permissive parsing audit event CorrelationId={CorrelationId} CallingAE={CallingAe} Resource={Resource} Description={Description}` |
+| `GatewayCStoreScp` | Warning | `Rejected association CorrelationId={CorrelationId} CallingAE={CallingAe} CalledAE={CalledAe}: expected CalledAE={ExpectedAe}` / `Rejected association CorrelationId={CorrelationId} CallingAE={CallingAe}: no supported presentation context was proposed` / `Rejected C-STORE request CorrelationId={CorrelationId}: concurrent store limit {MaxConcurrentStores} reached` / `Received DICOM abort CorrelationId={CorrelationId} from {Source} with reason {Reason}` / `C-STORE rejected CorrelationId={CorrelationId} SopInstanceUid={SopInstanceUid} FailureKind={FailureKind} ErrorCode={ErrorCode} ErrorMessage={ErrorMessage}` / `Failed to quarantine unparsable C-STORE temp file CorrelationId={CorrelationId} TempFile={TempFile}` / `Permissive parsing mode could not be audited CorrelationId={CorrelationId} CallingAE={CallingAe}` |
+| `GatewayCStoreScp` | Error | `DICOM connection closed with an error CorrelationId={CorrelationId}` / `C-STORE request failed with an unexpected error CorrelationId={CorrelationId}` / `Failed to parse a received C-STORE dataset CorrelationId={CorrelationId} TempFile={TempFile}` / `Failed to record permissive parsing audit event CorrelationId={CorrelationId} CallingAE={CallingAe} Resource={Resource}` |
+| `DicomStoreScu` | Warning | `C-STORE to {Host}:{Port} failed with status {StatusCode} ({StatusDescription}) Retryable={Retryable} CorrelationId={CorrelationId}` / `Association to {Host}:{Port} was rejected Result={Result} Source={Source} Reason={Reason} CorrelationId={CorrelationId}` / `C-STORE to {Host}:{Port} was cancelled by timeout CorrelationId={CorrelationId}` / `C-STORE to {Host}:{Port} failed with an error CorrelationId={CorrelationId}` |
+| `DicomEchoScu` | Warning | `C-ECHO to {Host}:{Port} failed with status {StatusCode} ({StatusDescription}) CorrelationId={CorrelationId}` / `Association to {Host}:{Port} was rejected Result={Result} Source={Source} Reason={Reason} CorrelationId={CorrelationId}` / `C-ECHO to {Host}:{Port} was cancelled by timeout CorrelationId={CorrelationId}` / `C-ECHO to {Host}:{Port} failed with an error CorrelationId={CorrelationId}` |
 
 ## 2. 错误码规范
 
@@ -84,6 +86,9 @@
 | `PERSISTENCE_FAILED` | Persistence | 数据库事务失败 | 否 | 隔离对象，返回失败 |
 | `DUPLICATE_SOP_INSTANCE` | Persistence | SOP Instance UID 已存在 | 否 | 隔离对象，返回失败 |
 | `C_STORE_PARSE_FAILED` | Dicom | 接收的 DICOM 数据集解析失败 | 否 | 隔离临时文件，返回 `ProcessingFailure` |
+| `INVALID_DICOM_FILE` | Dicom | 文件不是合法 DICOM 文件（SCU 发送前校验） | 否 | 返回失败，不发起 Association |
+| `UNSUPPORTED_SOP_CLASS` | Dicom | SOP Class 不在支持矩阵内（SCU 发送前校验 / SCP 接收校验） | 否 | 返回失败；SCP 返回 `SOPClassNotSupported`（`0122`） |
+| `UNSUPPORTED_TRANSFER_SYNTAX` | Dicom | Transfer Syntax 不在支持矩阵内（SCU 发送前校验 / SCP 接收校验） | 否 | 返回失败；SCP 返回 `StorageCannotUnderstand`（`C000`） |
 
 ### 2.3 投递（Delivery / Dicom SCU）
 
@@ -101,6 +106,30 @@
 | `DELIVERY_FAILED` | Delivery | 通用投递失败（无更具体错误码时） | 视来源 | 任务置 `Failed` |
 | `C_STORE_{StatusCode:X4}` | Dicom SCU | 目标返回非成功 DICOM 状态码，如 `C_STORE_A700`、`C_STORE_C000`、`C_STORE_0110`、`C_STORE_0213` | 见 2.4 | 可重试则 `RetryWait`，否则 `Failed` |
 
+### 2.3.1 C-ECHO（Dicom SCU / 节点探活 API）
+
+| 错误码 | 阶段 | 含义 | 可重试 | 处理 |
+|---|---|---|---|---|
+| `INVALID_REQUEST` | Dicom SCU | C-ECHO 请求缺少 Host/Port/CallingAe/CalledAe | 否 | 返回失败 |
+| `ASSOCIATION_REJECTED` | Dicom SCU | 目标拒绝 Association（如 Called AE 不识别） | 否 | 返回失败 |
+| `ECHO_TIMEOUT` | Dicom SCU | C-ECHO 请求或 Association 请求超时 | 是 | 返回失败 |
+| `ECHO_ERROR` | Dicom SCU | 未预期 C-ECHO 异常（如连接被拒绝） | 是 | 返回失败 |
+| `NO_RESPONSE` | Dicom SCU | 未收到 C-ECHO 响应 | 是 | 返回失败 |
+| `C_ECHO_{StatusCode:X4}` | Dicom SCU | 目标返回非成功 DICOM 状态码，如 `C_ECHO_0110` | 否 | 返回失败 |
+
+C-ECHO 超时复用 `Dicom:DeliveryRequestTimeoutSeconds`（连接、Association 请求/释放与请求超时统一使用该值）。`POST /api/v1/nodes/{id}/echo` 成功返回 200 与 `NodeEchoResponse`；节点不存在返回 404 `NODE_NOT_FOUND`；节点为本地/禁用/缺少 Host 或 Port 返回 400 `VALIDATION_FAILED`；C-ECHO 失败返回 502 与 `ApiErrorResponse`（`ErrorCode` 为上述错误码）。
+
+### 2.3.2 节点管理 API（Nodes.Registry）
+
+| 错误码 | HTTP | 含义 |
+|---|---|---|
+| `VALIDATION_FAILED` | 400 | 节点字段校验失败（Name/AeTitle/Host/Port/Role） |
+| `NODE_NOT_FOUND` | 404 | 节点不存在 |
+| `DUPLICATE_AE_TITLE` | 409 | AE Title 已存在（大小写不敏感） |
+| `LOCAL_NODE_EXISTS` | 409 | 已存在本地节点 |
+| `DUPLICATE_ENDPOINT` | 409 | 远端节点 Host:Port 已存在 |
+| `NODE_OPERATION_FAILED` | 400 | 节点操作失败兜底错误码 |
+
 ### 2.4 DICOM 状态码映射
 
 接收侧（`GatewayCStoreScp`）将失败分类映射为 C-STORE 响应状态：
@@ -111,6 +140,30 @@
 | `Validation` | `StorageCannotUnderstand` | `C000` |
 | 其他（`Routing` / `Persistence` 等） | `ProcessingFailure` | `0110` |
 | 成功 | `Success` | `0000` |
+
+接收侧对象校验（`DicomObjectValidator`）失败映射：
+
+| 校验错误码 | DICOM 状态 | 代码 |
+|---|---|---|
+| `UNSUPPORTED_SOP_CLASS` | `SOPClassNotSupported` | `0122` |
+| `UNSUPPORTED_TRANSFER_SYNTAX` | `StorageCannotUnderstand` | `C000` |
+| `INVALID_DICOM_FILE` / 其他 | `ProcessingFailure` | `0110` |
+
+Association 协商阶段（`DicomAssociationNegotiator`）：
+
+- Called AE Title 与本地 `Dicom:AeTitle` 不一致（大小写不敏感、忽略首尾空白）时返回 Association Reject（`Permanent` / `ServiceUser` / `CalledAENotRecognized`）。
+- Verification（C-ECHO）上下文仅接受 Explicit VR LE 与 Implicit VR LE。
+- 支持的存储 SOP Class 上下文按 `DicomTransferSyntaxSupport.SupportedTransferSyntaxes` 协商；不支持的 SOP Class 对应 Presentation Context 返回 `RejectAbstractSyntaxNotSupported`；不支持的 Transfer Syntax 返回 `RejectTransferSyntaxesNotSupported`。
+- 宽容解析模式（`Dicom:Compatibility:PermissiveParsingEnabled`）默认关闭；开启后仅对 `Dicom:Compatibility:AllowedCallingAeTitles` 列出的 Calling AE Title 生效，仅扩展存储上下文可接受的 Transfer Syntax（默认补充 Deflated Explicit VR LE、JPEG Process 2-4、JPEG Process 14；可通过 `AllowedTransferSyntaxUids` 限定），不影响 Verification 上下文；每次实际使用都会写入 `PERMISSIVE_PARSING_USED` 审计事件；审计写入失败时拒绝请求（fail-closed），不会产生虚假成功。
+- 无任何可接受上下文时返回 Association Reject（`Permanent` / `ServiceProviderPresentation` / `NoReasonGiven`）。
+- 部分上下文被拒绝但至少一个被接受时，Association 建立，被拒绝的上下文在协商结果中明确标记，不伪装成功。
+
+并发与资源限制：
+
+- `Dicom:MaxClientsAllowed` 限制同时连接的 Association 数（`DicomServerOptions.MaxClientsAllowed`，由 `DicomScpOptionsFactory` 映射）。
+- `Dicom:MaxConcurrentStores` 限制同时处理的 C-STORE 请求数（`DicomResourceLimiter`）；达到上限时立即返回 C-STORE Failure `A700`（`StorageStorageOutOfResources`），清理已写入的临时文件并释放预留，不产生成功记录。
+- `Dicom:MaxObjectSizeBytes` 限制单个对象大小；超限时返回 `A700` 并清理临时文件。
+- `Dicom:DeliveryRequestTimeoutSeconds` 同时用于 SCP 的 `DicomServiceOptions.RequestTimeout` 与 SCU 的连接/Association/请求超时。
 
 发送侧（`DicomStoreScu`）对目标响应分类：
 
@@ -138,6 +191,7 @@
 | `C_STORE_RECEIVED` | 对象、存储记录与传输任务在同一事务提交 | 来源 AE Title（缺失为 `UNKNOWN`） | `dicom_object:{ObjectId}` |
 | `C_STORE_DELIVERED` | 投递成功 | `WORKER` | `transfer_job:{JobId}` |
 | `C_STORE_DELIVERY_FAILED` | 投递失败或重试等待 | `WORKER` | `transfer_job:{JobId}` |
+| `PERMISSIVE_PARSING_USED` | 宽容解析模式实际接受受限 Calling AE 的补充 Transfer Syntax | Calling AE Title | `association:{CallingAe}` 或 `dicom_object:{SopInstanceUid}` |
 
 审计事件字段：`Actor`、`Action`、`Resource`、`Timestamp`、`Outcome`（`Success`/`Failure`）。恢复、清理、策略变更、同步目标变更等存储管理操作必须审计（后续里程碑实现）。
 
@@ -149,4 +203,4 @@
 - `Invalid Database configuration: Database:ConnectionString must not be empty.`
 - `Invalid Dicom configuration: Dicom:ListenPort must be between 1 and 65535.` 等。
 
-校验项：`Gateway:InstanceName`/`EnvironmentName`/`DataRootPath` 非空；`Database:ConnectionString` 非空；`Dicom:ListenIpAddress` 非空、`ListenPort` 1–65535、`AeTitle` 非空且 ≤16 字符、`MaxObjectSizeBytes`/`MaxClientsAllowed`/`DeliveryPollIntervalSeconds`/`DeliveryMaxAttempts`/`DeliveryRequestTimeoutSeconds` > 0。
+校验项：`Gateway:InstanceName`/`EnvironmentName`/`DataRootPath` 非空；`Database:ConnectionString` 非空；`Dicom:ListenIpAddress` 非空、`ListenPort` 1–65535、`AeTitle` 非空且 ≤16 字符、`MaxObjectSizeBytes`/`MaxClientsAllowed`/`MaxConcurrentStores`/`DeliveryPollIntervalSeconds`/`DeliveryMaxAttempts`/`DeliveryRequestTimeoutSeconds` > 0；`Dicom:Compatibility` 非空、启用宽容解析时 `AllowedCallingAeTitles` 至少包含一个非空且 ≤16 字符的 AE Title、`AllowedTransferSyntaxUids` 中每个 UID 合法。

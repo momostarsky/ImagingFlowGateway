@@ -19,6 +19,8 @@ public sealed class RepositoryDocumentationTests
     [InlineData("docs/ci.md")]
     [InlineData("docs/logging-and-error-codes.md")]
     [InlineData("docs/dcmtk-installation.md")]
+    [InlineData("docs/dicom-support-matrix.md")]
+    [InlineData("docs/dicom-support-matrix.en.md")]
     [InlineData("docs/ImagingFlowGatway技术方案.md")]
     [InlineData("docs/ImagingFlowGatway工作台账与进度.md")]
     public void RequiredRepositoryFiles_ShouldExist(string relativePath)
@@ -56,6 +58,8 @@ public sealed class RepositoryDocumentationTests
         Assert.Contains("docs/ci.md", readme, StringComparison.Ordinal);
         Assert.Contains("docs/logging-and-error-codes.md", readme, StringComparison.Ordinal);
         Assert.Contains("docs/dcmtk-installation.md", readme, StringComparison.Ordinal);
+        Assert.Contains("docs/dicom-support-matrix.md", readme, StringComparison.Ordinal);
+        Assert.Contains("docs/dicom-support-matrix.en.md", readme, StringComparison.Ordinal);
         Assert.Contains("CONTRIBUTING.md", readme, StringComparison.Ordinal);
         Assert.Contains("SECURITY.md", readme, StringComparison.Ordinal);
         Assert.Contains("LICENSE", readme, StringComparison.Ordinal);
@@ -117,9 +121,21 @@ public sealed class RepositoryDocumentationTests
     [InlineData("C_STORE_C000")]
     [InlineData("C_STORE_0110")]
     [InlineData("C_STORE_0213")]
+    [InlineData("INVALID_DICOM_FILE")]
+    [InlineData("UNSUPPORTED_SOP_CLASS")]
+    [InlineData("UNSUPPORTED_TRANSFER_SYNTAX")]
     [InlineData("C_STORE_RECEIVED")]
     [InlineData("C_STORE_DELIVERED")]
     [InlineData("C_STORE_DELIVERY_FAILED")]
+    [InlineData("ECHO_TIMEOUT")]
+    [InlineData("ECHO_ERROR")]
+    [InlineData("C_ECHO_0110")]
+    [InlineData("NODE_NOT_FOUND")]
+    [InlineData("DUPLICATE_AE_TITLE")]
+    [InlineData("LOCAL_NODE_EXISTS")]
+    [InlineData("DUPLICATE_ENDPOINT")]
+    [InlineData("NODE_OPERATION_FAILED")]
+    [InlineData("PERMISSIVE_PARSING_USED")]
     public void LoggingAndErrorCodesDoc_ShouldDocumentEveryErrorCodeAndAuditAction(string code)
     {
         var documentation = ReadRepositoryFile("docs", "logging-and-error-codes.md");
@@ -174,9 +190,20 @@ public sealed class RepositoryDocumentationTests
             "DELIVERY_ERROR",
             "NO_RESPONSE",
             "DELIVERY_FAILED",
+            "INVALID_DICOM_FILE",
+            "UNSUPPORTED_SOP_CLASS",
+            "UNSUPPORTED_TRANSFER_SYNTAX",
             "C_STORE_RECEIVED",
             "C_STORE_DELIVERED",
             "C_STORE_DELIVERY_FAILED",
+            "ECHO_TIMEOUT",
+            "ECHO_ERROR",
+            "NODE_NOT_FOUND",
+            "DUPLICATE_AE_TITLE",
+            "LOCAL_NODE_EXISTS",
+            "DUPLICATE_ENDPOINT",
+            "NODE_OPERATION_FAILED",
+            "PERMISSIVE_PARSING_USED",
         ];
 
         foreach (var code in expectedCodes)
@@ -184,7 +211,8 @@ public sealed class RepositoryDocumentationTests
             Assert.Contains($"\"{code}\"", source, StringComparison.Ordinal);
         }
 
-        Assert.Matches(new Regex("C_STORE_\\{responseStatus\\.Code:X4\\}", RegexOptions.CultureInvariant), source);
+        Assert.Matches(new Regex("C_STORE_\\{statusCode:X4\\}", RegexOptions.CultureInvariant), source);
+        Assert.Matches(new Regex("C_ECHO_\\{statusCode:X4\\}", RegexOptions.CultureInvariant), source);
     }
 
     [Fact]
@@ -213,6 +241,8 @@ public sealed class RepositoryDocumentationTests
             "docs/ci.md",
             "docs/logging-and-error-codes.md",
             "docs/dcmtk-installation.md",
+            "docs/dicom-support-matrix.md",
+            "docs/dicom-support-matrix.en.md",
         ];
 
         foreach (var file in files)

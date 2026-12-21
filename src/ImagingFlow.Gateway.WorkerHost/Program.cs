@@ -29,6 +29,7 @@ builder.Services.AddSingleton<ISpoolStorage>(
     services => new SpoolStorage(services.GetRequiredService<GatewayOptions>()));
 builder.Services.AddSingleton<IRouteRuleStore, RouteRuleStore>();
 builder.Services.AddSingleton<ICStorePersistence, CStorePersistence>();
+builder.Services.AddSingleton<IAuditEventWriter, AuditEventWriter>();
 builder.Services.AddSingleton<ITransferJobStore, TransferJobStore>();
 builder.Services.AddSingleton<IRoutingEngine, RoutingEngine>();
 builder.Services.AddSingleton<ICStoreIngestionService, CStoreIngestionService>();
