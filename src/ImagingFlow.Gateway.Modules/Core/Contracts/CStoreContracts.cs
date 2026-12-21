@@ -61,6 +61,13 @@ public interface ISpoolStorage
 
     Task QuarantineAsync(string sourcePath, string reason, CancellationToken cancellationToken);
 
+    Task<string?> QuarantineWithResultAsync(string sourcePath, string reason, CancellationToken cancellationToken)
+        => QuarantineAsync(sourcePath, reason, cancellationToken).ContinueWith(
+            _ => (string?)null,
+            cancellationToken,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+
     string ResolvePath(string relativePath);
 }
 

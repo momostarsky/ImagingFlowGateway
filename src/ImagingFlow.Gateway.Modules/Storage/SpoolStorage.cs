@@ -52,6 +52,7 @@ public sealed class SpoolStorage : ISpoolStorage
         {
             (sizeBytes, sha256) = await CopyAndHashAsync(sourcePath, tempPath, cancellationToken).ConfigureAwait(false);
             File.Move(tempPath, targetPath, overwrite: true);
+            SpoolFileSystem.SyncDirectory(targetDirectory);
         }
         catch
         {
@@ -63,13 +64,16 @@ public sealed class SpoolStorage : ISpoolStorage
     }
 
     public Task QuarantineAsync(string sourcePath, string reason, CancellationToken cancellationToken)
+        => QuarantineWithResultAsync(sourcePath, reason, cancellationToken);
+
+    public Task<string?> QuarantineWithResultAsync(string sourcePath, string reason, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
         cancellationToken.ThrowIfCancellationRequested();
 
         if (!File.Exists(sourcePath))
         {
-            return Task.CompletedTask;
+            return Task.FromResult<string?>(null);
         }
 
         Layout.EnsureDirectories();
@@ -80,8 +84,9 @@ public sealed class SpoolStorage : ISpoolStorage
 
         var reasonPath = destinationPath + ".reason.txt";
         File.WriteAllText(reasonPath, reason ?? string.Empty);
+        SpoolFileSystem.SyncDirectory(Layout.QuarantinePath);
 
-        return Task.CompletedTask;
+        return Task.FromResult<string?>(destinationPath);
     }
 
     public string ResolvePath(string relativePath) => Layout.ResolvePath(relativePath);

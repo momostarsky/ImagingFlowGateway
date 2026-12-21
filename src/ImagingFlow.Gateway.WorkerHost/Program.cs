@@ -25,8 +25,12 @@ builder.Services.AddSingleton(dicomOptions);
 builder.Services.AddDbContextFactory<GatewayDbContext>(
     options => options.UseGatewayPostgres(databaseOptions.ConnectionString));
 
+builder.Services.AddSingleton(
+    services => new SpoolLayout(services.GetRequiredService<GatewayOptions>().DataRootPath));
 builder.Services.AddSingleton<ISpoolStorage>(
     services => new SpoolStorage(services.GetRequiredService<GatewayOptions>()));
+builder.Services.AddSingleton<ISpoolObjectIndex, SpoolObjectIndex>();
+builder.Services.AddSingleton<ISpoolStartupScanner, SpoolStartupScanner>();
 builder.Services.AddSingleton<IRouteRuleStore, RouteRuleStore>();
 builder.Services.AddSingleton<ICStorePersistence, CStorePersistence>();
 builder.Services.AddSingleton<IAuditEventWriter, AuditEventWriter>();
@@ -48,6 +52,7 @@ builder.Services.AddSingleton(
 builder.Services.AddSingleton<TransferDeliveryProcessor>();
 
 builder.Services.AddHostedService<GatewayWorkerService>();
+builder.Services.AddHostedService<SpoolStartupHostedService>();
 builder.Services.AddHostedService<DicomScpHostedService>();
 builder.Services.AddHostedService<TransferDeliveryHostedService>();
 

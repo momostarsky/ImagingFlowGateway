@@ -4,4 +4,8 @@
     <ProjectReference Include="../Core/ImagingFlow.Gateway.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="ImagingFlow.Gateway.UnitTests" />
+  </ItemGroup>
+
 </Project>
