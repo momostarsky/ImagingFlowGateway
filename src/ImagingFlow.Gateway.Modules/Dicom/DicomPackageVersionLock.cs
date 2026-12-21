@@ -12,16 +12,19 @@ public static class DicomPackageVersionLock
     public const string FoDicomCodecsVersion = "6.1.3";
 
     public static IReadOnlyList<string> ValidateLoadedAssemblies()
+        => ValidateVersions(
+            typeof(DicomFile).Assembly.GetName().Version,
+            typeof(NativeTranscoderManager).Assembly.GetName().Version);
+
+    public static IReadOnlyList<string> ValidateVersions(Version? foDicomVersion, Version? codecsVersion)
     {
         var errors = new List<string>();
 
-        var foDicomVersion = typeof(DicomFile).Assembly.GetName().Version;
         if (!Matches(foDicomVersion, 5, 2, 6))
         {
             errors.Add($"Expected fo-dicom {FoDicomVersion}, loaded {foDicomVersion}.");
         }
 
-        var codecsVersion = typeof(NativeTranscoderManager).Assembly.GetName().Version;
         if (!Matches(codecsVersion, 6, 1, 3))
         {
             errors.Add($"Expected fo-dicom.Codecs {FoDicomCodecsVersion}, loaded {codecsVersion}.");

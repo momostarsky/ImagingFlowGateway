@@ -1,0 +1,163 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+  CONFIGURATION: Release
+
+jobs:
+  build_and_static_checks:
+    name: Build and static checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore ImagingFlowGateway.sln
+      - name: Build (warnings as errors)
+        run: dotnet build ImagingFlowGateway.sln --configuration Release --no-restore --warnaserror
+      - name: Verify formatting
+        run: dotnet format ImagingFlowGateway.sln --verify-no-changes --no-restore
+
+  unit_tests:
+    name: Unit tests and coverage gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore ImagingFlowGateway.sln
+      - name: Run unit tests with coverage
+        run: >
+          dotnet test tests/UnitTests/ImagingFlow.Gateway.UnitTests.csproj
+          --configuration Release
+          --no-restore
+          --collect:"XPlat Code Coverage"
+          --results-directory artifacts/coverage
+          --logger "trx;LogFileName=unit-tests.trx"
+          --logger "console;verbosity=normal"
+      - name: Enforce coverage gate
+        run: bash scripts/ci/check-coverage.sh
+      - name: Upload unit test and coverage artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: artifacts/coverage
+          if-no-files-found: warn
+
+  integration_tests:
+    name: Integration tests (PostgreSQL Testcontainers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install DCMTK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dcmtk
+          storescu --version
+          storescp --version
+          echoscu --version
+      - name: Restore
+        run: dotnet restore ImagingFlowGateway.sln
+      - name: Run integration tests
+        run: >
+          dotnet test tests/IntegrationTests/ImagingFlow.Gateway.IntegrationTests.csproj
+          --configuration Release
+          --no-restore
+          --results-directory artifacts/test-results
+          --logger "trx;LogFileName=integration-tests.trx"
+          --logger "console;verbosity=normal"
+      - name: Upload integration test artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-test-results
+          path: artifacts/test-results
+          if-no-files-found: warn
+
+  auxiliary_tests:
+    name: Auxiliary test projects
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore ImagingFlowGateway.sln
+      - name: Run auxiliary test projects
+        run: |
+          for project in \
+            tests/E2ETests/ImagingFlow.Gateway.E2ETests.csproj \
+            tests/ReliabilityTests/ImagingFlow.Gateway.ReliabilityTests.csproj \
+            tests/ResearchTests/ImagingFlow.Gateway.ResearchTests.csproj \
+            tests/SecurityTests/ImagingFlow.Gateway.SecurityTests.csproj; do
+            dotnet test "$project" --configuration Release --no-restore --logger "console;verbosity=normal"
+          done
+
+  ci_success:
+    name: CI success
+    if: always()
+    needs:
+      - build_and_static_checks
+      - unit_tests
+      - integration_tests
+      - auxiliary_tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify all required jobs succeeded
+        run: |
+          if [[ "${{ needs.build_and_static_checks.result }}" != "success" ]]; then
+            echo "build_and_static_checks failed: ${{ needs.build_and_static_checks.result }}"
+            exit 1
+          fi
+          if [[ "${{ needs.unit_tests.result }}" != "success" ]]; then
+            echo "unit_tests failed: ${{ needs.unit_tests.result }}"
+            exit 1
+          fi
+          if [[ "${{ needs.integration_tests.result }}" != "success" ]]; then
+            echo "integration_tests failed: ${{ needs.integration_tests.result }}"
+            exit 1
+          fi
+          if [[ "${{ needs.auxiliary_tests.result }}" != "success" ]]; then
+            echo "auxiliary_tests failed: ${{ needs.auxiliary_tests.result }}"
+            exit 1
+          fi
+          echo "All CI jobs passed."

@@ -15,6 +15,40 @@ public sealed class DicomPackageVersionLockTests
     }
 
     [Fact]
+    public void ValidateVersions_ReturnsNoErrors_ForExpectedVersions()
+    {
+        var errors = DicomPackageVersionLock.ValidateVersions(new Version(5, 2, 6), new Version(6, 1, 3));
+
+        Assert.Empty(errors);
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("5.2.5", "6.1.3")]
+    [InlineData("5.3.6", "6.1.3")]
+    [InlineData("5.2.7", "6.1.3")]
+    [InlineData("5.2.6", "6.1.2")]
+    [InlineData("5.2.6", "6.2.3")]
+    [InlineData("5.2.6", "6.1.4")]
+    public void ValidateVersions_ReportsMismatches(string? foDicomVersion, string? codecsVersion)
+    {
+        var errors = DicomPackageVersionLock.ValidateVersions(
+            foDicomVersion is null ? null : Version.Parse(foDicomVersion),
+            codecsVersion is null ? null : Version.Parse(codecsVersion));
+
+        Assert.NotEmpty(errors);
+        if (foDicomVersion != "5.2.6")
+        {
+            Assert.Contains(errors, error => error.Contains("fo-dicom 5.2.6", StringComparison.Ordinal));
+        }
+
+        if (codecsVersion != "6.1.3")
+        {
+            Assert.Contains(errors, error => error.Contains("fo-dicom.Codecs 6.1.3", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
     public void PackageVersions_MatchCentralPackageManagement()
     {
         var packagesPath = Path.Combine(RepositoryLayout.Root, "Directory.Packages.props");

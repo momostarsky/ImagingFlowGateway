@@ -1,6 +1,111 @@
-#### ImagingFlow Gateway 是部署在医院、影像中心、PACS 或医学 AI 系统所在网络边界的 DICOM Edge Gateway。它负责接收 DICOM 请求或影像对象，执行基础校验、持久化排队、按规则路由，并将影像可靠地传输到一个或多个目标系统。 
-  -  1. 连接不同厂商、不同网络环境中的 DICOM 节点。
-  -  2. 将影像接收、路由和传输从业务系统中解耦。
-  -  3. 在目标节点暂时不可用时，持久化待传输任务并自动恢复。
-  -  4. 提供可观察、可管理、可审计的传输工作流。
-  -  5. 与现有 PACS 并存，不要求客户替换 PACS。
+# ImagingFlow Gateway
+
+ImagingFlow Gateway 是部署在医院、影像中心、PACS 或医学 AI 系统所在网络边界的 **DICOM Edge Gateway**。它负责接收 DICOM 请求或影像对象，执行基础校验、持久化排队、按规则路由，并将影像可靠地传输到一个或多个目标系统。
+
+- 连接不同厂商、不同网络环境中的 DICOM 节点。
+- 将影像接收、路由和传输从业务系统中解耦。
+- 在目标节点暂时不可用时，持久化待传输任务并自动恢复。
+- 提供可观察、可管理、可审计的传输工作流。
+- 与现有 PACS 并存，不要求客户替换 PACS。
+
+> 当前进度：M0（项目初始化与基础工程建设）已完成，已打通最小端到端闭环：DCMTK `storescu` → Gateway（C-STORE SCP）→ Spool 原子落盘 → 路由 → PostgreSQL 持久化 → Delivery Worker → DCMTK `storescp`。后续里程碑见 [工作台账](docs/ImagingFlowGatway工作台账与进度.md)。
+
+## 1. 架构概览
+
+- 技术栈：.NET 10（C# latest）、ASP.NET Core Minimal API、Worker Service、PostgreSQL 16 + EF Core 10（Npgsql）、fo-dicom 5.2.6、fo-dicom.Codecs 6.1.3（Efferent Health 跨平台编解码器）。
+- 模块化单体：`Core`、`Infrastructure` 与 15 个领域模块（`Api`、`Delivery`、`Diagnostics`、`Dicom`、`Ingestion`、`Jobs`、`Licensing`、`Lifecycle`、`Nodes`、`Observability`、`Persistence`、`Research`、`Routing`、`Security`、`Storage`）。
+- 模块边界：领域模块只引用 `Core`；跨模块协作通过 `Core` 中预定义的接口与 DTO 完成；`ApiHost` / `WorkerHost` 负责组合与依赖注入。架构测试（`tests/UnitTests/Architecture`）强制校验依赖规则。
+- 宿主：
+  - `src/ImagingFlow.Gateway.ApiHost`：管理 API 与健康检查（`/health/live`、`/health/ready`）。
+  - `src/ImagingFlow.Gateway.WorkerHost`：DICOM SCP 监听（默认 `:11112`，AE Title `IMAGINGFLOW`）与 Delivery Worker。
+
+详细设计见 [技术方案](docs/ImagingFlowGatway技术方案.md)。
+
+## 2. 快速开始
+
+### 2.1 前置依赖
+
+| 依赖 | 版本/要求 | 用途 |
+|---|---|---|
+| .NET SDK | 10.0.x（本机验证 10.0.405） | 构建、测试、运行 |
+| Docker / Docker Compose | 支持 Testcontainers 与 Compose | 本地 PostgreSQL 16、集成测试、开发环境 |
+| DCMTK | 3.6.6（`storescu`、`storescp`、`echoscu`、`dcmdump`） | 互操作与端到端验证（非运行时依赖） |
+| dotnet-ef | 10.0.16（与 EF Core 锁定一致） | 迁移创建与更新（可选） |
+
+DCMTK 安装与验证见 [DCMTK 安装说明](docs/dcmtk-installation.md)。
+
+### 2.2 构建与测试
+
+```bash
+# 构建（Release，警告视为错误）
+./scripts/dev/build.sh
+
+# 单元测试 + 集成测试（集成测试需要 Docker 权限）
+./scripts/dev/test.sh
+# 无 Docker 组权限时：
+sg docker -c './scripts/dev/test.sh'
+
+# 格式检查
+dotnet format ImagingFlowGateway.sln --verify-no-changes --no-restore
+
+# 覆盖率门禁（先收集覆盖率）
+dotnet test tests/UnitTests/ImagingFlow.Gateway.UnitTests.csproj \
+  --configuration Release --no-restore \
+  --collect:"XPlat Code Coverage" \
+  --results-directory artifacts/coverage
+./scripts/ci/check-coverage.sh
+```
+
+### 2.3 本地运行与验证
+
+```bash
+# 启动 Host 并验证健康检查与 DICOM SCP 监听
+./scripts/dev/verify-hosts.sh
+
+# 一键启动 Docker 开发环境（PostgreSQL 16 + ApiHost + WorkerHost）
+./scripts/dev/verify-docker.sh
+```
+
+Docker 开发环境使用 `.env`（从 `.env.example` 复制，禁止提交 `.env` 或真实密钥）：
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+### 2.4 配置
+
+配置通过 `appsettings.json` 与环境变量（`__` 分隔层级）提供，启动时校验，非法配置直接失败退出：
+
+| 配置节 | 关键项 | 说明 |
+|---|---|---|
+| `Gateway` | `InstanceName`、`EnvironmentName`、`DataRootPath` | 实例标识与数据根目录（Spool/隔离区） |
+| `Database` | `ConnectionString` | PostgreSQL 连接字符串（禁止提交真实凭据） |
+| `Dicom` | `ListenIpAddress`、`ListenPort`、`AeTitle`、`MaxObjectSizeBytes`、`MaxClientsAllowed`、`DeliveryPollIntervalSeconds`、`DeliveryMaxAttempts`、`DeliveryRequestTimeoutSeconds` | DICOM SCP 与 Delivery Worker 参数 |
+| `Api` | `ListenUrl` | ApiHost 监听地址（默认 `http://127.0.0.1:5080`） |
+
+环境变量示例见 [`.env.example`](.env.example) 与 `src/ImagingFlow.Gateway.WorkerHost/appsettings.json`。
+
+## 3. 文档
+
+| 文档 | 内容 |
+|---|---|
+| [技术方案](docs/ImagingFlowGatway技术方案.md) | 架构、模块、数据模型、流程、安全与里程碑 |
+| [工作台账与进度](docs/ImagingFlowGatway工作台账与进度.md) | 任务分解、验收标准、进度记录 |
+| [CI 与分支保护](docs/ci.md) | GitHub Actions、质量门禁、覆盖率门槛、分支保护与仓库安全设置 |
+| [日志与错误码规范](docs/logging-and-error-codes.md) | 结构化日志字段、PHI 脱敏规则、错误码与 DICOM 状态码映射 |
+| [DCMTK 安装说明](docs/dcmtk-installation.md) | DCMTK 安装、版本验证与常用工具 |
+| [M0-T6 端到端验证报告](docs/verification/m0-t6-dcmtk-loop.md) | DCMTK 双端最小闭环验证证据 |
+| [测试样本说明](tests/Fixtures/README.md) | 合成 DICOM 样本与确定性校验和 |
+
+## 4. 开发规范
+
+- 分支策略：`main`、`feature/<name>`、`fix/<name>`、`release/vX.Y.Z`；里程碑使用 Git tag（如 `v0.1.0-connectivity-mvp`）。
+- 每个 PR 必须通过构建（零警告）、格式检查、单元测试、覆盖率门禁与集成测试；新功能需包含正常与失败路径测试。
+- 禁止提交患者数据、密钥、证书、真实环境配置、`.env`、数据库、日志或备份。
+- 详细流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 5. 安全与许可
+
+- 安全问题报告流程与仓库安全要求见 [SECURITY.md](SECURITY.md)。
+- 本项目采用 [LICENSE](LICENSE) 中的 ImagingFlow Commercial Source Code License Agreement；未经授权不得再分发或公开托管。

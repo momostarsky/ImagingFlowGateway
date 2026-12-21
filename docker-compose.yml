@@ -1,0 +1,79 @@
+name: imagingflow-gateway
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-imagingflow_gateway}"
+      POSTGRES_USER: "${POSTGRES_USER:-imagingflow}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required; copy .env.example to .env}"
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+
+  api:
+    build:
+      context: .
+      dockerfile: deployment/docker/Dockerfile
+      target: api
+      args:
+        DOTNET_SDK_IMAGE: "${DOTNET_SDK_IMAGE:-mcr.microsoft.com/dotnet/sdk:10.0}"
+        DOTNET_ASPNET_IMAGE: "${DOTNET_ASPNET_IMAGE:-mcr.microsoft.com/dotnet/aspnet:10.0}"
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      Gateway__InstanceName: "${GATEWAY_INSTANCE_NAME:-ImagingFlow Gateway}"
+      Gateway__EnvironmentName: "${GATEWAY_ENVIRONMENT_NAME:-Development}"
+      Gateway__DataRootPath: "/var/lib/imagingflow"
+      Api__ListenUrl: "http://0.0.0.0:5080"
+      Database__ConnectionString: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-imagingflow_gateway};Username=${POSTGRES_USER:-imagingflow};Password=${POSTGRES_PASSWORD}"
+    ports:
+      - "${GATEWAY_API_PORT:-5080}:5080"
+    volumes:
+      - gateway-data:/var/lib/imagingflow
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/5080 && printf 'GET /health/live HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"ok\"' <&3"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  worker:
+    build:
+      context: .
+      dockerfile: deployment/docker/Dockerfile
+      target: worker
+      args:
+        DOTNET_SDK_IMAGE: "${DOTNET_SDK_IMAGE:-mcr.microsoft.com/dotnet/sdk:10.0}"
+        DOTNET_ASPNET_IMAGE: "${DOTNET_ASPNET_IMAGE:-mcr.microsoft.com/dotnet/aspnet:10.0}"
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      Gateway__InstanceName: "${GATEWAY_INSTANCE_NAME:-ImagingFlow Gateway}"
+      Gateway__EnvironmentName: "${GATEWAY_ENVIRONMENT_NAME:-Development}"
+      Gateway__DataRootPath: "/var/lib/imagingflow"
+      Database__ConnectionString: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-imagingflow_gateway};Username=${POSTGRES_USER:-imagingflow};Password=${POSTGRES_PASSWORD}"
+    volumes:
+      - gateway-data:/var/lib/imagingflow
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "ImagingFlow.Gateway.WorkerHost.dll"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  postgres-data:
+  gateway-data:

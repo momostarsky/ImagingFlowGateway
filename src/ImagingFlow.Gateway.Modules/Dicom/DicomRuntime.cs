@@ -16,6 +16,15 @@ public static class DicomRuntime
 
     public static bool IsInitialized => Volatile.Read(ref _initialized);
 
+    public static IServiceProvider ServiceProvider
+    {
+        get
+        {
+            EnsureInitialized();
+            return _serviceProvider!;
+        }
+    }
+
     public static void EnsureInitialized()
     {
         if (Volatile.Read(ref _initialized))
@@ -40,9 +49,10 @@ public static class DicomRuntime
         }
     }
 
+    public static T GetRequiredService<T>()
+        where T : notnull
+        => ServiceProvider.GetRequiredService<T>();
+
     public static ITranscoderManager GetTranscoderManager()
-    {
-        EnsureInitialized();
-        return _serviceProvider!.GetRequiredService<ITranscoderManager>();
-    }
+        => GetRequiredService<ITranscoderManager>();
 }

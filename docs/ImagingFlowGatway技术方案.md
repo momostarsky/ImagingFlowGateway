@@ -1258,6 +1258,9 @@ Gateway 处理可能包含 PHI/PII 的 DICOM 数据，安全能力从第一版�
 ImagingFlowGateway.sln
 ├── README.md / LICENSE / SECURITY.md / CONTRIBUTING.md / .gitignore / .env.example
 ├── Directory.Build.props / .editorconfig
+├── .github/
+│   ├── workflows/ci.yml         # 构建、静态检查、单元/集成测试、覆盖率门禁
+│   └── dependabot.yml
 ├── docs/
 │   ├── architecture/            # 架构图（与本文件同步）
 │   ├── dicom-support-matrix.md
@@ -1297,8 +1300,11 @@ ImagingFlowGateway.sln
 │   ├── docker/
 │   ├── systemd/
 │   └── examples/
-└── scripts/
-    ├── dev/ / test/ / diagnostics/
+├── scripts/
+│   ├── dev/ / test/ / diagnostics/
+│   └── ci/                      # 覆盖率门禁等 CI 脚本
+└── tools/
+    └── ImagingFlow.Gateway.CoverageGate/   # Cobertura 覆盖率门禁工具
 ```
 
 保持 DICOM 协议、业务流程、持久化、存储保护、API 和部署职责分离。

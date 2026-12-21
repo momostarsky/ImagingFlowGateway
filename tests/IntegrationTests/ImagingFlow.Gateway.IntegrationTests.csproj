@@ -7,6 +7,7 @@
   <ItemGroup>
     <PackageReference Include="coverlet.collector" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="Testcontainers.PostgreSql" />
@@ -18,6 +19,12 @@
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Core/ImagingFlow.Gateway.Core.csproj" />
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Infrastructure/ImagingFlow.Gateway.Infrastructure.csproj" />
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Persistence/ImagingFlow.Gateway.Persistence.csproj" />
+    <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Dicom/ImagingFlow.Gateway.Dicom.csproj" />
+    <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Storage/ImagingFlow.Gateway.Storage.csproj" />
+    <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Ingestion/ImagingFlow.Gateway.Ingestion.csproj" />
+    <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Routing/ImagingFlow.Gateway.Routing.csproj" />
+    <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Delivery/ImagingFlow.Gateway.Delivery.csproj" />
+    <ProjectReference Include="../../src/ImagingFlow.Gateway.WorkerHost/ImagingFlow.Gateway.WorkerHost.csproj" />
   </ItemGroup>
 
   <ItemGroup>

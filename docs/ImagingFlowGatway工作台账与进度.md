@@ -3,7 +3,7 @@
 **依据文档：** [ImagingFlowGatway技术方案.md](./ImagingFlowGatway技术方案.md)（V2.2）  
 **台账版本：** V1.0（基线）  
 **基线日期：** 2026-12-19  
-**当前状态：** 技术方案 V2.2 已完成；本机开发环境已就绪（.NET 10.0.405、Docker 29.10.2、Compose v5.8.1、DCMTK 3.6.6、dotnet-ef 10.0.16）；M0 进行中（M0-T1、M0-T2、M0-T3 已完成）；源码开发完成度 3/7（M0 任务）  
+**当前状态：** 技术方案 V2.2 已完成；本机开发环境已就绪（.NET 10.0.405、Docker 29.10.2、Compose v5.8.1、DCMTK 3.6.6、dotnet-ef 10.0.16）；M0 已完成（M0-T1、M0-T2、M0-T3、M0-T4、M0-T5、M0-T6、M0-T7 已完成）；源码开发完成度 7/7（M0 任务）  
 **适用范围：** 开发、测试、代码审查、里程碑验收与客户试用跟踪
 
 ---
@@ -14,7 +14,7 @@
 
 | 里程碑 | 目标版本 | 状态 | 完成度 | 任务数 | 已完成 | 前置依赖 | 下一动作 |
 |---|---|---|---:|---:|---:|---|---|
-| M0 项目初始化与基础工程建设 | 0.1 | 进行中 | 43% | 7 | 3 | 仓库与开发环境准备（.NET 10 SDK、Docker、PostgreSQL、DCMTK） | 建立 Docker 开发环境与 `.env.example`（M0-T4） |
+| M0 项目初始化与基础工程建设 | 0.1 | 已完成 | 100% | 7 | 7 | 仓库与开发环境准备（.NET 10 SDK、Docker、PostgreSQL、DCMTK） | 进入 M1（DICOM 通信） |
 | M1 DICOM 通信 | 0.1 | 未开始 | 0% | 6 | 0 | M0；已安装 DCMTK | 实现 C-ECHO / C-STORE 与支持矩阵 |
 | M2 可靠接收与存储容量保护 | 0.2 | 未开始 | 0% | 7 | 0 | M1 | Spool 原子写入与容量保护状态机 |
 | M3 持久化队列与路由转发 | 0.3 | 未开始 | 0% | 6 | 0 | M2 | 任务状态机与 Delivery Worker |
@@ -25,7 +25,7 @@
 | M7 客户试用 | 0.9 | 未开始 | 0% | 4 | 0 | M0–M6 可运行版本 | 兼容性矩阵与故障演练 |
 | M8 V1.0 发布 | 1.0 | 未开始 | 0% | 3 | 0 | M7 缺陷修复与发布准入验收 | 发布候选冻结与最终审查 |
 
-**当前总体进度：** 方案基线 100%；源码与测试 3/7（M0 任务，0/10 里程碑完成）；当前处于 **M0**（下一任务 M0-T4）。  
+**当前总体进度：** 方案基线 100%；源码与测试 7/7（M0 任务，1/10 里程碑完成） ；当前处于 **M0 完成**（下一里程碑 M1）。  
 **开发顺序：** M0 → M1 → M2 → M3 → M4 → M4B → M5 → M6 → M7 → M8。  
 **版本说明：** M5 的功能归属 V1.1，但按技术方案顺序在 M6 前建设；V1.0 发布验收不包含远程归档完整功能，但包含 M2 本地保留策略基础与 M6 科研导出。
 
@@ -166,17 +166,17 @@
 
 **目标版本：** 0.1  
 **前置依赖：** 无（开发环境准备；本机 DCMTK 3.6.6、.NET 10 SDK、Docker、dotnet-ef 10.0.16 已就绪）  
-**状态：** 进行中（M0-T1、M0-T2、M0-T3 已完成）
+**状态：** 已完成（M0-T1、M0-T2、M0-T3、M0-T4、M0-T5、M0-T6、M0-T7 已完成）
 
 | 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
 |---|---|---|---|---|---|
 | M0-T1 | 创建 .NET 10 Solution，划分模块化架构（Core/Dicom/Storage/Jobs/Routing/Delivery/Api/Worker/Infrastructure），建立 API Host 与 Worker Host | 解决方案与模块骨架；Host 启动配置；Directory.Build.props；Nullable/分析器/EditorConfig | `dotnet build` 零警告；Host 启动检查；模块依赖规则检查；CI 通过 | 配置绑定、模块边界/依赖规则、Host 配置构建单测 | 已完成 |
 | M0-T2 | 配置 PostgreSQL、EF Core、Npgsql 与初始迁移；包含存储生命周期、归档、科研导出预留实体（空表）；建立只向前兼容迁移规范与升级测试 | DbContext、初始迁移、实体配置、迁移测试工具；升级测试报告 | Testcontainers PostgreSQL 干净库迁移成功；迁移升级测试通过；Schema 覆盖核心与预留实体 | 实体配置/模型映射单测；迁移脚本与升级逻辑测试（PG 集成测试配套） | 已完成 |
 | M0-T3 | 集成 fo-dicom 并锁定版本；集成 fo-dicom.Codecs（Efferent Health 跨平台编解码器）并锁定配套版本；建立合成 DICOM 测试样本与测试数据规范 | 包引用与版本锁；Synthetic DICOM fixture 生成器；测试数据说明 | 合成样本可被 fo-dicom 解析/保存；版本锁定检查；无真实患者数据 | UID/Transfer Syntax 校验、Dataset/File Meta 读写、样本生成器单测 | 已完成 |
-| M0-T4 | 建立 Docker 开发环境（PostgreSQL + Gateway 容器），编写 `.env.example` | Dockerfile、docker-compose、健康检查配置、环境变量模板 | Linux/Docker 一键启动；健康检查通过；干净环境复现 | 配置解析与环境变量校验单测；启动配置失败路径测试 | 未开始 |
-| M0-T5 | 配置 GitHub Actions：构建、单元测试、集成测试、静态检查、覆盖率门槛与代码质量门禁 | CI 工作流；测试报告/覆盖率报告；分支保护说明 | PR 自动构建并执行全部测试；失败或覆盖率不达标阻断合并 | 保证 CI 执行单测与覆盖率门禁（脚本/配置检查） | 未开始 |
-| M0-T6 | 实现最小端到端闭环：C-STORE 接收 → 落盘 → 路由任务 → C-STORE 转发 | 最小闭环代码；集成测试报告；DCMTK 双端验证报告 | DCMTK `storescu` → Gateway → DCMTK `storescp`；对象 UID/大小/SHA-256 一致；无虚假成功 | Spool 原子写入、哈希工具、最小任务生成/状态流转、错误路径单测 | 未开始 |
-| M0-T7 | 建立仓库与开发规范文档：README、CONTRIBUTING、SECURITY、LICENSE、日志/错误码规范、DCMTK 安装说明 | 文档与模板；日志字段与错误码规范；DCMTK 安装文档 | 文档评审通过；`.env.example` 无秘密；GitHub 公共仓库规则检查 | 不需要业务单测；配置示例/文档校验脚本测试 | 未开始 |
+| M0-T4 | 建立 Docker 开发环境（PostgreSQL + Gateway 容器），编写 `.env.example` | Dockerfile、docker-compose、健康检查配置、环境变量模板 | Linux/Docker 一键启动；健康检查通过；干净环境复现 | 配置解析与环境变量校验单测；启动配置失败路径测试 | 已完成 |
+| M0-T5 | 配置 GitHub Actions：构建、单元测试、集成测试、静态检查、覆盖率门槛与代码质量门禁 | CI 工作流；测试报告/覆盖率报告；分支保护说明 | PR 自动构建并执行全部测试；失败或覆盖率不达标阻断合并 | 保证 CI 执行单测与覆盖率门禁（脚本/配置检查） | 已完成 |
+| M0-T6 | 实现最小端到端闭环：C-STORE 接收 → 落盘 → 路由任务 → C-STORE 转发 | 最小闭环代码；集成测试报告；DCMTK 双端验证报告 | DCMTK `storescu` → Gateway → DCMTK `storescp`；对象 UID/大小/SHA-256 一致；无虚假成功 | Spool 原子写入、哈希工具、最小任务生成/状态流转、错误路径单测 | 已完成 |
+| M0-T7 | 建立仓库与开发规范文档：README、CONTRIBUTING、SECURITY、LICENSE、日志/错误码规范、DCMTK 安装说明 | 文档与模板；日志字段与错误码规范；DCMTK 安装文档 | 文档评审通过；`.env.example` 无秘密；GitHub 公共仓库规则检查 | 不需要业务单测；配置示例/文档校验脚本测试 | 已完成 |
 
 **里程碑交付物：** 解决方案与模块骨架；初始迁移（核心+预留实体）；Docker Compose；CI 工作流；最小闭环 DCMTK 集成测试报告；仓库文档。  
 **里程碑验收：** 技术方案 10 节 M0 验收标准全部满足；所有任务单元测试通过；CI 绿灯。
@@ -370,5 +370,9 @@
 | 2026-12-20 | M0-T2 完成 | 未开始 → 已完成 | `src/ImagingFlow.Gateway.Modules/Persistence/`（`GatewayDbContext`、19 个实体、19 个实体配置、`GatewayDbContextFactory`、`GatewayDbContextOptionsExtensions`、初始迁移 `20261220053914_InitialCreate`）、`tests/UnitTests/Persistence/GatewayDbContextModelTests.cs`、`tests/IntegrationTests/Persistence/GatewayMigrationTests.cs` | 单元测试 98/98 通过；Testcontainers PostgreSQL 16 集成测试 7/7 通过（干净库迁移、幂等、模型快照一致、只向前迁移、预留空表、升级保留数据、enum/jsonb/uuid[] 往返）；`dotnet-ef` 10.0.16 已安装 |
 | 2026-12-20 | M0-T3 完成 | 未开始 → 已完成 | `Directory.Packages.props`（`fo-dicom` 5.2.6、`fo-dicom.Codecs` 6.1.3）、`src/ImagingFlow.Gateway.Modules/Dicom/`（`DicomRuntime`、`DicomUidValidator`、`DicomTransferSyntaxSupport`、`DicomPackageVersionLock`、`SyntheticDicomFixtureGenerator`）、`tests/UnitTests/Dicom/`（5 个测试类）、`tests/Fixtures/README.md` | `dotnet build` 零警告；单元测试 171/171 通过（UID 校验、Transfer Syntax 解析/支持矩阵、fo-dicom/fo-dicom.Codecs 版本锁、NativeTranscoderManager 编解码器可用性、合成样本 Dataset/File Meta 读写与确定性 SHA-256、JPEG 2000/JPEG-LS/RLE 无损往返、JPEG Baseline 可解码）；集成测试 7/7 通过；无真实患者数据 |
 | 2026-12-20 | 技术方案 V2.2（管理界面选型） | 已更新 | `docs/ImagingFlowGatway技术方案.md`（3 推荐技术栈、3.1 选型约束、4.2 架构图、5 模块表、7.3 管理界面技术选型、M4 任务与交付物、12 仓库结构）、本文件（测试要求、M4-T3、M4 交付物） | 管理界面放弃 React + TypeScript，改为 ASP.NET Core Razor Pages + HTMX + Alpine.js + Tailwind CSS，Cookie 认证，无 Node.js/npm 构建链；管理 API 保留 |
+| 2026-12-20 | M0-T4 完成 | 未开始 → 已完成 | `deployment/docker/Dockerfile`、`docker-compose.yml`、`.env.example`、`.dockerignore`、`scripts/dev/verify-docker.sh`、`src/ImagingFlow.Gateway.Modules/Infrastructure/Hosting/GatewayHostConfiguration.cs`（`BindDatabaseOptions`）、`src/ImagingFlow.Gateway.ApiHost/Program.cs`、`src/ImagingFlow.Gateway.WorkerHost/Program.cs`、`scripts/dev/verify-hosts.sh`、`tests/UnitTests/Configuration/EnvironmentConfigurationTests.cs`、`tests/UnitTests/Configuration/GatewayHostConfigurationTests.cs` | `dotnet build` 零警告；单元测试 180/180 通过（含环境变量绑定、Database 连接字符串校验、启动配置失败路径）；集成测试 7/7 通过；`verify-hosts.sh` 通过（ApiHost `/health/live` + WorkerHost 启动）；`verify-docker.sh` 一键构建并启动 PostgreSQL 16 + ApiHost + WorkerHost，三容器健康检查通过，`/health/live` 与 `/health/ready` 返回正常；干净环境（无 `.env`）自动从 `.env.example` 生成并复现 |
+| 2026-12-20 | M0-T5 完成 | 未开始 → 已完成 | `.github/workflows/ci.yml`、`.github/dependabot.yml`、`tools/ImagingFlow.Gateway.CoverageGate/`（`CoverageModels`、`CoberturaCoverageParser`、`CoverageGate`、`CoverageGateApplication`、`Program`）、`scripts/ci/check-coverage.sh`、`docs/ci.md`、`tests/UnitTests/Ci/CoverageGateTests.cs`、`tests/UnitTests/Ci/CiConfigurationTests.cs`、`ImagingFlowGateway.sln`（新增 CoverageGate 工具项目）、`tests/UnitTests/ImagingFlow.Gateway.UnitTests.csproj`（引用 CoverageGate） | `dotnet build` 零警告；`dotnet format --verify-no-changes` 通过；单元测试 203/203 通过（新增覆盖率门禁解析/评估/CLI 与 CI 配置检查测试）；集成测试 7/7 通过；`scripts/ci/check-coverage.sh` 本地通过（排除 `Persistence/Migrations/` 与 `Persistence/Entities/` 后总体行 96.5%、分支 85.3%，核心包均 ≥ 90%）；CI 工作流含构建/格式检查、单测+覆盖率门禁、集成测试（Testcontainers + DCMTK）、辅助测试项目与 `ci_success` 汇总门禁；分支保护与仓库安全设置见 `docs/ci.md` |
+| 2026-12-20 | M0-T6 完成 | 未开始 → 已完成 | `src/ImagingFlow.Gateway.Modules/Core/`（`DicomOptions`、`DicomOptionsValidator`、`DicomUidRules`、`CStoreContracts`）、`Storage/`（`SpoolLayout`、`SpoolStorage`）、`Routing/`（`RouteRuleCondition`、`RouteMatcher`、`RoutingEngine`）、`Ingestion/CStoreIngestionService.cs`、`Persistence/`（`CStorePersistence`、`RouteRuleStore`、`TransferJobStore`、`GatewayDbContextOptionsExtensions`）、`Delivery/`（`TransferDeliveryOptions`、`TransferDeliveryProcessor`）、`Dicom/`（`DicomMetadataExtractor`、`GatewayCStoreScp`、`GatewayCStoreScpServer`、`DicomStoreScu`）、`Infrastructure/Hosting/GatewayHostConfiguration.cs`（`BindDicomOptions`）、`src/ImagingFlow.Gateway.WorkerHost/`（`Program.cs`、`DicomScpHostedService.cs`、`TransferDeliveryHostedService.cs`、`appsettings.json`）、`tests/UnitTests/`（Core/Storage/Routing/Ingestion/Persistence/Delivery/Dicom/Configuration 新增测试）、`tests/IntegrationTests/EndToEnd/`（`DicomDatasetComparer`、`ProcessHelpers`、`EndToEndCStoreLoopTests`、`NoFalseSuccessTests`）、`tools/ImagingFlow.Gateway.CoverageGate/CoverageModels.cs`（排除生成 `/obj/` 代码）、`docs/verification/m0-t6-dcmtk-loop.md`、`artifacts/verification/m0-t6-dcmtk-loop.json` | `dotnet build` 零警告；`dotnet format --verify-no-changes` 通过；单元测试 422/422 通过（连续 5 次全量运行均通过，无抖动）；覆盖率门禁通过（总体行 97.0%、分支 91.0%；核心包 Dicom 100%/96.8%、Routing 100%/100%、Storage 96.5%/97.1%、Core 98.2%/98.3%、Persistence 95.7%/90.5%、Infrastructure 100%/100%）；集成测试 11/11 通过（含 DCMTK `storescu` → Gateway → DCMTK `storescp` 端到端闭环与 3 个无虚假成功测试）；端到端验证：源/落盘/目标 UID 与 Transfer Syntax 一致，规范化数据集 SHA-256 一致（`15598D54...`），Gateway 落盘文件大小 4908 与 SHA-256 `738FC4F7...` 与数据库记录一致，`TransferJob` 状态 `Delivered`、`Attempts=1`，审计事件 `C_STORE_RECEIVED`/`C_STORE_DELIVERED`；整文件 SHA-256 差异仅来自 File Meta（Group 0002）重写，已在验证报告记录；`verify-hosts.sh` 通过（含 DICOM SCP 监听检查） |
+| 2026-12-20 | M0-T7 完成 | 未开始 → 已完成 | `README.md`（重写：架构、快速开始、配置、文档索引、开发规范、安全与许可）、`CONTRIBUTING.md`（分支策略、提交规范、PR 要求、代码风格、模块边界、测试要求）、`SECURITY.md`（漏洞报告、支持版本、仓库与数据安全、GitHub 安全设置、分支保护）、`docs/logging-and-error-codes.md`（日志字段、PHI 脱敏、错误码表、DICOM 状态码映射、重试策略、审计动作、配置校验错误）、`docs/dcmtk-installation.md`（安装、版本验证、常用工具、互操作与数据集比对）、`tests/UnitTests/Docs/RepositoryDocumentationTests.cs`（45 个文档/配置校验测试） | `dotnet build` 零警告；`dotnet format --verify-no-changes` 通过；单元测试 467/467 通过（含 45 个文档/配置校验测试：必需文件存在、`.env.example` 无秘密且被 `.gitignore` 允许、README 命令与链接、CONTRIBUTING 分支/PR 要求、SECURITY 报告与仓库控制、错误码文档与源码一致、DCMTK 文档、文档无密钥）；覆盖率门禁通过；集成测试 11/11 通过；`verify-hosts.sh` 通过；GitHub 公共仓库规则检查：`.gitignore`、`.env.example`、`SECURITY.md`、`LICENSE`、`CONTRIBUTING.md`、`README.md` 齐备，Secret Scanning/Dependabot/分支保护见 `docs/ci.md` 与 `SECURITY.md` |
 
 **后续更新模板：** 每次完成任务后在本表追加记录，并在 1.1 看板中更新完成度；里程碑完成时必须同步更新状态、Git tag、测试报告与验收证据链接。

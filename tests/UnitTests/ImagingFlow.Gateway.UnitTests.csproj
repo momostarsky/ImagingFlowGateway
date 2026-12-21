@@ -6,7 +6,9 @@
 
   <ItemGroup>
     <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <PackageReference Include="Microsoft.Extensions.Configuration" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="xunit" />
@@ -31,6 +33,7 @@
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Security/ImagingFlow.Gateway.Security.csproj" />
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Licensing/ImagingFlow.Gateway.Licensing.csproj" />
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Diagnostics/ImagingFlow.Gateway.Diagnostics.csproj" />
+    <ProjectReference Include="..\..\tools\ImagingFlow.Gateway.CoverageGate\ImagingFlow.Gateway.CoverageGate.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ImagingFlow.Gateway.CoverageGate</AssemblyName>
+    <RootNamespace>ImagingFlow.Gateway.CoverageGate</RootNamespace>
+  </PropertyGroup>
+
+</Project>

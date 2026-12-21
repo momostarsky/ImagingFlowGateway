@@ -1,0 +1,14 @@
+.git
+.github
+**/bin
+**/obj
+artifacts
+data
+spool
+tests
+docs
+scripts
+tools
+.env
+.env.*
+!.env.example

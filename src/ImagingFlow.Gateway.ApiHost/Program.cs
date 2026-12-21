@@ -5,6 +5,7 @@ using ImagingFlow.Gateway.Infrastructure.Hosting;
 var builder = WebApplication.CreateBuilder(args);
 
 var descriptor = GatewayHostConfiguration.CreateHostDescriptor(GatewayHostRole.Api, builder.Configuration);
+var databaseOptions = GatewayHostConfiguration.BindDatabaseOptions(builder.Configuration);
 if (descriptor.ListenUrl is not null)
 {
     builder.WebHost.UseUrls(descriptor.ListenUrl.ToString());
@@ -12,6 +13,7 @@ if (descriptor.ListenUrl is not null)
 
 builder.Services.AddSingleton(descriptor);
 builder.Services.AddSingleton(descriptor.Options);
+builder.Services.AddSingleton(databaseOptions);
 
 var app = builder.Build();
 

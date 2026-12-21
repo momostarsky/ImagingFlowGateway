@@ -141,6 +141,111 @@ public sealed class GatewayHostConfigurationTests
     }
 
     [Fact]
+    public void BindDatabaseOptions_Throws_WhenSectionMissing()
+    {
+        var configuration = BuildConfiguration();
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => GatewayHostConfiguration.BindDatabaseOptions(configuration));
+
+        Assert.Contains("Database:ConnectionString", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BindDatabaseOptions_BindsConfiguredConnectionString()
+    {
+        var configuration = BuildConfiguration(
+            ("Database:ConnectionString", "Host=postgres;Port=5432;Database=imagingflow_gateway;Username=imagingflow;Password=secret"));
+
+        var options = GatewayHostConfiguration.BindDatabaseOptions(configuration);
+
+        Assert.Equal(
+            "Host=postgres;Port=5432;Database=imagingflow_gateway;Username=imagingflow;Password=secret",
+            options.ConnectionString);
+    }
+
+    [Fact]
+    public void BindDatabaseOptions_Throws_WhenConnectionStringBlank()
+    {
+        var configuration = BuildConfiguration(("Database:ConnectionString", " "));
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => GatewayHostConfiguration.BindDatabaseOptions(configuration));
+
+        Assert.Contains("Database:ConnectionString", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BindDatabaseOptions_ThrowsForNullConfiguration()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => GatewayHostConfiguration.BindDatabaseOptions(null!));
+    }
+
+    [Fact]
+    public void BindDicomOptions_UsesDefaults_WhenSectionMissing()
+    {
+        var configuration = BuildConfiguration();
+
+        var options = GatewayHostConfiguration.BindDicomOptions(configuration);
+
+        Assert.Equal("0.0.0.0", options.ListenIpAddress);
+        Assert.Equal(11112, options.ListenPort);
+        Assert.Equal("IMAGINGFLOW", options.AeTitle);
+        Assert.Equal(512L * 1024 * 1024, options.MaxObjectSizeBytes);
+        Assert.Equal(16, options.MaxClientsAllowed);
+        Assert.Equal(2, options.DeliveryPollIntervalSeconds);
+        Assert.Equal(5, options.DeliveryMaxAttempts);
+        Assert.Equal(30, options.DeliveryRequestTimeoutSeconds);
+    }
+
+    [Fact]
+    public void BindDicomOptions_BindsConfiguredValues()
+    {
+        var configuration = BuildConfiguration(
+            ("Dicom:ListenIpAddress", "127.0.0.1"),
+            ("Dicom:ListenPort", "11113"),
+            ("Dicom:AeTitle", "SITE_A"),
+            ("Dicom:MaxObjectSizeBytes", "1048576"),
+            ("Dicom:MaxClientsAllowed", "4"),
+            ("Dicom:DeliveryPollIntervalSeconds", "1"),
+            ("Dicom:DeliveryMaxAttempts", "3"),
+            ("Dicom:DeliveryRequestTimeoutSeconds", "10"));
+
+        var options = GatewayHostConfiguration.BindDicomOptions(configuration);
+
+        Assert.Equal("127.0.0.1", options.ListenIpAddress);
+        Assert.Equal(11113, options.ListenPort);
+        Assert.Equal("SITE_A", options.AeTitle);
+        Assert.Equal(1048576, options.MaxObjectSizeBytes);
+        Assert.Equal(4, options.MaxClientsAllowed);
+        Assert.Equal(1, options.DeliveryPollIntervalSeconds);
+        Assert.Equal(3, options.DeliveryMaxAttempts);
+        Assert.Equal(10, options.DeliveryRequestTimeoutSeconds);
+    }
+
+    [Fact]
+    public void BindDicomOptions_Throws_WhenConfigurationInvalid()
+    {
+        var configuration = BuildConfiguration(
+            ("Dicom:ListenPort", "70000"),
+            ("Dicom:AeTitle", " "));
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => GatewayHostConfiguration.BindDicomOptions(configuration));
+
+        Assert.Contains("Dicom:ListenPort", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("Dicom:AeTitle", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BindDicomOptions_ThrowsForNullConfiguration()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => GatewayHostConfiguration.BindDicomOptions(null!));
+    }
+
+    [Fact]
     public void CreateHostDescriptor_RejectsUnknownRole()
     {
         var configuration = BuildConfiguration();

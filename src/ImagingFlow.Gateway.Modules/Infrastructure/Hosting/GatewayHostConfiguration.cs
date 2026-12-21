@@ -26,6 +26,40 @@ public static class GatewayHostConfiguration
         return options;
     }
 
+    public static DatabaseOptions BindDatabaseOptions(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var options = new DatabaseOptions();
+        configuration.GetSection(DatabaseOptions.SectionName).Bind(options);
+
+        var errors = DatabaseOptionsValidator.Validate(options);
+        if (errors.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Invalid Database configuration: {string.Join(" ", errors)}");
+        }
+
+        return options;
+    }
+
+    public static DicomOptions BindDicomOptions(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var options = new DicomOptions();
+        configuration.GetSection(DicomOptions.SectionName).Bind(options);
+
+        var errors = DicomOptionsValidator.Validate(options);
+        if (errors.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Invalid Dicom configuration: {string.Join(" ", errors)}");
+        }
+
+        return options;
+    }
+
     public static GatewayHostDescriptor CreateHostDescriptor(
         GatewayHostRole role,
         IConfiguration configuration)

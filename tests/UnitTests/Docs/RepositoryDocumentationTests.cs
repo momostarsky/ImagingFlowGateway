@@ -1,0 +1,227 @@
+using System.Text.RegularExpressions;
+
+namespace ImagingFlow.Gateway.UnitTests.Docs;
+
+public sealed class RepositoryDocumentationTests
+{
+    private static string RepositoryRoot => Architecture.RepositoryLayout.Root;
+
+    private static string ReadRepositoryFile(params string[] relativeSegments) =>
+        File.ReadAllText(Path.Combine([RepositoryRoot, .. relativeSegments]));
+
+    [Theory]
+    [InlineData("README.md")]
+    [InlineData("CONTRIBUTING.md")]
+    [InlineData("SECURITY.md")]
+    [InlineData("LICENSE")]
+    [InlineData(".env.example")]
+    [InlineData(".gitignore")]
+    [InlineData("docs/ci.md")]
+    [InlineData("docs/logging-and-error-codes.md")]
+    [InlineData("docs/dcmtk-installation.md")]
+    [InlineData("docs/ImagingFlowGatway技术方案.md")]
+    [InlineData("docs/ImagingFlowGatway工作台账与进度.md")]
+    public void RequiredRepositoryFiles_ShouldExist(string relativePath)
+    {
+        var path = Path.Combine([RepositoryRoot, .. relativePath.Split('/')]);
+
+        Assert.True(File.Exists(path), $"Missing required repository file: {path}");
+    }
+
+    [Fact]
+    public void EnvExample_ShouldContainOnlyPlaceholders_AndBeAllowedByGitIgnore()
+    {
+        var envExample = ReadRepositoryFile(".env.example");
+        var gitIgnore = ReadRepositoryFile(".gitignore");
+
+        Assert.Contains("change-me", envExample, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("-----BEGIN", envExample, StringComparison.Ordinal);
+        Assert.DoesNotContain("ghp_", envExample, StringComparison.Ordinal);
+        Assert.DoesNotContain("AKIA", envExample, StringComparison.Ordinal);
+        Assert.DoesNotContain("sk-", envExample, StringComparison.Ordinal);
+
+        Assert.Contains(".env", gitIgnore, StringComparison.Ordinal);
+        Assert.Contains("!.env.example", gitIgnore, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Readme_ShouldDocumentBuildTestCommandsAndDocumentationLinks()
+    {
+        var readme = ReadRepositoryFile("README.md");
+
+        Assert.Contains("./scripts/dev/build.sh", readme, StringComparison.Ordinal);
+        Assert.Contains("./scripts/dev/test.sh", readme, StringComparison.Ordinal);
+        Assert.Contains("./scripts/dev/verify-hosts.sh", readme, StringComparison.Ordinal);
+        Assert.Contains("./scripts/dev/verify-docker.sh", readme, StringComparison.Ordinal);
+        Assert.Contains("docs/ci.md", readme, StringComparison.Ordinal);
+        Assert.Contains("docs/logging-and-error-codes.md", readme, StringComparison.Ordinal);
+        Assert.Contains("docs/dcmtk-installation.md", readme, StringComparison.Ordinal);
+        Assert.Contains("CONTRIBUTING.md", readme, StringComparison.Ordinal);
+        Assert.Contains("SECURITY.md", readme, StringComparison.Ordinal);
+        Assert.Contains("LICENSE", readme, StringComparison.Ordinal);
+        Assert.Contains("fo-dicom.Codecs", readme, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Contributing_ShouldDocumentBranchStrategyAndPullRequestRequirements()
+    {
+        var contributing = ReadRepositoryFile("CONTRIBUTING.md");
+
+        Assert.Contains("feature/<name>", contributing, StringComparison.Ordinal);
+        Assert.Contains("fix/<name>", contributing, StringComparison.Ordinal);
+        Assert.Contains("release/vX.Y.Z", contributing, StringComparison.Ordinal);
+        Assert.Contains("v0.1.0-connectivity-mvp", contributing, StringComparison.Ordinal);
+        Assert.Contains("--warnaserror", contributing, StringComparison.Ordinal);
+        Assert.Contains("dotnet format", contributing, StringComparison.Ordinal);
+        Assert.Contains("覆盖率", contributing, StringComparison.Ordinal);
+        Assert.Contains("患者数据", contributing, StringComparison.Ordinal);
+        Assert.Contains("Core", contributing, StringComparison.Ordinal);
+        Assert.Contains("失败路径", contributing, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Security_ShouldDocumentReportingAndRepositoryControls()
+    {
+        var security = ReadRepositoryFile("SECURITY.md");
+
+        Assert.Contains("Security Advisory", security, StringComparison.Ordinal);
+        Assert.Contains("Secret Scanning", security, StringComparison.Ordinal);
+        Assert.Contains("Dependabot", security, StringComparison.Ordinal);
+        Assert.Contains("分支保护", security, StringComparison.Ordinal);
+        Assert.Contains("PHI", security, StringComparison.Ordinal);
+        Assert.Contains("不得记录", security, StringComparison.Ordinal);
+        Assert.Contains("SyntheticDicomFixtureGenerator", security, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("VALIDATION_FAILED")]
+    [InlineData("SPOOL_WRITE_FAILED")]
+    [InlineData("ROUTING_FAILED")]
+    [InlineData("NO_ROUTE")]
+    [InlineData("NO_ROUTE_RULES")]
+    [InlineData("NO_MATCHING_RULE")]
+    [InlineData("PERSISTENCE_FAILED")]
+    [InlineData("DUPLICATE_SOP_INSTANCE")]
+    [InlineData("C_STORE_PARSE_FAILED")]
+    [InlineData("DESTINATION_UNAVAILABLE")]
+    [InlineData("OBJECT_NOT_FOUND")]
+    [InlineData("INVALID_OBJECT_PATH")]
+    [InlineData("OBJECT_FILE_MISSING")]
+    [InlineData("INVALID_REQUEST")]
+    [InlineData("ASSOCIATION_REJECTED")]
+    [InlineData("DELIVERY_TIMEOUT")]
+    [InlineData("DELIVERY_ERROR")]
+    [InlineData("NO_RESPONSE")]
+    [InlineData("DELIVERY_FAILED")]
+    [InlineData("C_STORE_A700")]
+    [InlineData("C_STORE_C000")]
+    [InlineData("C_STORE_0110")]
+    [InlineData("C_STORE_0213")]
+    [InlineData("C_STORE_RECEIVED")]
+    [InlineData("C_STORE_DELIVERED")]
+    [InlineData("C_STORE_DELIVERY_FAILED")]
+    public void LoggingAndErrorCodesDoc_ShouldDocumentEveryErrorCodeAndAuditAction(string code)
+    {
+        var documentation = ReadRepositoryFile("docs", "logging-and-error-codes.md");
+
+        Assert.Contains(code, documentation, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LoggingAndErrorCodesDoc_ShouldDocumentPhiRulesAndDicomStatusMapping()
+    {
+        var documentation = ReadRepositoryFile("docs", "logging-and-error-codes.md");
+
+        Assert.Contains("患者姓名", documentation, StringComparison.Ordinal);
+        Assert.Contains("Pixel Data", documentation, StringComparison.Ordinal);
+        Assert.Contains("私钥", documentation, StringComparison.Ordinal);
+        Assert.Contains("A700", documentation, StringComparison.Ordinal);
+        Assert.Contains("C000", documentation, StringComparison.Ordinal);
+        Assert.Contains("0110", documentation, StringComparison.Ordinal);
+        Assert.Contains("0213", documentation, StringComparison.Ordinal);
+        Assert.Contains("LoggerMessage", documentation, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ErrorCodesDocumented_ShouldExistInSourceCode()
+    {
+        var sourceRoot = Path.Combine(RepositoryRoot, "src", "ImagingFlow.Gateway.Modules");
+        var source = string.Join(
+            Environment.NewLine,
+            Directory.EnumerateFiles(sourceRoot, "*.cs", SearchOption.AllDirectories)
+                .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+                .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+                .Select(File.ReadAllText));
+
+        string[] expectedCodes =
+        [
+            "VALIDATION_FAILED",
+            "SPOOL_WRITE_FAILED",
+            "ROUTING_FAILED",
+            "NO_ROUTE",
+            "NO_ROUTE_RULES",
+            "NO_MATCHING_RULE",
+            "PERSISTENCE_FAILED",
+            "DUPLICATE_SOP_INSTANCE",
+            "C_STORE_PARSE_FAILED",
+            "DESTINATION_UNAVAILABLE",
+            "OBJECT_NOT_FOUND",
+            "INVALID_OBJECT_PATH",
+            "OBJECT_FILE_MISSING",
+            "INVALID_REQUEST",
+            "ASSOCIATION_REJECTED",
+            "DELIVERY_TIMEOUT",
+            "DELIVERY_ERROR",
+            "NO_RESPONSE",
+            "DELIVERY_FAILED",
+            "C_STORE_RECEIVED",
+            "C_STORE_DELIVERED",
+            "C_STORE_DELIVERY_FAILED",
+        ];
+
+        foreach (var code in expectedCodes)
+        {
+            Assert.Contains($"\"{code}\"", source, StringComparison.Ordinal);
+        }
+
+        Assert.Matches(new Regex("C_STORE_\\{responseStatus\\.Code:X4\\}", RegexOptions.CultureInvariant), source);
+    }
+
+    [Fact]
+    public void DcmtkInstallationDoc_ShouldDocumentInstallAndTools()
+    {
+        var documentation = ReadRepositoryFile("docs", "dcmtk-installation.md");
+
+        Assert.Contains("apt-get install", documentation, StringComparison.Ordinal);
+        Assert.Contains("dcmtk", documentation, StringComparison.Ordinal);
+        Assert.Contains("3.6.6", documentation, StringComparison.Ordinal);
+        Assert.Contains("storescu", documentation, StringComparison.Ordinal);
+        Assert.Contains("storescp", documentation, StringComparison.Ordinal);
+        Assert.Contains("echoscu", documentation, StringComparison.Ordinal);
+        Assert.Contains("dcmdump", documentation, StringComparison.Ordinal);
+        Assert.Contains("echoscp", documentation, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Documentation_ShouldNotContainPrivateKeysOrTokens()
+    {
+        string[] files =
+        [
+            "README.md",
+            "CONTRIBUTING.md",
+            "SECURITY.md",
+            "docs/ci.md",
+            "docs/logging-and-error-codes.md",
+            "docs/dcmtk-installation.md",
+        ];
+
+        foreach (var file in files)
+        {
+            var content = ReadRepositoryFile(file.Split('/'));
+
+            Assert.DoesNotContain("-----BEGIN", content, StringComparison.Ordinal);
+            Assert.DoesNotContain("ghp_", content, StringComparison.Ordinal);
+            Assert.DoesNotContain("AKIA", content, StringComparison.Ordinal);
+        }
+    }
+}
