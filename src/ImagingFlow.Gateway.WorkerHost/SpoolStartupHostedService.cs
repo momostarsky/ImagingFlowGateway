@@ -13,18 +13,21 @@ public sealed partial class SpoolStartupHostedService : IHostedService
     private readonly SpoolLayout _layout;
     private readonly ISpoolStartupScanner _scanner;
     private readonly SpoolVolumeLockState? _lockState;
+    private readonly ISpoolScanReportStore? _reportStore;
     private SpoolVolumeLock? _volumeLock;
 
     public SpoolStartupHostedService(
         ILogger<SpoolStartupHostedService> logger,
         SpoolLayout layout,
         ISpoolStartupScanner scanner,
-        SpoolVolumeLockState? lockState = null)
+        SpoolVolumeLockState? lockState = null,
+        ISpoolScanReportStore? reportStore = null)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _layout = layout ?? throw new ArgumentNullException(nameof(layout));
         _scanner = scanner ?? throw new ArgumentNullException(nameof(scanner));
         _lockState = lockState;
+        _reportStore = reportStore;
     }
 
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -36,6 +39,7 @@ public sealed partial class SpoolStartupHostedService : IHostedService
         try
         {
             var report = await _scanner.ScanAsync(cancellationToken).ConfigureAwait(false);
+            _reportStore?.SetLatest(report);
             LogScanCompleted(
                 _logger,
                 report.SpoolRoot,

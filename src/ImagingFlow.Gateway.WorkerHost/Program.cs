@@ -59,6 +59,9 @@ builder.Services.AddSingleton<Func<INetworkStream, INetworkStream>>(
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<CleanupJobStore>();
 builder.Services.AddSingleton<ISpoolStartupScanner, SpoolStartupScanner>();
+builder.Services.AddSingleton<SpoolScanReportStore>();
+builder.Services.AddSingleton<ISpoolScanReportStore>(services => services.GetRequiredService<SpoolScanReportStore>());
+builder.Services.AddSingleton<ISpoolScanReportProvider>(services => services.GetRequiredService<SpoolScanReportStore>());
 builder.Services.AddSingleton<IRouteRuleStore, RouteRuleStore>();
 builder.Services.AddSingleton<ICStorePersistence, CStorePersistence>();
 builder.Services.AddSingleton<IAuditEventWriter, AuditEventWriter>();
@@ -66,6 +69,9 @@ builder.Services.AddSingleton<ITransferJobTransitionStore, TransferJobTransition
 builder.Services.AddSingleton<ITransferJobTransitionService, TransferJobTransitionService>();
 builder.Services.AddSingleton<ITransferJobStore, TransferJobStore>();
 builder.Services.AddSingleton<IJobLeaseStore, JobLeaseStore>();
+builder.Services.AddSingleton<ITransferJobPauseStore, JobPauseStore>();
+builder.Services.AddSingleton<ITransferJobQueryService, TransferJobQueryStore>();
+builder.Services.AddSingleton<IStartupReconciliationService, StartupReconciliationService>();
 builder.Services.AddSingleton(
     services =>
     {
@@ -105,6 +111,7 @@ builder.Services.AddSingleton<TransferDeliveryProcessor>();
 
 builder.Services.AddHostedService<GatewayWorkerService>();
 builder.Services.AddHostedService<SpoolStartupHostedService>();
+builder.Services.AddHostedService<StartupReconciliationHostedService>();
 builder.Services.AddHostedService<StorageMonitorService>();
 builder.Services.AddHostedService<DicomScpHostedService>();
 builder.Services.AddHostedService<QueueSchedulerHostedService>();

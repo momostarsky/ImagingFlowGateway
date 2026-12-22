@@ -165,6 +165,50 @@ public sealed class JobLeaseStoreTests
         Assert.Equal(0, await context.AuditEvents.CountAsync());
     }
 
+    [Theory]
+    [InlineData(TransferJobStatus.Pending)]
+    [InlineData(TransferJobStatus.RetryWait)]
+    public async Task TryClaimNextAsync_SkipsPausedJob_AndClaimsAfterResume(TransferJobStatus status)
+    {
+        await using var database = new CStorePersistenceTests.InMemoryGatewayDatabase();
+        var (_, _, jobId) = await SeedAsync(database, new SeedOptions
+        {
+            Status = status,
+            NextRetryAt = null,
+        });
+        await using (var seedContext = database.CreateDbContext())
+        {
+            seedContext.SystemSettings.Add(new SystemSetting
+            {
+                Key = TransferJobPauseKeys.ForJob(jobId),
+                Value = TransferJobPauseKeys.PausedValue,
+                UpdatedAt = Now,
+            });
+            await seedContext.SaveChangesAsync();
+        }
+
+        var store = new JobLeaseStore(database);
+        var paused = await store.TryClaimNextAsync("worker:1", Now, TimeSpan.FromSeconds(60), CancellationToken.None);
+        Assert.Null(paused);
+        await using (var checkContext = database.CreateDbContext())
+        {
+            Assert.Equal(0, await checkContext.AuditEvents.CountAsync());
+            var job = await checkContext.TransferJobs.SingleAsync(candidate => candidate.Id == jobId);
+            Assert.Equal(status, job.Status);
+        }
+
+        await using (var resumeContext = database.CreateDbContext())
+        {
+            var setting = await resumeContext.SystemSettings.SingleAsync();
+            resumeContext.SystemSettings.Remove(setting);
+            await resumeContext.SaveChangesAsync();
+        }
+
+        var resumed = await store.TryClaimNextAsync("worker:1", Now, TimeSpan.FromSeconds(60), CancellationToken.None);
+        Assert.NotNull(resumed);
+        Assert.Equal(jobId, resumed.Job.JobId);
+    }
+
     [Fact]
     public async Task TryClaimNextAsync_ClaimsInJobIdOrder()
     {

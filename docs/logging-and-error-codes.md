@@ -41,6 +41,9 @@
 | `ReclaimedCount` | 一次过期租约回收扫描回收的任务数 | `1` |
 | `Attempts` | 任务累计投递尝试次数（用于 Unknown/DeadLetter 日志与尝试记录） | `3` |
 | `TargetStatus` / `ReasonCode` / `Outcome` | 后续迁移失败日志中的目标状态、迁移理由与迁移结果 | `RetryWait` / `UnknownRetry` / `ConcurrencyConflict` |
+| `ReclaimedJobs` / `QuarantinedFiles` / `MissingObjectFiles` / `InvalidObjectPaths` | 启动 reconciliation 报告汇总计数（日志模板占位符分别为 `{ReclaimedCount}`/`{QuarantinedCount}`/`{MissingObjectCount}`/`{InvalidPathCount}`） | `1` / `3` / `1` / `0` |
+| `HasSpoolFindings` | 启动 reconciliation 是否存在 M2 启动扫描发现项 | `True` / `False` |
+| `SpoolRoot` / `SpoolScannedAt` | M2 启动扫描的 Spool 根目录与扫描时间 | `/var/lib/imagingflow/spool` / `2026-12-22T08:00:00Z` |
 
 ### 1.3 PHI 与秘密脱敏规则
 
@@ -73,6 +76,9 @@
 | `TransferDeliveryProcessor` | Warning | `C-STORE delivery outcome is unknown for job {JobId} (SopInstanceUid={SopInstanceUid}, Attempts={Attempts}, ErrorCode={ErrorCode}); retrying with at-least-once semantics.` / `Transfer job {JobId} reached max attempts ({Attempts}) with error {ErrorCode}; moved to DeadLetter.` / `Follow-up transition for job {JobId} to {TargetStatus} with reason {ReasonCode} did not succeed (Outcome={Outcome}).` |
 | `DicomStoreScu` | Warning | `C-STORE to {Host}:{Port} failed with status {StatusCode} ({StatusDescription}) Retryable={Retryable} CorrelationId={CorrelationId}` / `Association to {Host}:{Port} was rejected Result={Result} Source={Source} Reason={Reason} CorrelationId={CorrelationId}` / `Association to {Host}:{Port} was aborted before a C-STORE response was received CorrelationId={CorrelationId}` / `C-STORE to {Host}:{Port} was cancelled by timeout CorrelationId={CorrelationId}` / `C-STORE to {Host}:{Port} failed with an error CorrelationId={CorrelationId}` |
 | `DicomEchoScu` | Warning | `C-ECHO to {Host}:{Port} failed with status {StatusCode} ({StatusDescription}) CorrelationId={CorrelationId}` / `Association to {Host}:{Port} was rejected Result={Result} Source={Source} Reason={Reason} CorrelationId={CorrelationId}` / `C-ECHO to {Host}:{Port} was cancelled by timeout CorrelationId={CorrelationId}` / `C-ECHO to {Host}:{Port} failed with an error CorrelationId={CorrelationId}` |
+| `StartupReconciliationHostedService` | Information | `Startup reconciliation completed. ReclaimedJobs={ReclaimedCount} QuarantinedFiles={QuarantinedCount} MissingObjectFiles={MissingObjectCount} InvalidObjectPaths={InvalidPathCount} HasSpoolFindings={HasSpoolFindings} SpoolRoot={SpoolRoot} SpoolScannedAt={SpoolScannedAt}` |
+| `StartupReconciliationHostedService` | Warning | `Startup reconciliation detected spool findings. QuarantinedFiles={QuarantinedCount} MissingObjectFiles={MissingObjectCount} InvalidObjectPaths={InvalidPathCount} SpoolRoot={SpoolRoot}` |
+| `StartupReconciliationHostedService` | Error | `Startup reconciliation failed.`（记录异常后重新抛出） |
 
 ## 2. 错误码规范
 
@@ -202,6 +208,8 @@ C-ECHO 超时复用 `Dicom:DeliveryRequestTimeoutSeconds`（连接、Association
 
 迁移服务同时维护 `transfer_job` 字段：`status`、`status_changed_at`、`attempts`（仅投递尝试递增）、`next_retry_at`、`last_error_code`（截断至 64 字符）、`last_error_message`、清空 `lease_owner`/`lease_expires_at`；并新增 `created_at`、`route_rule_id`、`route_snapshot_hash`（路由决策快照，M3-T5 写入）。`DeadLetter` 不删除源对象。
 
+任务级暂停不新增任务状态：暂停标记存于 `system_setting`，键为 `transfer_job.paused:{jobId:D}`、值为 `true`（`TransferJobPauseKeys`）；`TransferJobStore.ClaimNextAsync` 领取时排除已暂停任务。仅 `Pending`/`RetryWait` 任务可暂停/恢复；恢复即删除该键并写审计；重复暂停/恢复幂等返回、不重复写审计；取消成功时清理暂停键（不额外写暂停审计）；状态离开 `Pending`/`RetryWait` 或进入终态时不保留暂停语义。启动 reconciliation（`StartupReconciliationService`）仅做任务级：回收 `InProgress` 过期租约（`QUEUE_SCHEDULER`）、读取 M2 `SpoolStartupHostedService` 已生成的 `ISpoolScanReportProvider` 最近报告并汇总为 `StartupReconciliationReport`，不重复扫描/隔离、不重复标记缺失对象或写重复事件。
+
 ### 2.3.3 节点管理 API（Nodes.Registry）
 
 | 错误码 | HTTP | 含义 |
@@ -212,6 +220,21 @@ C-ECHO 超时复用 `Dicom:DeliveryRequestTimeoutSeconds`（连接、Association
 | `LOCAL_NODE_EXISTS` | 409 | 已存在本地节点 |
 | `DUPLICATE_ENDPOINT` | 409 | 远端节点 Host:Port 已存在 |
 | `NODE_OPERATION_FAILED` | 400 | 节点操作失败兜底错误码 |
+
+### 2.3.4 任务查询与人工操作 API（Jobs / ApiHost）
+
+| 端点 | 语义 |
+|---|---|
+| `GET /api/v1/jobs` | 查询参数 `status`（仅枚举名称，忽略大小写，拒绝纯数字；非法 400 `JOB_QUERY_INVALID`）、`destinationId` / `objectId`（非空 GUID；非法 400 `JOB_QUERY_INVALID`）、`limit`（默认 50，范围 1–200，越界 400）、`offset`（默认 0，负数 400）；响应 `JobListResponse`（`items`、`total`、`limit`、`offset`） |
+| `GET /api/v1/jobs/{id}` | 返回 `JobDetailsResponse`（含 `dicomObject`、`destination`、`routing{routeRuleId, routeSnapshotHash}`、`paused`、按 `startedAt` 升序的 `attemptHistory`）；不存在 404 `JOB_NOT_FOUND` |
+| `POST /api/v1/jobs/{id}/retry` | 仅 `Failed`/`DeadLetter` → `Pending`、`Unknown` → `RetryWait`，理由 `MANUAL_RETRY`，清空 `NextRetryAt`，不立即新增 `transfer_attempt` 也不递增 `attempts`；后续实际投递生成新尝试记录；其他状态 409 `JOB_INVALID_STATE`；写入审计 `TRANSFER_JOB_RETRIED` |
+| `POST /api/v1/jobs/{id}/cancel` | 仅 `Pending`/`RetryWait` → `Cancelled`，理由 `MANUAL_CANCEL`；成功或幂等后清理暂停键并返回最新详情；其他状态 409 `JOB_INVALID_STATE`；写入审计 `TRANSFER_JOB_CANCELLED` |
+| `POST /api/v1/jobs/{id}/pause` | 仅 `Pending`/`RetryWait` 可暂停（写 `system_setting` 键 `transfer_job.paused:{id:D}`，不改状态）；重复暂停幂等返回 `Outcome=Idempotent` 不重复审计；写入审计 `TRANSFER_JOB_PAUSED` |
+| `POST /api/v1/jobs/{id}/resume` | 仅 `Pending`/`RetryWait` 可恢复（删除暂停键）；未暂停时幂等返回 `Outcome=Idempotent` 不重复审计；写入审计 `TRANSFER_JOB_RESUMED` |
+
+- 操作成功或幂等返回 200 `JobOperationResponse`（`{outcome: "Success"|"Idempotent", job: JobDetailsResponse}`）；任务不存在返回 404 `JOB_NOT_FOUND`；`JOB_INVALID_STATE` 与并发冲突 `JOB_OPERATION_CONFLICT` 返回 409；错误响应为 `ApiErrorResponse`（`errorCode`/`errorMessage`/`errors`）。
+- 审计操作者来自当前请求主体名称（`HttpContext.User.Identity?.Name`），空白时回退 `API`，否则去除首尾空白并截断至 200 字符；空操作者抛出 `ArgumentException`。
+- 暂停/恢复审计动作：`TRANSFER_JOB_PAUSED`、`TRANSFER_JOB_RESUMED`，Resource 为 `transfer_job:{JobId}`，Outcome 为 `Success`。
 
 ### 2.4 DICOM 状态码映射
 
@@ -280,6 +303,8 @@ Association 协商阶段（`DicomAssociationNegotiator`）：
 | `TRANSFER_JOB_RETRIED` | 人工重试（`Failed → Pending`） | API/主体 | `transfer_job:{JobId}` |
 | `TRANSFER_JOB_REPLAYED` | 人工重放（`DeadLetter → Pending`） | API/主体 | `transfer_job:{JobId}` |
 | `TRANSFER_JOB_CANCELLED` | 取消（`Pending/RetryWait → Cancelled`） | API/主体 | `transfer_job:{JobId}` |
+| `TRANSFER_JOB_PAUSED` | 任务暂停（写 `system_setting` 暂停键，不改状态；幂等不重复写） | API/主体 | `transfer_job:{JobId}` |
+| `TRANSFER_JOB_RESUMED` | 任务恢复（删除暂停键；幂等不重复写） | API/主体 | `transfer_job:{JobId}` |
 | `TRANSFER_JOB_TRANSITIONED` | 其他合法状态迁移兜底审计动作 | 调用主体 | `transfer_job:{JobId}` |
 | `PERMISSIVE_PARSING_USED` | 宽容解析模式实际接受受限 Calling AE 的补充 Transfer Syntax | Calling AE Title | `association:{CallingAe}` 或 `dicom_object:{SopInstanceUid}` |
 | `STORAGE_POLICY_CHANGED` | `PUT /api/v1/storage/policies` 校验通过并持久化策略 | `API` | `storage_policy:{PolicyId}` |

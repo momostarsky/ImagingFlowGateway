@@ -209,6 +209,11 @@ public sealed class JobLeaseStore : IJobLeaseStore
                 WHERE job.status IN ('Pending', 'RetryWait')
                   AND (job.next_retry_at IS NULL OR job.next_retry_at <= @now)
                   AND (job.lease_owner IS NULL OR job.lease_expires_at IS NULL OR job.lease_expires_at <= @now)
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM system_setting AS setting
+                      WHERE setting.key = 'transfer_job.paused:' || job.id::text
+                  )
                   AND EXISTS (
                       SELECT 1
                       FROM dicom_object AS obj
@@ -255,9 +260,20 @@ public sealed class JobLeaseStore : IJobLeaseStore
         DateTimeOffset expiresAt,
         CancellationToken cancellationToken)
     {
+        var pausedKeys = await context.SystemSettings
+            .AsNoTracking()
+            .Where(setting => setting.Key.StartsWith(TransferJobPauseKeys.Prefix))
+            .Select(setting => setting.Key)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var pausedIds = pausedKeys
+            .Select(key => TransferJobPauseKeys.TryParseJobId(key, out var jobId) ? jobId : Guid.Empty)
+            .Where(jobId => jobId != Guid.Empty)
+            .ToArray();
         var candidate = await (
                 from job in context.TransferJobs
                 where (job.Status == TransferJobStatus.Pending || job.Status == TransferJobStatus.RetryWait)
+                    && !pausedIds.Contains(job.Id)
                     && (job.NextRetryAt == null || job.NextRetryAt <= now)
                     && (job.LeaseOwner == null || job.LeaseExpiresAt == null || job.LeaseExpiresAt <= now)
                 join obj in context.DicomObjects on job.ObjectId equals obj.Id

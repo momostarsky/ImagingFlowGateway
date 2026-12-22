@@ -5,6 +5,7 @@ using ImagingFlow.Gateway.Core.Contracts;
 using ImagingFlow.Gateway.Core.Hosting;
 using ImagingFlow.Gateway.Dicom;
 using ImagingFlow.Gateway.Infrastructure.Hosting;
+using ImagingFlow.Gateway.Jobs;
 using ImagingFlow.Gateway.Lifecycle;
 using ImagingFlow.Gateway.Nodes;
 using ImagingFlow.Gateway.Persistence;
@@ -46,6 +47,11 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<INodeStore, DicomNodeStore>();
 builder.Services.AddSingleton<INodeRegistry, NodeRegistry>();
 builder.Services.AddSingleton<IDicomEchoScu, DicomEchoScu>();
+builder.Services.AddSingleton<ITransferJobTransitionStore, TransferJobTransitionStore>();
+builder.Services.AddSingleton<ITransferJobTransitionService, TransferJobTransitionService>();
+builder.Services.AddSingleton<ITransferJobPauseStore, JobPauseStore>();
+builder.Services.AddSingleton<ITransferJobQueryService, TransferJobQueryStore>();
+builder.Services.AddSingleton<ITransferJobOperations, TransferJobOperations>();
 
 var app = builder.Build();
 
@@ -252,4 +258,90 @@ app.MapPost("/api/v1/nodes/{id:guid}/echo", async (
             statusCode: StatusCodes.Status502BadGateway);
 });
 
+app.MapGet("/api/v1/jobs", async (
+    string? status,
+    string? destinationId,
+    string? objectId,
+    int? limit,
+    int? offset,
+    ITransferJobQueryService queryService,
+    CancellationToken cancellationToken) =>
+{
+    if (!JobApiMapper.TryParseListQuery(status, destinationId, objectId, limit, offset, out var query, out var errors))
+    {
+        return Results.BadRequest(new ApiErrorResponse(
+            TransferJobOperationErrorCodes.InvalidQuery,
+            "Transfer job query parameters are invalid.",
+            errors));
+    }
+
+    var result = await queryService.ListAsync(query!, cancellationToken);
+    return Results.Ok(JobApiMapper.ToListResponse(result, query!.Limit, query.Offset));
+});
+
+app.MapGet("/api/v1/jobs/{id:guid}", async (
+    Guid id,
+    ITransferJobQueryService queryService,
+    CancellationToken cancellationToken) =>
+{
+    var details = await queryService.GetAsync(id, cancellationToken);
+    return details is null
+        ? Results.NotFound(new ApiErrorResponse(
+            TransferJobOperationErrorCodes.NotFound,
+            $"Transfer job '{id:D}' was not found.",
+            []))
+        : Results.Ok(JobApiMapper.ToDetailsResponse(details));
+});
+
+app.MapPost("/api/v1/jobs/{id:guid}/retry", async (
+    Guid id,
+    HttpContext httpContext,
+    ITransferJobOperations operations,
+    CancellationToken cancellationToken) =>
+    ToJobOperationHttpResult(await operations.RetryAsync(
+        id,
+        JobApiMapper.ResolveActor(httpContext.User),
+        cancellationToken)));
+
+app.MapPost("/api/v1/jobs/{id:guid}/cancel", async (
+    Guid id,
+    HttpContext httpContext,
+    ITransferJobOperations operations,
+    CancellationToken cancellationToken) =>
+    ToJobOperationHttpResult(await operations.CancelAsync(
+        id,
+        JobApiMapper.ResolveActor(httpContext.User),
+        cancellationToken)));
+
+app.MapPost("/api/v1/jobs/{id:guid}/pause", async (
+    Guid id,
+    HttpContext httpContext,
+    ITransferJobOperations operations,
+    CancellationToken cancellationToken) =>
+    ToJobOperationHttpResult(await operations.PauseAsync(
+        id,
+        JobApiMapper.ResolveActor(httpContext.User),
+        cancellationToken)));
+
+app.MapPost("/api/v1/jobs/{id:guid}/resume", async (
+    Guid id,
+    HttpContext httpContext,
+    ITransferJobOperations operations,
+    CancellationToken cancellationToken) =>
+    ToJobOperationHttpResult(await operations.ResumeAsync(
+        id,
+        JobApiMapper.ResolveActor(httpContext.User),
+        cancellationToken)));
+
 app.Run();
+
+static IResult ToJobOperationHttpResult(TransferJobOperationResult result) => result.Outcome switch
+{
+    TransferJobOperationOutcome.Success or TransferJobOperationOutcome.Idempotent =>
+        Results.Ok(JobApiMapper.ToOperationResponse(result)),
+    TransferJobOperationOutcome.NotFound => Results.NotFound(JobApiMapper.ToError(result)),
+    TransferJobOperationOutcome.InvalidState or TransferJobOperationOutcome.Conflict => Results.Json(
+        JobApiMapper.ToError(result),
+        statusCode: StatusCodes.Status409Conflict),
+    _ => Results.BadRequest(JobApiMapper.ToError(result)),
+};

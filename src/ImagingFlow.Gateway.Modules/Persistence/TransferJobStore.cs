@@ -126,9 +126,20 @@ public sealed class TransferJobStore : ITransferJobStore
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
+        var pausedKeys = await context.SystemSettings
+            .AsNoTracking()
+            .Where(setting => setting.Key.StartsWith(TransferJobPauseKeys.Prefix))
+            .Select(setting => setting.Key)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var pausedIds = pausedKeys
+            .Select(key => TransferJobPauseKeys.TryParseJobId(key, out var jobId) ? jobId : Guid.Empty)
+            .Where(jobId => jobId != Guid.Empty)
+            .ToArray();
         return await context.TransferJobs
             .AsNoTracking()
             .Where(job => (job.Status == TransferJobStatus.Pending || job.Status == TransferJobStatus.RetryWait)
+                && !pausedIds.Contains(job.Id)
                 && (job.NextRetryAt == null || job.NextRetryAt <= now))
             .OrderBy(job => job.Id)
             .Join(

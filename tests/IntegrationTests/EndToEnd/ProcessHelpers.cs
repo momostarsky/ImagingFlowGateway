@@ -285,6 +285,24 @@ internal sealed class BackgroundProcess : IAsyncDisposable
 
     public int ExitCode => _process.ExitCode;
 
+    public async Task KillAsync()
+    {
+        if (_process.HasExited)
+        {
+            return;
+        }
+
+        _process.Kill(entireProcessTree: true);
+        try
+        {
+            await _process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            // Process did not exit within the grace window; disposal retries cleanup.
+        }
+    }
+
     public static BackgroundProcess Start(
         string fileName,
         List<string> arguments,

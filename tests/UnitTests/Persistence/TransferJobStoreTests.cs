@@ -93,6 +93,43 @@ public sealed class TransferJobStoreTests
     }
 
     [Fact]
+    public async Task ClaimNextAsync_SkipsPausedJob_AndClaimsAfterResume()
+    {
+        await using var database = new CStorePersistenceTests.InMemoryGatewayDatabase();
+        var (_, _, jobId) = await SeedAsync(database, TransferJobStatus.Pending, null);
+        await using (var seedContext = database.CreateDbContext())
+        {
+            seedContext.SystemSettings.Add(new SystemSetting
+            {
+                Key = TransferJobPauseKeys.ForJob(jobId),
+                Value = TransferJobPauseKeys.PausedValue,
+                UpdatedAt = DateTimeOffset.UtcNow,
+            });
+            await seedContext.SaveChangesAsync();
+        }
+
+        var store = CreateStore(database);
+        var paused = await store.ClaimNextAsync(DateTimeOffset.UtcNow, CancellationToken.None);
+        Assert.Null(paused);
+        await using (var checkContext = database.CreateDbContext())
+        {
+            var job = await checkContext.TransferJobs.SingleAsync();
+            Assert.Equal(TransferJobStatus.Pending, job.Status);
+        }
+
+        await using (var resumeContext = database.CreateDbContext())
+        {
+            var setting = await resumeContext.SystemSettings.SingleAsync();
+            resumeContext.SystemSettings.Remove(setting);
+            await resumeContext.SaveChangesAsync();
+        }
+
+        var resumed = await store.ClaimNextAsync(DateTimeOffset.UtcNow, CancellationToken.None);
+        Assert.NotNull(resumed);
+        Assert.Equal(jobId, resumed.JobId);
+    }
+
+    [Fact]
     public async Task ClaimNextAsync_SkipsDeliveredAndFailedJobs()
     {
         await using var database = new CStorePersistenceTests.InMemoryGatewayDatabase();
