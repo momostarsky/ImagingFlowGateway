@@ -133,6 +133,19 @@
 
 fo-dicom SCU 发送侧：`0xA700`/`0x0110` 视为可重试失败，不返回成功；错误注释截断至 64 字符。可复现脚本见 `scripts/test/m2-capacity-rejection.sh`。
 
+### 4.2 路由与投递失败发送侧行为（M3）
+
+| 场景 | Gateway 接收响应 | 错误码/状态 | 发送端与可观察结果 |
+|---|---|---|---|
+| 无启用规则或无规则匹配 | C-STORE `0x0000` Success | `NO_ROUTE`（原因 `NO_ROUTE_RULES` / `NO_MATCHING_RULE`） | `storescu` 退出成功；对象与 `storage_object` 持久化、`routing_status=NoRoute`、不创建 `transfer_job`、不隔离文件、写 `C_STORE_RECEIVED` 审计 |
+| 路由条件非法（绕过 API 的异常规则） | 同正常接收 | 规则被 RoutingEngine 跳过 | 不影响接收；无其它规则命中时按 `NO_ROUTE` |
+| 目标节点离线/超时/资源类状态（`0xA7xx`、`0x0110`、`0x0213`） | C-STORE 已返回 Success | 任务级 `DELIVERY_ERROR`/`DELIVERY_TIMEOUT`/`NO_RESPONSE`/`C_STORE_*` | 接收端仍成功落库；目标任务按指数退避进入 `RetryWait`，达到 `Dicom:DeliveryMaxAttempts` 进入 `DeadLetter` |
+| 目标永久拒绝（如 `0xC000`、Association 明确拒绝） | C-STORE 已返回 Success | `C_STORE_C000`、`ASSOCIATION_REJECTED` 等 `Permanent` | 目标任务直接 `Failed`，不重试；对象保留 |
+| 投递结果未知（Association Abort、响应丢失） | C-STORE 已返回 Success | `ASSOCIATION_ABORTED`、`DELIVERY_UNKNOWN` | 记录 `Unknown` 尝试并按至少一次语义转 `RetryWait`；达到 `Dicom:DeliveryMaxAttempts` 转 `Failed` |
+| 多目标投递部分失败（目标 A 在线、目标 B 离线） | C-STORE 已返回 Success | A 任务 `Delivered`；B 任务重试至 `DeadLetter`（或 `Failed`） | 每个目标独立 `transfer_job`/尝试/审计，互不阻塞；对象可经对象查询与任务查询观察各目标结果 |
+
+投递失败不影响已成功的 C-STORE 接收语义，也不删除 spool 文件；人工重试/取消/暂停/恢复按任务状态机前置条件执行，详见 [logging-and-error-codes.md](./logging-and-error-codes.md) 与 [routing-operations.md](./routing-operations.md)。
+
 ---
 
 ## 5. 验证证据

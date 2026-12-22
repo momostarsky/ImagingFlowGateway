@@ -82,6 +82,7 @@ docker compose up -d --build
 | `Gateway` | `InstanceName`、`EnvironmentName`、`DataRootPath` | 实例标识与数据根目录（Spool/隔离区） |
 | `Database` | `ConnectionString` | PostgreSQL 连接字符串（禁止提交真实凭据） |
 | `Dicom` | `ListenIpAddress`、`ListenPort`、`AeTitle`、`MaxObjectSizeBytes`、`MaxClientsAllowed`、`MaxConcurrentStores`、`DeliveryPollIntervalSeconds`、`DeliveryMaxAttempts`、`DeliveryRequestTimeoutSeconds`、`Compatibility`（`PermissiveParsingEnabled`、`AllowedCallingAeTitles`、`AllowedTransferSyntaxUids`） | DICOM SCP 与 Delivery Worker 参数；兼容模式默认关闭且按 Calling AE Title 白名单生效并审计 |
+| `Delivery` | `WorkerCount`、`LeaseDurationSeconds`、`LeaseRenewSeconds`、`BaseRetryDelaySeconds`、`MaxRetryDelaySeconds`、`RetryJitterRatio` | 投递 Worker 并发数、租约时长与续租间隔、指数退避重试参数；任务最大尝试次数由 `Dicom:DeliveryMaxAttempts` 控制 |
 | `Api` | `ListenUrl` | ApiHost 监听地址（默认 `http://127.0.0.1:5080`） |
 | `Storage` | `MonitorIntervalSeconds`、`WarningFreePercent`、`CriticalFreePercent`、`MinimumFreeSpaceBytes`、`EmergencyReserveBytes`、`RecoveryHysteresisPercent`、`RecoveryBufferBytes`、`InitialReservationBytes`、`ReservationIncrementBytes`、`ReceiveGuardChunkBytes`、`RetentionDays`、`CleanupEnabled`、`AllowCleanupWithoutArchive` | 容量监控周期与 Warning/Critical 阈值、滞回恢复与应急预留、接收预留步长、保留天数与清理开关；默认清理关闭且无归档不自动清理 |
 
@@ -97,6 +98,8 @@ docker compose up -d --build
 | [存储容量规划与清理红线](docs/storage-capacity-planning.md) | RAID/容量规划、阈值与应急预留配置、保留与清理红线、dry-run 使用说明 |
 | [日志与错误码规范](docs/logging-and-error-codes.md) | 结构化日志字段、PHI 脱敏规则、错误码与 DICOM 状态码映射 |
 | [DICOM 支持矩阵](docs/dicom-support-matrix.md) | SOP Class / Transfer Syntax 支持矩阵、老旧设备兼容范围与宽容解析模式（[English](docs/dicom-support-matrix.en.md)） |
+| [路由规则运维指南](docs/routing-operations.md) | 路由条件与优先级/默认规则、多目标投递、`NO_ROUTE` 语义、决策快照字段、路由与对象查询 API、故障排查 |
+| [M3-T6 端到端与可靠性验证报告](docs/verification/m3-t6-e2e-reliability.md) | DCMTK 双端投递、多目标部分失败、重试/恢复/对账与验收用例追踪 |
 | [DCMTK 安装说明](docs/dcmtk-installation.md) | DCMTK 安装、版本验证与常用工具 |
 | [M0-T6 端到端验证报告](docs/verification/m0-t6-dcmtk-loop.md) | DCMTK 双端最小闭环验证证据 |
 | [M1-T5 兼容性验证报告](docs/verification/m1-t5-compatibility.md) | 支持矩阵、宽容解析模式与审计验证证据 |

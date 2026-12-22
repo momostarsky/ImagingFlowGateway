@@ -3,7 +3,7 @@
 **依据文档：** [ImagingFlowGatway技术方案.md](./ImagingFlowGatway技术方案.md)（V2.2）  
 **台账版本：** V1.0（基线）  
 **基线日期：** 2026-12-19  
-**当前状态：** 技术方案 V2.2 已完成；本机开发环境已就绪（.NET 10.0.405、Docker 29.10.2、Compose v5.8.1、DCMTK 3.6.6、dotnet-ef 10.0.16）；M0 已完成（7/7）；M1 已完成（6/6）；M2 已完成（7/7；2026-12-22 复核补齐 7 个集成用例，其中真实磁盘预算 2/2 本地通过，5 个依赖 Docker/PostgreSQL/DCMTK 的多进程用例编译通过待 CI 执行）；M3 进行中（M3-T1/T2/T3/T4/T5 已完成）；最新验证：单元测试 1336/1336、Release 构建零警告、格式检查通过、不依赖 Docker 集成测试 21/21 通过；源码开发完成度 25/26（M0 7/7 + M1 6/6 + M2 7/7 + M3 5/6）；下一任务 M3-T6  
+**当前状态：** 技术方案 V2.2 已完成；本机开发环境已就绪（.NET 10.0.405、Docker 29.10.2、Compose v5.8.1、DCMTK 3.6.6、dotnet-ef 10.0.16）；M0 已完成（7/7）；M1 已完成（6/6）；M2 已完成（7/7；2026-12-22 复核补齐 7 个集成用例，其中真实磁盘预算 2/2 本地通过，5 个依赖 Docker/PostgreSQL/DCMTK 的多进程用例编译通过待 CI 执行）；M3 已完成（6/6；M3-T6 已交付多目标部分失败端到端用例、`m3-e2e.sh`、`docs/routing-operations.md`、报告与本地证据 JSON；依赖 Docker 的端到端/可靠性用例已编译通过，待 CI 执行 `bash scripts/test/m3-e2e.sh` 产出 `m3-e2e-results.json`）；最新验证：单元测试 1336/1336、Release 构建零警告、格式检查通过、不依赖 Docker 集成测试 21/21 通过；源码开发完成度 26/26（M0 7/7 + M1 6/6 + M2 7/7 + M3 6/6）；下一任务 M4-T1  
 **适用范围：** 开发、测试、代码审查、里程碑验收与客户试用跟踪
 
 ---
@@ -17,7 +17,7 @@
 | M0 项目初始化与基础工程建设 | 0.1 | 已完成 | 100% | 7 | 7 | 仓库与开发环境准备（.NET 10 SDK、Docker、PostgreSQL、DCMTK） | 进入 M1（DICOM 通信） |
 | M1 DICOM 通信 | 0.1 | 已完成 | 100% | 6 | 6 | M0；已安装 DCMTK | 进入 M2（可靠接收与存储容量保护） |
 | M2 可靠接收与存储容量保护 | 0.2 | 已完成 | 100% | 7 | 7 | M1 | 进入 M3-T1（多进程集成/DCMTK 拒绝证据待有 Docker 环境复核） |
-| M3 持久化队列与路由转发 | 0.3 | 进行中 | 83% | 6 | 5 | M2 | M3-T6 端到端与可靠性测试报告（M3-T1/T2/T3/T4/T5 已完成） |
+| M3 持久化队列与路由转发 | 0.3 | 已完成 | 100% | 6 | 6 | M2 | 进入 M4-T1（M2/M3 Docker/DCMTK 多进程证据待 CI 复核） |
 | M4 管理运维与可观测性 | 0.4 | 未开始 | 0% | 5 | 0 | M3 | 认证授权、API、UI、指标与备份恢复 |
 | M4B 安全增强、TLS、授权边界与诊断包 | 0.4 | 未开始 | 0% | 5 | 0 | M4 | TLS/mTLS、License 边界、脱敏诊断包 |
 | M5 存储生命周期与远程归档（V1.1） | 1.1 | 未开始 | 0% | 7 | 0 | M2、M3、M4、M4B；远端存储测试环境 | StorageSyncWorker 与远端校验 |
@@ -25,7 +25,7 @@
 | M7 客户试用 | 0.9 | 未开始 | 0% | 4 | 0 | M0–M6 可运行版本 | 兼容性矩阵与故障演练 |
 | M8 V1.0 发布 | 1.0 | 未开始 | 0% | 3 | 0 | M7 缺陷修复与发布准入验收 | 发布候选冻结与最终审查 |
 
-**当前总体进度：** 方案基线 100%；源码与测试 25/26（M0 7/7 + M1 6/6 + M2 7/7 + M3 5/6，3/10 里程碑完成）；当前处于 **M3 进行中阶段**（M3-T1/T2/T3/T4/T5 已完成，下一任务 M3-T6；M2 集成/DCMTK 拒绝证据与 M3-T1/T2/T3/T4/T5 PostgreSQL 并发/恢复/重试/操作/路由证据待有 Docker 环境复核）。  
+**当前总体进度：** 方案基线 100%；源码与测试 26/26（M0 7/7 + M1 6/6 + M2 7/7 + M3 6/6，4/10 里程碑完成）；当前处于 **M3 已完成阶段**（M3-T1~T6 已完成，下一任务 M4-T1；M2 集成/DCMTK 拒绝证据与 M3-T1~T6 PostgreSQL 并发/恢复/重试/操作/路由/端到端证据待 CI 执行 Docker 用例复核）。  
 **开发顺序：** M0 → M1 → M2 → M3 → M4 → M4B → M5 → M6 → M7 → M8。  
 **版本说明：** M5 的功能归属 V1.1，但按技术方案顺序在 M6 前建设；V1.0 发布验收不包含远程归档完整功能，但包含 M2 本地保留策略基础与 M6 科研导出。  
 **计划基线（2026-12-22 依赖审计修订）：** M2–M8 任务计划已同步修订并回写本台账：M6-T4 拆分 T4a（映射加密存储，先于 T3）/T4b（授权/重标识边界，后于 T3）；M6-T6 为独立校验器且含烧录纯规则、M6-T7 仅做放行授权与审计、M6-T5 在 T6/T7 之后编排；M4B 的 SEC-005 验收按“当时已存在能力”关闭，Verified-before-Cleanup 与脱敏 Fail-Closed 在 M5-T5/M6-T6 追加 License 失效回归、M8 汇总；启动扫描归 M2、保留判定归 M2-T7（M5 只执行）；`cleanup_job` 统一使用 `mode`；告警使用独立 `alert_event`；M2-T4 提供卷无关预留抽象；M4-T4 增加 DICOM 监听心跳；合规边界文档唯一来源 M6-T9 → M7-T4 → M8-T2。任务状态与完成度不变。
@@ -224,7 +224,7 @@
 
 **目标版本：** 0.3  
 **前置依赖：** M2  
-**状态：** 进行中（M3-T1/T2/T3/T4/T5 已完成，下一任务 M3-T6）
+**状态：** 已完成（M3-T1~T6 已完成；下一任务 M4-T1）
 
 | 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
 |---|---|---|---|---|---|
@@ -233,7 +233,7 @@
 | M3-T3 | Delivery Worker（C-STORE SCU）；错误分类（可恢复/永久/UNKNOWN）；指数退避+抖动、最大尝试、Dead Letter | `Delivery.Worker`；错误分类与重试策略；Dead Letter 状态 | SEND-001~004、REC-001；目标离线进入 RETRY_WAIT、永久错误 FAILED、UNKNOWN 可重试、人工重试生成新尝试 | 错误分类、退避时间与抖动边界、最大尝试、Dead Letter 转换、UNKNOWN 处理单测 | 已完成（[验证记录](./verification/m3-t3-delivery-worker.md)） |
 | M3-T4 | 人工重试/暂停/恢复；崩溃恢复与启动 reconciliation（仅任务级：`InProgress` 过期租约回收；复用 M2 启动扫描报告，不重复扫描/标记/隔离） | 任务操作 API/服务；启动恢复逻辑；恢复报告 | REC-001~003；进程终止重启后任务恢复；M2 已标记的缺失对象在报告中可见且无重复事件 | reconciliation 分类、重试/暂停/恢复权限与状态前置条件单测 | 已完成（[验证记录](./verification/m3-t4-reconciliation.md)） |
 | M3-T5 | Routing Engine：来源 AE、SOP Class、Modality、Study Description、目标、默认规则；优先级、冲突、多目标、`NO_ROUTE`、决策持久化与审计 | `Routing.Engine`；路由决策记录；路由规则与运维文档 | ROUTE-001~003；冲突按优先级决策；无匹配进入 NO_ROUTE 不丢弃；多目标独立任务；决策不被后续规则修改篡改 | 条件匹配（大小写/缺失值）、优先级/冲突、无路由、多目标拆分、决策快照单测 | 已完成（[验证记录](./verification/m3-t5-routing.md)） |
-| M3-T6 | 任务/对象查询、重试/取消 API（`/api/v1/objects` 仅注册一次，M4 仅在既有映射上扩展）；端到端与可靠性测试报告（含 DCMTK 目标） | 任务与对象查询/重试/取消 API；INT-001 等测试报告；部署包 | 端到端 Sender → Gateway → DCMTK 目标；多目标部分失败可观察；对象完整性校验通过 | API 校验与错误映射、取消/重试状态检查单测 | 未开始 |
+| M3-T6 | 任务/对象查询、重试/取消 API（`/api/v1/objects` 仅注册一次，M4 仅在既有映射上扩展）；端到端与可靠性测试报告（含 DCMTK 目标） | 任务与对象查询/重试/取消 API；INT-001 等测试报告；部署包 | 端到端 Sender → Gateway → DCMTK 目标；多目标部分失败可观察；对象完整性校验通过 | API 校验与错误映射、取消/重试状态检查单测 | 已完成（[验证记录](./verification/m3-t6-e2e-reliability.md)；Docker E2E 待 CI 执行 `bash scripts/test/m3-e2e.sh`） |
 
 **里程碑交付物：** `Data.Persistence`、`Routing.Engine`、`Delivery.Worker`；任务与路由实体迁移；任务 API；ROUTE-001~003、SEND-001~004、REC-001~003、INT-001 测试报告；路由运维文档；部署包。  
 **里程碑验收：** 目标离线不丢任务并恢复后自动完成；重启可恢复；路由所有冲突/无匹配/多目标用例通过；历史决策不被修改。  
@@ -411,5 +411,7 @@
 | 2026-12-22 | M3-T4 人工操作与启动 reconciliation | 未开始 → 已完成 | `Core/Contracts/JobOperationContracts.cs`、`StartupReconciliationContracts.cs`、`Jobs/TransferJobOperations.cs`、`StartupReconciliationService.cs`、`Persistence/JobPauseStore.cs`、`TransferJobQueryStore.cs`、`JobLeaseStore.cs`、`TransferJobStore.cs`、`WorkerHost/SpoolScanReportStore.cs`、`StartupReconciliationHostedService.cs`、`SpoolStartupHostedService.cs`/`Program.cs`、`Api/JobApiModels.cs`/`JobApiMapper.cs`、`ApiHost/Program.cs`、`docs/logging-and-error-codes.md`、`docs/verification/m3-t4-reconciliation.md` | Release 构建零警告、`dotnet format --verify-no-changes` 通过、单元测试 1263/1263 通过（新增 92：操作前置条件矩阵/幂等/审计、暂停领取过滤、查询过滤分页详情、租约回收、启动 reconciliation 汇总、API 参数解析与错误映射、操作者解析）；核心模块覆盖率 Jobs 99.4%/93.0%、Core 98.0%/95.2%、Delivery 97.8%/93.0%、Api 94.6%/93.5%（全仓门禁仍受 Persistence/Storage/Infrastructure/Lifecycle 历史缺口影响）；不依赖 Docker 集成测试 21/21 通过；新增 4 个集成测试文件共 5 个用例（API 查询/操作、REC-003 无重复标记、SEND-004 人工重试生成尝试、REC-001 SIGKILL 恢复）已编译通过，因无 Docker 环境待 CI 执行；下一任务 M3-T5 |
 
 | 2026-12-22 | M3-T5 路由完整化与决策持久化 | 未开始 → 已完成 | `Core/Domain/DomainEnums.cs`（`RoutingStatus`）、`Core/Contracts/CStoreContracts.cs`、`RouteRuleContracts.cs`、`ObjectQueryContracts.cs`、`Routing/RouteRuleCondition.cs`/`RouteMatcher.cs`/`RoutingEngine.cs`/`RouteRuleService.cs`、`Persistence/RouteRuleStore.cs`、`CStorePersistence.cs`、`DicomObjectQueryStore.cs`、`DicomObject.cs`、`GatewayEntityConfigurations.cs`、迁移 `20261222072546_AddRoutingDecisionPersistence`、`Ingestion/CStoreIngestionService.cs`、`Api/RouteApiModels.cs`/`RouteApiMapper.cs`/`ObjectApiModels.cs`/`ObjectApiMapper.cs`、`ApiHost/Program.cs`、`docs/logging-and-error-codes.md`、`docs/verification/m3-t5-routing.md` | Release 构建零警告、`dotnet format --verify-no-changes` 通过、单元测试 1336/1336 通过（新增 73：条件校验/规范化/快照哈希、匹配缺失值与大小写、默认规则/优先级稳定排序、规则服务 CRUD/冲突、规则仓储、CStore 持久化决策与 NO_ROUTE、对象查询存储、API 映射、文档错误码一致性）；核心模块覆盖率 Routing 97.4%/95.9%、Api 94.3%/95.1%、Ingestion 92.6%/93.5%、Core 98.2%/95.2%、Persistence 80.2%/76.3%（较 T4 提升，历史缺口未扩大）；不依赖 Docker 集成测试 21/21 通过（含 NO_ROUTE 返回成功且落库不隔离回归）；新增 ROUTE-001~003 端到端与路由/对象 API 集成测试共 2 个文件已编译通过，因无 Docker 环境待 CI 执行；下一任务 M3-T6 |
+
+| 2026-12-22 | M3-T6 端到端与可靠性测试报告 | 未开始 → 已完成（Docker E2E 待 CI） | `tests/IntegrationTests/EndToEnd/MultiTargetPartialFailureIntegrationTests.cs`（双目标部分失败 + INT-001 对象一致性）、`docs/routing-operations.md`、`scripts/test/m3-e2e.sh`、`docs/verification/m3-t6-e2e-reliability.md`、`artifacts/verification/m3-local-verification.json`、`README.md`、`docs/dicom-support-matrix.md`、`docs/M3里程碑开发任务计划.md`、本文件 1.1/4.4/6 | Release 构建零警告、`dotnet format --verify-no-changes` 通过、单元测试 1336/1336 通过（文档一致性用例通过）、不依赖 Docker 集成测试 21/21 通过（含 `NoFalseSuccessTests` NO_ROUTE 失败返回成功且落库回归）、`bash scripts/test/m3-e2e.sh --help`/`--compile-only` 通过；新增多目标部分失败端到端用例（A 目标 Delivered、B 目标重试至 DeadLetter，任务独立、路由快照哈希一致、审计齐全且 INT-001 数据集/UID/Transfer Syntax/大小/SHA-256 一致）已编译通过；因当前环境无 Docker 权限（`/var/run/docker.sock permission denied`），依赖 Testcontainers/DCMTK 的端到端与可靠性用例待 CI 执行 `bash scripts/test/m3-e2e.sh` 产出 `artifacts/verification/m3-e2e-results.json`；M3 6/6 完成，总进度 26/26；下一任务 M4-T1 |
 
 **后续更新模板：** 每次完成任务后在本表追加记录，并在 1.1 看板中更新完成度；里程碑完成时必须同步更新状态、Git tag、测试报告与验收证据链接。
