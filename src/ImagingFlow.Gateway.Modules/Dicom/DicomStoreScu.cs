@@ -94,6 +94,11 @@ public sealed partial class DicomStoreScu : IDicomStoreScu
                 exception.RejectReason);
             return DicomStoreSendResult.Failed(false, "ASSOCIATION_REJECTED", exception.Message);
         }
+        catch (DicomAssociationAbortedException exception)
+        {
+            LogAssociationAborted(_logger, _correlationId, exception, request.Host, request.Port);
+            return DicomStoreSendResult.Failed(false, DicomStatusMapper.AssociationAbortedErrorCode, exception.Message);
+        }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
@@ -171,6 +176,11 @@ public sealed partial class DicomStoreScu : IDicomStoreScu
         DicomRejectResult result,
         DicomRejectSource source,
         DicomRejectReason reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Association to {Host}:{Port} was aborted before a C-STORE response was received CorrelationId={CorrelationId}")]
+    private static partial void LogAssociationAborted(ILogger logger, string correlationId, Exception exception, string host, int port);
 
     [LoggerMessage(
         Level = LogLevel.Warning,

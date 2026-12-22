@@ -11,4 +11,6 @@ public sealed class TransferDeliveryOptions
     public TimeSpan BaseRetryDelay { get; set; } = TimeSpan.FromSeconds(5);
 
     public TimeSpan MaxRetryDelay { get; set; } = TimeSpan.FromMinutes(5);
+
+    public double JitterRatio { get; set; } = 0.2;
 }

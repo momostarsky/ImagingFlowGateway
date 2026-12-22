@@ -69,8 +69,12 @@ public sealed class DicomStatusMapperTests
 
     [Theory]
     [InlineData((ushort)0xA700, true)]
+    [InlineData((ushort)0xA701, true)]
+    [InlineData((ushort)0xA702, true)]
+    [InlineData((ushort)0xA7FF, true)]
     [InlineData((ushort)0x0110, true)]
     [InlineData((ushort)0x0213, true)]
+    [InlineData((ushort)0xA800, false)]
     [InlineData((ushort)0xC000, false)]
     [InlineData((ushort)0x0122, false)]
     [InlineData((ushort)0x9999, false)]
@@ -79,6 +83,19 @@ public sealed class DicomStatusMapperTests
         var status = new DicomStatus(code.ToString("X4", System.Globalization.CultureInfo.InvariantCulture), DicomState.Failure, "");
 
         Assert.Equal(expected, DicomStatusMapper.IsRetryableStatus(status));
+    }
+
+    [Theory]
+    [InlineData((ushort)0xA700, true)]
+    [InlineData((ushort)0xA701, true)]
+    [InlineData((ushort)0xA7FF, true)]
+    [InlineData((ushort)0x0110, true)]
+    [InlineData((ushort)0x0213, true)]
+    [InlineData((ushort)0xA800, false)]
+    [InlineData((ushort)0xC000, false)]
+    public void IsRetryableStatusCode_ClassifiesStatusCodes(ushort code, bool expected)
+    {
+        Assert.Equal(expected, DicomStatusMapper.IsRetryableStatusCode(code));
     }
 
     [Fact]

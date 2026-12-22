@@ -39,6 +39,8 @@
 | `LeaseDuration` / `LeaseRenewInterval` | 租约时长与续租/回收扫描间隔 | `00:01:00` / `00:00:20` |
 | `WorkerCount` | 调度 Worker 并发数 | `2` |
 | `ReclaimedCount` | 一次过期租约回收扫描回收的任务数 | `1` |
+| `Attempts` | 任务累计投递尝试次数（用于 Unknown/DeadLetter 日志与尝试记录） | `3` |
+| `TargetStatus` / `ReasonCode` / `Outcome` | 后续迁移失败日志中的目标状态、迁移理由与迁移结果 | `RetryWait` / `UnknownRetry` / `ConcurrencyConflict` |
 
 ### 1.3 PHI 与秘密脱敏规则
 
@@ -68,7 +70,8 @@
 | `GatewayCStoreScp` | Information | `Accepted association CorrelationId={CorrelationId} CallingAE={CallingAe} CalledAE={CalledAe} AcceptedContexts={AcceptedContexts} RejectedContexts={RejectedContexts}` / `Received C-ECHO request CorrelationId={CorrelationId}` / `C-STORE accepted CorrelationId={CorrelationId} SopInstanceUid={SopInstanceUid} SizeBytes={SizeBytes} Jobs={JobCount}` / `Permissive parsing mode accepted CorrelationId={CorrelationId} CallingAE={CallingAe}` / `Recorded permissive parsing audit event CorrelationId={CorrelationId} CallingAE={CallingAe} Resource={Resource} Description={Description}` |
 | `GatewayCStoreScp` | Warning | `Rejected association CorrelationId={CorrelationId} CallingAE={CallingAe} CalledAE={CalledAe}: expected CalledAE={ExpectedAe}` / `Rejected association CorrelationId={CorrelationId} CallingAE={CallingAe}: no supported presentation context was proposed` / `Rejected C-STORE request CorrelationId={CorrelationId}: concurrent store limit {MaxConcurrentStores} reached` / `Received DICOM abort CorrelationId={CorrelationId} from {Source} with reason {Reason}` / `C-STORE rejected CorrelationId={CorrelationId} SopInstanceUid={SopInstanceUid} FailureKind={FailureKind} ErrorCode={ErrorCode} ErrorMessage={ErrorMessage}` / `Failed to quarantine unparsable C-STORE temp file CorrelationId={CorrelationId} TempFile={TempFile}` / `Permissive parsing mode could not be audited CorrelationId={CorrelationId} CallingAE={CallingAe}` |
 | `GatewayCStoreScp` | Error | `DICOM connection closed with an error CorrelationId={CorrelationId}` / `C-STORE request failed with an unexpected error CorrelationId={CorrelationId}` / `Failed to parse a received C-STORE dataset CorrelationId={CorrelationId} TempFile={TempFile}` / `Failed to record permissive parsing audit event CorrelationId={CorrelationId} CallingAE={CallingAe} Resource={Resource}` |
-| `DicomStoreScu` | Warning | `C-STORE to {Host}:{Port} failed with status {StatusCode} ({StatusDescription}) Retryable={Retryable} CorrelationId={CorrelationId}` / `Association to {Host}:{Port} was rejected Result={Result} Source={Source} Reason={Reason} CorrelationId={CorrelationId}` / `C-STORE to {Host}:{Port} was cancelled by timeout CorrelationId={CorrelationId}` / `C-STORE to {Host}:{Port} failed with an error CorrelationId={CorrelationId}` |
+| `TransferDeliveryProcessor` | Warning | `C-STORE delivery outcome is unknown for job {JobId} (SopInstanceUid={SopInstanceUid}, Attempts={Attempts}, ErrorCode={ErrorCode}); retrying with at-least-once semantics.` / `Transfer job {JobId} reached max attempts ({Attempts}) with error {ErrorCode}; moved to DeadLetter.` / `Follow-up transition for job {JobId} to {TargetStatus} with reason {ReasonCode} did not succeed (Outcome={Outcome}).` |
+| `DicomStoreScu` | Warning | `C-STORE to {Host}:{Port} failed with status {StatusCode} ({StatusDescription}) Retryable={Retryable} CorrelationId={CorrelationId}` / `Association to {Host}:{Port} was rejected Result={Result} Source={Source} Reason={Reason} CorrelationId={CorrelationId}` / `Association to {Host}:{Port} was aborted before a C-STORE response was received CorrelationId={CorrelationId}` / `C-STORE to {Host}:{Port} was cancelled by timeout CorrelationId={CorrelationId}` / `C-STORE to {Host}:{Port} failed with an error CorrelationId={CorrelationId}` |
 | `DicomEchoScu` | Warning | `C-ECHO to {Host}:{Port} failed with status {StatusCode} ({StatusDescription}) CorrelationId={CorrelationId}` / `Association to {Host}:{Port} was rejected Result={Result} Source={Source} Reason={Reason} CorrelationId={CorrelationId}` / `C-ECHO to {Host}:{Port} was cancelled by timeout CorrelationId={CorrelationId}` / `C-ECHO to {Host}:{Port} failed with an error CorrelationId={CorrelationId}` |
 
 ## 2. 错误码规范
@@ -143,8 +146,26 @@
 | `DELIVERY_TIMEOUT` | Delivery / SCU | 投递或 C-STORE 超时 | 是 | 重试直至 `MaxAttempts` |
 | `DELIVERY_ERROR` | Delivery / SCU | 未预期投递异常 | 是 | 重试直至 `MaxAttempts` |
 | `NO_RESPONSE` | Dicom SCU | 未收到 C-STORE 响应 | 是 | 重试直至 `MaxAttempts` |
-| `DELIVERY_FAILED` | Delivery | 通用投递失败（无更具体错误码时） | 视来源 | 任务置 `Failed` |
-| `C_STORE_{StatusCode:X4}` | Dicom SCU | 目标返回非成功 DICOM 状态码，如 `C_STORE_A700`、`C_STORE_C000`、`C_STORE_0110`、`C_STORE_0213` | 见 2.4 | 可重试则 `RetryWait`，否则 `Failed` |
+| `ASSOCIATION_ABORTED` | Dicom SCU | Association 在收到 C-STORE 响应前被中断（无法确认目标是否接收） | 未知 | 记录尝试与 `Unknown`，按至少一次语义迁至 `RetryWait`；达上限迁至 `Failed` |
+| `DELIVERY_UNKNOWN` | Delivery | 投递结果未知（无法确认目标是否已接收） | 未知 | 记录尝试与 `Unknown`，按至少一次语义迁至 `RetryWait`；达上限迁至 `Failed` |
+| `DELIVERY_FAILED` | Delivery | 通用投递失败（发送结果缺失更具体错误码时归一） | 未知 | 按未知结果处理，记录 `DELIVERY_FAILED` 并进入 `RetryWait`（达上限 `Failed`） |
+| `C_STORE_{StatusCode:X4}` | Dicom SCU | 目标返回非成功 DICOM 状态码，如 `C_STORE_A700`、`C_STORE_C000`、`C_STORE_0110`、`C_STORE_0213` | 见 2.4 | 可重试状态码按 Retryable 处理，其他失败状态码按 Permanent 直接 `Failed` |
+
+### 2.3.0 错误分类与退避策略（M3-T3）
+
+`DeliveryErrorClassifier` 将投递错误码与 DICOM 失败状态码归一为三类：
+
+| 分类 | 错误码 / 状态码 | 流转 |
+|---|---|---|
+| `Permanent` | `DESTINATION_UNAVAILABLE`、`OBJECT_NOT_FOUND`、`INVALID_OBJECT_PATH`、`OBJECT_FILE_MISSING`、`INVALID_REQUEST`、`INVALID_DICOM_FILE`、`UNSUPPORTED_SOP_CLASS`、`UNSUPPORTED_TRANSFER_SYNTAX`、`ASSOCIATION_REJECTED`；`C_STORE_*` 解析出的其他失败状态码（如 `C_STORE_C000`） | `InProgress → Failed`，不进入重试等待 |
+| `Retryable` | `DELIVERY_TIMEOUT`、`DELIVERY_ERROR`、`NO_RESPONSE`；`C_STORE_0110`、`C_STORE_0213`、`C_STORE_A7xx`（`0xA7xx` 资源类状态组） | 未达最大尝试次数：`InProgress → RetryWait`；达到：`InProgress → DeadLetter` |
+| `Unknown` | `ASSOCIATION_ABORTED`、`DELIVERY_UNKNOWN` 及未识别/空错误码 | 记录 `Unknown` 尝试结果后经迁移服务进入 `RetryWait`（理由 `UnknownRetry`，日志记录 `SopInstanceUid` 便于排查重复投递）；达到最大尝试次数迁至 `Failed`（理由 `MaxAttemptsExceeded`，状态机无 `Unknown → DeadLetter` 迁移） |
+
+- `RetryPolicy`：第 `attempt` 次失败后的等待时间按 `min(BaseRetryDelay × 2^(attempt-1), MaxRetryDelay) × (1 ± RetryJitterRatio)` 计算；指数上限为 30 次方，随机抖动值限制在 `[0,1]`，抖动比例为 0 时不调用随机源。
+- 最大尝试次数：`Dicom:DeliveryMaxAttempts`；退避参数：`Delivery:BaseRetryDelaySeconds`（默认 5）、`Delivery:MaxRetryDelaySeconds`（默认 300）、`Delivery:RetryJitterRatio`（默认 0.2）。
+- `attempts` 仅在每次实际投递尝试（含成功、永久失败、可重试失败与未知结果）时递增；`RetryWait` 到期后由队列调度器重新领取时不再额外递增，租约过期回收也不递增。
+- Dead Letter 不删除源对象文件与 `dicom_object`/`storage_object` 记录，保留错误码、尝试记录与审计供人工重试/重放。
+- 日志事件：`TransferDeliveryProcessor` 3301（Unknown 结果，含 `JobId`/`SopInstanceUid`/`Attempts`/`ErrorCode`）、3302（达到最大尝试次数进入 `DeadLetter`）、3303（后续迁移未成功，含 `TargetStatus`/`ReasonCode`/`Outcome`）；`DicomStoreScu` 对 Association 中断记录 Warning 日志并返回 `ASSOCIATION_ABORTED`。
 
 ### 2.3.1 C-ECHO（Dicom SCU / 节点探活 API）
 
@@ -232,7 +253,7 @@ Association 协商阶段（`DicomAssociationNegotiator`）：
 | 目标状态 | 代码 | 可重试 |
 |---|---|---|
 | `Success` / `Warning` | `0000` / `0001` 等 | 成功 |
-| `StorageStorageOutOfResources` | `A700` | 是 |
+| `StorageStorageOutOfResources`（`0xA7xx` 资源组） | `A700` | 是 |
 | `ProcessingFailure` | `0110` | 是 |
 | `ResourceLimitation` | `0213` | 是 |
 | 其他失败状态 | 任意 | 否 |
@@ -241,10 +262,11 @@ Association 协商阶段（`DicomAssociationNegotiator`）：
 
 ### 2.5 重试策略
 
-- 指数退避：`BaseRetryDelay * 2^(attempts-1)`，上限 `MaxRetryDelay`（默认 5 秒起，上限 5 分钟）。
+- 指数退避：`min(BaseRetryDelaySeconds × 2^(attempts-1), MaxRetryDelaySeconds) × (1 ± RetryJitterRatio)`（默认 5 秒起、上限 300 秒、抖动比例 0.2）。
 - 最大尝试次数：`Dicom:DeliveryMaxAttempts`（默认 5）。
-- 可重试失败进入 `RetryWait` 并设置 `NextRetryAt`；不可重试或达到上限进入 `Failed`（M3-T3 起按错误分类与最大尝试接入 `DeadLetter`）。
+- 可重试失败未达上限进入 `RetryWait` 并设置 `NextRetryAt`；达到上限进入 `DeadLetter`；永久错误直接进入 `Failed`；未知结果记录 `Unknown` 后进入 `RetryWait`，达上限进入 `Failed`。
 - 每次尝试记录 `TransferAttempt` 与审计事件；状态迁移经统一迁移服务完成并受状态机矩阵约束。
+- 退避参数校验：`Delivery:BaseRetryDelaySeconds` > 0、`Delivery:MaxRetryDelaySeconds` > 0 且不小于 `BaseRetryDelaySeconds`、`Delivery:RetryJitterRatio` ∈ [0,1)。
 
 ## 3. 审计动作
 
@@ -281,4 +303,4 @@ Association 协商阶段（`DicomAssociationNegotiator`）：
 - `Invalid Storage configuration: Storage:WarningFreePercent must be greater than CriticalFreePercent.` 等。
 - `Invalid Delivery configuration: Delivery:LeaseRenewSeconds must be less than Delivery:LeaseDurationSeconds.` 等。
 
-校验项：`Gateway:InstanceName`/`EnvironmentName`/`DataRootPath` 非空；`Database:ConnectionString` 非空；`Dicom:ListenIpAddress` 非空、`ListenPort` 1–65535、`AeTitle` 非空且 ≤16 字符、`MaxObjectSizeBytes`/`MaxClientsAllowed`/`MaxConcurrentStores`/`DeliveryPollIntervalSeconds`/`DeliveryMaxAttempts`/`DeliveryRequestTimeoutSeconds` > 0；`Dicom:Compatibility` 非空、启用宽容解析时 `AllowedCallingAeTitles` 至少包含一个非空且 ≤16 字符的 AE Title、`AllowedTransferSyntaxUids` 中每个 UID 合法；`Storage:MonitorIntervalSeconds` > 0、`WarningFreePercent`/`CriticalFreePercent` ∈ (0,100] 且 `Warning > Critical`、`RecoveryHysteresisPercent` ≥ 0 且 `Critical + 滞回 < 100`、`MinimumFreeSpaceBytes`/`EmergencyReserveBytes`/`RecoveryBufferBytes` ≥ 0、`InitialReservationBytes`/`ReservationIncrementBytes`/`ReceiveGuardChunkBytes` > 0、`RetentionDays` ≥ 1；`Delivery:WorkerCount` ∈ [1,16]、`LeaseDurationSeconds` > 0、`LeaseRenewSeconds` > 0 且小于 `LeaseDurationSeconds`。调度器另校验 `PollInterval` > 0（取自 `Dicom:DeliveryPollIntervalSeconds`）。
+校验项：`Gateway:InstanceName`/`EnvironmentName`/`DataRootPath` 非空；`Database:ConnectionString` 非空；`Dicom:ListenIpAddress` 非空、`ListenPort` 1–65535、`AeTitle` 非空且 ≤16 字符、`MaxObjectSizeBytes`/`MaxClientsAllowed`/`MaxConcurrentStores`/`DeliveryPollIntervalSeconds`/`DeliveryMaxAttempts`/`DeliveryRequestTimeoutSeconds` > 0；`Dicom:Compatibility` 非空、启用宽容解析时 `AllowedCallingAeTitles` 至少包含一个非空且 ≤16 字符的 AE Title、`AllowedTransferSyntaxUids` 中每个 UID 合法；`Storage:MonitorIntervalSeconds` > 0、`WarningFreePercent`/`CriticalFreePercent` ∈ (0,100] 且 `Warning > Critical`、`RecoveryHysteresisPercent` ≥ 0 且 `Critical + 滞回 < 100`、`MinimumFreeSpaceBytes`/`EmergencyReserveBytes`/`RecoveryBufferBytes` ≥ 0、`InitialReservationBytes`/`ReservationIncrementBytes`/`ReceiveGuardChunkBytes` > 0、`RetentionDays` ≥ 1；`Delivery:WorkerCount` ∈ [1,16]、`LeaseDurationSeconds` > 0、`LeaseRenewSeconds` > 0 且小于 `LeaseDurationSeconds`、`BaseRetryDelaySeconds` > 0、`MaxRetryDelaySeconds` > 0 且不小于 `BaseRetryDelaySeconds`、`RetryJitterRatio` ∈ [0,1)。调度器另校验 `PollInterval` > 0（取自 `Dicom:DeliveryPollIntervalSeconds`）。

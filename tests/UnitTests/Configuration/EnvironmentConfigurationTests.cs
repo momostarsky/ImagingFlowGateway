@@ -28,6 +28,9 @@ public sealed class EnvironmentConfigurationTests
         "Delivery__WorkerCount",
         "Delivery__LeaseDurationSeconds",
         "Delivery__LeaseRenewSeconds",
+        "Delivery__BaseRetryDelaySeconds",
+        "Delivery__MaxRetryDelaySeconds",
+        "Delivery__RetryJitterRatio",
     ];
 
     [Fact]
@@ -163,7 +166,10 @@ public sealed class EnvironmentConfigurationTests
         using var scope = new EnvironmentScope(
             ("Delivery__WorkerCount", "3"),
             ("Delivery__LeaseDurationSeconds", "45"),
-            ("Delivery__LeaseRenewSeconds", "15"));
+            ("Delivery__LeaseRenewSeconds", "15"),
+            ("Delivery__BaseRetryDelaySeconds", "2"),
+            ("Delivery__MaxRetryDelaySeconds", "30"),
+            ("Delivery__RetryJitterRatio", "0.1"));
 
         var configuration = BuildEnvironmentConfiguration();
 
@@ -172,6 +178,9 @@ public sealed class EnvironmentConfigurationTests
         Assert.Equal(3, options.WorkerCount);
         Assert.Equal(45, options.LeaseDurationSeconds);
         Assert.Equal(15, options.LeaseRenewSeconds);
+        Assert.Equal(2, options.BaseRetryDelaySeconds);
+        Assert.Equal(30, options.MaxRetryDelaySeconds);
+        Assert.Equal(0.1, options.RetryJitterRatio);
     }
 
     [Fact]

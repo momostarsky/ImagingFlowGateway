@@ -88,13 +88,19 @@ builder.Services.AddSingleton(
     services =>
     {
         var options = services.GetRequiredService<DicomOptions>();
+        var delivery = services.GetRequiredService<DeliveryOptions>();
         return new TransferDeliveryOptions
         {
             MaxAttempts = options.DeliveryMaxAttempts,
             PollInterval = TimeSpan.FromSeconds(options.DeliveryPollIntervalSeconds),
             RequestTimeout = TimeSpan.FromSeconds(options.DeliveryRequestTimeoutSeconds),
+            BaseRetryDelay = TimeSpan.FromSeconds(delivery.BaseRetryDelaySeconds),
+            MaxRetryDelay = TimeSpan.FromSeconds(delivery.MaxRetryDelaySeconds),
+            JitterRatio = delivery.RetryJitterRatio,
         };
     });
+builder.Services.AddSingleton(
+    services => new RetryPolicy(services.GetRequiredService<TransferDeliveryOptions>()));
 builder.Services.AddSingleton<TransferDeliveryProcessor>();
 
 builder.Services.AddHostedService<GatewayWorkerService>();

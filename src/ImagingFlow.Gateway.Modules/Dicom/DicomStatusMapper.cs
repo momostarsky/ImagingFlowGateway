@@ -18,6 +18,10 @@ public static class DicomStatusMapper
     public const string SpoolWriteFailedErrorCode = "SPOOL_WRITE_FAILED";
     public const string PersistenceFailedErrorCode = "PERSISTENCE_FAILED";
     public const string ReceiveGuardAbortedErrorCode = "RECEIVE_GUARD_ABORTED";
+    public const string AssociationAbortedErrorCode = "ASSOCIATION_ABORTED";
+
+    private const ushort OutOfResourcesStatusCodeGroupMask = 0xFF00;
+    private const ushort OutOfResourcesStatusCodeGroup = 0xA700;
 
     public static DicomStatus MapFailureKind(CStoreFailureKind failureKind)
         => failureKind switch
@@ -57,10 +61,17 @@ public static class DicomStatusMapper
     public static bool IsRetryableStatus(DicomStatus status)
     {
         ArgumentNullException.ThrowIfNull(status);
-        return status.Code == DicomStatus.StorageStorageOutOfResources.Code
-            || status.Code == DicomStatus.ProcessingFailure.Code
-            || status.Code == DicomStatus.ResourceLimitation.Code;
+        return IsRetryableStatusCode(status.Code);
     }
+
+    /// <summary>
+    /// 判断 DICOM 状态码是否属于可重试失败：ProcessingFailure、ResourceLimitation 或 0xA7xx 资源类状态。
+    /// </summary>
+    public static bool IsRetryableStatusCode(ushort statusCode) =>
+        statusCode == DicomStatus.StorageStorageOutOfResources.Code
+        || statusCode == DicomStatus.ProcessingFailure.Code
+        || statusCode == DicomStatus.ResourceLimitation.Code
+        || (statusCode & OutOfResourcesStatusCodeGroupMask) == OutOfResourcesStatusCodeGroup;
 
     public static string FormatCStoreErrorCode(ushort statusCode)
         => $"C_STORE_{statusCode:X4}";

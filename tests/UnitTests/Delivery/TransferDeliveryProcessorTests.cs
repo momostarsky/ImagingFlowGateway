@@ -1,6 +1,7 @@
 using ImagingFlow.Gateway.Core.Contracts;
 using ImagingFlow.Gateway.Core.Domain;
 using ImagingFlow.Gateway.Delivery;
+using Microsoft.Extensions.Logging;
 
 namespace ImagingFlow.Gateway.UnitTests.Delivery;
 
@@ -179,7 +180,7 @@ public sealed class TransferDeliveryProcessorTests
     }
 
     [Fact]
-    public async Task ProcessNextAsync_Fails_WhenRetryableFailureReachesMaxAttempts()
+    public async Task ProcessNextAsync_MovesToDeadLetter_WhenRetryableFailureReachesMaxAttempts()
     {
         var tempFile = CreateTempFile();
         try
@@ -190,8 +191,229 @@ public sealed class TransferDeliveryProcessorTests
 
             await processor.ProcessNextAsync(CancellationToken.None);
 
-            Assert.Equal(TransferJobStatus.Failed, store.Completion!.Status);
+            Assert.Equal(TransferJobStatus.DeadLetter, store.Completion!.Status);
+            Assert.Equal(TransferAttemptResult.Failure, store.Completion.Result);
+            Assert.Equal("DELIVERY_TIMEOUT", store.Completion.ErrorCode);
             Assert.Null(store.Completion.NextRetryAt);
+        }
+        finally
+        {
+            File.Delete(tempFile);
+        }
+    }
+
+    [Fact]
+    public async Task ProcessNextAsync_SchedulesRetry_WhenBelowMaxAttemptsBoundary()
+    {
+        var tempFile = CreateTempFile();
+        try
+        {
+            var store = new FakeJobStore { Claim = Claim(attempts: 3) };
+            var scu = new FakeScu { Result = DicomStoreSendResult.Failed(true, "DELIVERY_TIMEOUT", "timed out") };
+            var processor = new TransferDeliveryProcessor(
+                store,
+                scu,
+                new FakeSpool { ResolvedPath = tempFile },
+                DefaultOptions,
+                retryPolicy: new RetryPolicy(DefaultOptions, () => 0.5));
+
+            await processor.ProcessNextAsync(CancellationToken.None);
+
+            Assert.Equal(TransferJobStatus.RetryWait, store.Completion!.Status);
+            Assert.Equal(TransferAttemptResult.Failure, store.Completion.Result);
+            Assert.NotNull(store.Completion.NextRetryAt);
+        }
+        finally
+        {
+            File.Delete(tempFile);
+        }
+    }
+
+    [Fact]
+    public async Task ProcessNextAsync_Fails_WhenPermanentCStoreStatusFailure()
+    {
+        var tempFile = CreateTempFile();
+        try
+        {
+            var store = new FakeJobStore();
+            var scu = new FakeScu { Result = DicomStoreSendResult.Failed(false, "C_STORE_C000", "store failed") };
+            var processor = new TransferDeliveryProcessor(store, scu, new FakeSpool { ResolvedPath = tempFile }, DefaultOptions);
+
+            await processor.ProcessNextAsync(CancellationToken.None);
+
+            Assert.Equal(TransferJobStatus.Failed, store.Completion!.Status);
+            Assert.Equal("C_STORE_C000", store.Completion.ErrorCode);
+        }
+        finally
+        {
+            File.Delete(tempFile);
+        }
+    }
+
+    [Fact]
+    public async Task ProcessNextAsync_Retries_WhenRetryableCStoreStatusCode()
+    {
+        var tempFile = CreateTempFile();
+        try
+        {
+            var store = new FakeJobStore();
+            var scu = new FakeScu { Result = DicomStoreSendResult.Failed(true, "C_STORE_A701", "out of resources") };
+            var processor = new TransferDeliveryProcessor(store, scu, new FakeSpool { ResolvedPath = tempFile }, DefaultOptions);
+
+            await processor.ProcessNextAsync(CancellationToken.None);
+
+            Assert.Equal(TransferJobStatus.RetryWait, store.Completion!.Status);
+            Assert.Equal("C_STORE_A701", store.Completion.ErrorCode);
+        }
+        finally
+        {
+            File.Delete(tempFile);
+        }
+    }
+
+    [Fact]
+    public async Task ProcessNextAsync_RecordsUnknownAndSchedulesRetry_WhenOutcomeUnknown()
+    {
+        var tempFile = CreateTempFile();
+        try
+        {
+            var claim = Claim(attempts: 0);
+            var store = new FakeJobStore { Claim = claim };
+            var scu = new FakeScu { Result = DicomStoreSendResult.Failed(false, "ASSOCIATION_ABORTED", "aborted") };
+            var transitions = new FakeTransitionService();
+            var processor = new TransferDeliveryProcessor(
+                store,
+                scu,
+                new FakeSpool { ResolvedPath = tempFile },
+                DefaultOptions,
+                retryPolicy: new RetryPolicy(DefaultOptions, () => 0.5),
+                transitionService: transitions);
+
+            await processor.ProcessNextAsync(CancellationToken.None);
+
+            Assert.Equal(TransferJobStatus.Unknown, store.Completion!.Status);
+            Assert.Equal(TransferAttemptResult.Unknown, store.Completion.Result);
+            Assert.Equal("ASSOCIATION_ABORTED", store.Completion.ErrorCode);
+            Assert.Null(store.Completion.NextRetryAt);
+
+            var transition = Assert.Single(transitions.Requests);
+            Assert.Equal(claim.JobId, transition.JobId);
+            Assert.Equal(TransferJobStatus.RetryWait, transition.TargetStatus);
+            Assert.Equal(TransferJobTransitionReasons.UnknownRetry, transition.ReasonCode);
+            Assert.Equal("WORKER", transition.Actor);
+            Assert.Equal("ASSOCIATION_ABORTED", transition.ErrorCode);
+            Assert.NotNull(transition.NextRetryAt);
+            Assert.Null(transition.Attempt);
+        }
+        finally
+        {
+            File.Delete(tempFile);
+        }
+    }
+
+    [Fact]
+    public async Task ProcessNextAsync_MarksUnknownAsFailed_WhenUnknownOutcomeAtMaxAttempts()
+    {
+        var tempFile = CreateTempFile();
+        try
+        {
+            var claim = Claim(attempts: 4);
+            var store = new FakeJobStore { Claim = claim };
+            var scu = new FakeScu { Result = DicomStoreSendResult.Failed(false, "DELIVERY_UNKNOWN", "uncertain") };
+            var transitions = new FakeTransitionService();
+            var processor = new TransferDeliveryProcessor(
+                store,
+                scu,
+                new FakeSpool { ResolvedPath = tempFile },
+                DefaultOptions,
+                transitionService: transitions);
+
+            await processor.ProcessNextAsync(CancellationToken.None);
+
+            Assert.Equal(TransferJobStatus.Unknown, store.Completion!.Status);
+            Assert.Equal(TransferAttemptResult.Unknown, store.Completion.Result);
+
+            var transition = Assert.Single(transitions.Requests);
+            Assert.Equal(TransferJobStatus.Failed, transition.TargetStatus);
+            Assert.Equal(TransferJobTransitionReasons.MaxAttemptsExceeded, transition.ReasonCode);
+            Assert.Null(transition.NextRetryAt);
+            Assert.Null(transition.Attempt);
+        }
+        finally
+        {
+            File.Delete(tempFile);
+        }
+    }
+
+    [Fact]
+    public async Task ProcessNextAsync_RetriesUnknownDirectly_WhenTransitionServiceMissing()
+    {
+        var tempFile = CreateTempFile();
+        try
+        {
+            var store = new FakeJobStore();
+            var scu = new FakeScu { Result = DicomStoreSendResult.Failed(false, "DELIVERY_UNKNOWN", "uncertain") };
+            var processor = new TransferDeliveryProcessor(
+                store,
+                scu,
+                new FakeSpool { ResolvedPath = tempFile },
+                DefaultOptions,
+                retryPolicy: new RetryPolicy(DefaultOptions, () => 0.5));
+
+            await processor.ProcessNextAsync(CancellationToken.None);
+
+            Assert.Equal(TransferJobStatus.RetryWait, store.Completion!.Status);
+            Assert.Equal(TransferAttemptResult.Unknown, store.Completion.Result);
+            Assert.Equal("DELIVERY_UNKNOWN", store.Completion.ErrorCode);
+            Assert.NotNull(store.Completion.NextRetryAt);
+        }
+        finally
+        {
+            File.Delete(tempFile);
+        }
+    }
+
+    [Fact]
+    public async Task ProcessNextAsync_TreatsMissingErrorCodeAsUnknown()
+    {
+        var tempFile = CreateTempFile();
+        try
+        {
+            var store = new FakeJobStore();
+            var scu = new FakeScu { Result = DicomStoreSendResult.Failed(false, string.Empty, "no code") };
+            var processor = new TransferDeliveryProcessor(store, scu, new FakeSpool { ResolvedPath = tempFile }, DefaultOptions);
+
+            await processor.ProcessNextAsync(CancellationToken.None);
+
+            Assert.Equal(TransferJobStatus.RetryWait, store.Completion!.Status);
+            Assert.Equal(TransferAttemptResult.Unknown, store.Completion.Result);
+            Assert.Equal("DELIVERY_FAILED", store.Completion.ErrorCode);
+        }
+        finally
+        {
+            File.Delete(tempFile);
+        }
+    }
+
+    [Fact]
+    public async Task ProcessNextAsync_LogsSopInstanceUid_WhenOutcomeUnknown()
+    {
+        var tempFile = CreateTempFile();
+        try
+        {
+            var store = new FakeJobStore();
+            var scu = new FakeScu { Result = DicomStoreSendResult.Failed(false, "DELIVERY_UNKNOWN", "uncertain") };
+            var logger = new CapturingLogger<TransferDeliveryProcessor>();
+            var processor = new TransferDeliveryProcessor(
+                store,
+                scu,
+                new FakeSpool { ResolvedPath = tempFile },
+                DefaultOptions,
+                logger: logger);
+
+            await processor.ProcessNextAsync(CancellationToken.None);
+
+            Assert.Contains(logger.Messages, message => message.Contains("1.2.3.4", StringComparison.Ordinal));
         }
         finally
         {
@@ -294,7 +516,12 @@ public sealed class TransferDeliveryProcessorTests
     [InlineData(20, 300)]
     public void ComputeRetryDelay_UsesExponentialBackoffCappedAtMax(int attempts, int expectedSeconds)
     {
-        var processor = new TransferDeliveryProcessor(new FakeJobStore(), new FakeScu(), new FakeSpool(), DefaultOptions);
+        var processor = new TransferDeliveryProcessor(
+            new FakeJobStore(),
+            new FakeScu(),
+            new FakeSpool(),
+            DefaultOptions,
+            retryPolicy: new RetryPolicy(DefaultOptions, () => 0.5));
 
         Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), processor.ComputeRetryDelay(attempts));
     }
@@ -384,6 +611,46 @@ public sealed class TransferDeliveryProcessorTests
             }
 
             return ResolvedPath;
+        }
+    }
+
+    private sealed class FakeTransitionService : ITransferJobTransitionService
+    {
+        public List<TransferJobTransitionRequest> Requests { get; } = [];
+
+        public Task<TransferJobTransitionResult> TransitionAsync(
+            TransferJobTransitionRequest request,
+            CancellationToken cancellationToken)
+        {
+            Requests.Add(request);
+            return Task.FromResult(new TransferJobTransitionResult(
+                TransferJobTransitionOutcome.Success,
+                request.JobId,
+                TransferJobStatus.Unknown,
+                request.TargetStatus,
+                request.ReasonCode,
+                null,
+                null));
+        }
+    }
+
+    private sealed class CapturingLogger<T> : ILogger<T>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            Messages.Add(formatter(state, exception));
         }
     }
 }

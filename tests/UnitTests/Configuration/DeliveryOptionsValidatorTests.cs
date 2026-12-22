@@ -102,4 +102,73 @@ public sealed class DeliveryOptionsValidatorTests
 
         Assert.Equal(3, errors.Count);
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Validate_Rejects_BaseRetryDelayNotPositive(int delaySeconds)
+    {
+        var options = new DeliveryOptions { BaseRetryDelaySeconds = delaySeconds };
+
+        var errors = DeliveryOptionsValidator.Validate(options);
+
+        Assert.Contains(errors, error => error.Contains("Delivery:BaseRetryDelaySeconds", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Validate_Rejects_MaxRetryDelayNotPositive(int delaySeconds)
+    {
+        var options = new DeliveryOptions { MaxRetryDelaySeconds = delaySeconds };
+
+        var errors = DeliveryOptionsValidator.Validate(options);
+
+        Assert.Contains(errors, error => error.Contains("Delivery:MaxRetryDelaySeconds", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Validate_Rejects_MaxRetryDelayLessThanBase()
+    {
+        var options = new DeliveryOptions
+        {
+            BaseRetryDelaySeconds = 10,
+            MaxRetryDelaySeconds = 5,
+        };
+
+        var errors = DeliveryOptionsValidator.Validate(options);
+
+        Assert.Contains(
+            errors,
+            error => error.Contains("Delivery:MaxRetryDelaySeconds must be greater than or equal to", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(-0.1)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Validate_Rejects_JitterRatioOutOfRange(double jitterRatio)
+    {
+        var options = new DeliveryOptions { RetryJitterRatio = jitterRatio };
+
+        var errors = DeliveryOptionsValidator.Validate(options);
+
+        Assert.Contains(errors, error => error.Contains("Delivery:RetryJitterRatio", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(1, 1, 0)]
+    [InlineData(5, 300, 0.2)]
+    [InlineData(5, 300, 0.99)]
+    public void Validate_Accepts_RetryBoundaries(int baseSeconds, int maxSeconds, double jitterRatio)
+    {
+        var options = new DeliveryOptions
+        {
+            BaseRetryDelaySeconds = baseSeconds,
+            MaxRetryDelaySeconds = maxSeconds,
+            RetryJitterRatio = jitterRatio,
+        };
+
+        Assert.Empty(DeliveryOptionsValidator.Validate(options));
+    }
 }

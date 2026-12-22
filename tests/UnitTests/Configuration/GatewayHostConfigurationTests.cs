@@ -267,6 +267,9 @@ public sealed class GatewayHostConfigurationTests
         Assert.Equal(2, options.WorkerCount);
         Assert.Equal(60, options.LeaseDurationSeconds);
         Assert.Equal(20, options.LeaseRenewSeconds);
+        Assert.Equal(5, options.BaseRetryDelaySeconds);
+        Assert.Equal(300, options.MaxRetryDelaySeconds);
+        Assert.Equal(0.2, options.RetryJitterRatio);
     }
 
     [Fact]
@@ -275,13 +278,19 @@ public sealed class GatewayHostConfigurationTests
         var configuration = BuildConfiguration(
             ("Delivery:WorkerCount", "4"),
             ("Delivery:LeaseDurationSeconds", "90"),
-            ("Delivery:LeaseRenewSeconds", "30"));
+            ("Delivery:LeaseRenewSeconds", "30"),
+            ("Delivery:BaseRetryDelaySeconds", "2"),
+            ("Delivery:MaxRetryDelaySeconds", "30"),
+            ("Delivery:RetryJitterRatio", "0.1"));
 
         var options = GatewayHostConfiguration.BindDeliveryOptions(configuration);
 
         Assert.Equal(4, options.WorkerCount);
         Assert.Equal(90, options.LeaseDurationSeconds);
         Assert.Equal(30, options.LeaseRenewSeconds);
+        Assert.Equal(2, options.BaseRetryDelaySeconds);
+        Assert.Equal(30, options.MaxRetryDelaySeconds);
+        Assert.Equal(0.1, options.RetryJitterRatio);
     }
 
     [Fact]

@@ -29,6 +29,25 @@ public static class DeliveryOptionsValidator
             errors.Add("Delivery:LeaseRenewSeconds must be less than Delivery:LeaseDurationSeconds.");
         }
 
+        if (options.BaseRetryDelaySeconds <= 0)
+        {
+            errors.Add("Delivery:BaseRetryDelaySeconds must be greater than zero.");
+        }
+
+        if (options.MaxRetryDelaySeconds <= 0)
+        {
+            errors.Add("Delivery:MaxRetryDelaySeconds must be greater than zero.");
+        }
+        else if (options.BaseRetryDelaySeconds > 0 && options.MaxRetryDelaySeconds < options.BaseRetryDelaySeconds)
+        {
+            errors.Add("Delivery:MaxRetryDelaySeconds must be greater than or equal to Delivery:BaseRetryDelaySeconds.");
+        }
+
+        if (options.RetryJitterRatio < 0 || options.RetryJitterRatio >= 1)
+        {
+            errors.Add("Delivery:RetryJitterRatio must be between 0 (inclusive) and 1 (exclusive).");
+        }
+
         return errors;
     }
 }

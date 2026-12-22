@@ -411,6 +411,34 @@ public sealed class DicomStoreScuTests
     }
 
     [Fact]
+    public async Task SendAsync_ReturnsAssociationAborted_WhenSendThrowsAssociationAborted()
+    {
+        var path = CreateSyntheticFile();
+        try
+        {
+            var client = new FakeDicomClient
+            {
+                OnSend = (_, _) => throw new DicomAssociationAbortedException(
+                    DicomAbortSource.ServiceUser,
+                    DicomAbortReason.NotSpecified),
+            };
+            var scu = CreateScu(client);
+
+            var result = await scu.SendAsync(
+                new DicomStoreSendRequest("127.0.0.1", 11112, "TEST_SCU", "IMAGINGFLOW", path, "2.25.1"),
+                CancellationToken.None);
+
+            Assert.False(result.Success);
+            Assert.False(result.Retryable);
+            Assert.Equal(DicomStatusMapper.AssociationAbortedErrorCode, result.ErrorCode);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task SendAsync_ReturnsRetryableError_WhenSendThrows()
     {
         var path = CreateSyntheticFile();
