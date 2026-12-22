@@ -34,6 +34,14 @@ public sealed class TransferDeliveryProcessor
             return false;
         }
 
+        await ProcessClaimedAsync(claim, cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    public async Task ProcessClaimedAsync(TransferJobClaim claim, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(claim);
+
         var node = await _jobStore.GetNodeAsync(claim.DestinationId, cancellationToken).ConfigureAwait(false);
         if (node is null || !node.Enabled || string.IsNullOrWhiteSpace(node.Host) || node.Port <= 0)
         {
@@ -45,7 +53,7 @@ public sealed class TransferDeliveryProcessor
                 "Destination node is missing, disabled, or has no host/port.",
                 null,
                 cancellationToken).ConfigureAwait(false);
-            return true;
+            return;
         }
 
         var objectData = await _jobStore.GetObjectAsync(claim.ObjectId, cancellationToken).ConfigureAwait(false);
@@ -59,7 +67,7 @@ public sealed class TransferDeliveryProcessor
                 "Stored object record was not found.",
                 null,
                 cancellationToken).ConfigureAwait(false);
-            return true;
+            return;
         }
 
         string filePath;
@@ -77,7 +85,7 @@ public sealed class TransferDeliveryProcessor
                 exception.Message,
                 null,
                 cancellationToken).ConfigureAwait(false);
-            return true;
+            return;
         }
 
         if (!File.Exists(filePath))
@@ -90,7 +98,7 @@ public sealed class TransferDeliveryProcessor
                 $"Stored object file was not found: {objectData.FilePath}",
                 null,
                 cancellationToken).ConfigureAwait(false);
-            return true;
+            return;
         }
 
         DicomStoreSendResult sendResult;
@@ -128,7 +136,7 @@ public sealed class TransferDeliveryProcessor
                 null,
                 null,
                 cancellationToken).ConfigureAwait(false);
-            return true;
+            return;
         }
 
         var attempts = claim.Attempts + 1;
@@ -142,7 +150,7 @@ public sealed class TransferDeliveryProcessor
                 sendResult.ErrorMessage ?? "C-STORE delivery failed.",
                 null,
                 cancellationToken).ConfigureAwait(false);
-            return true;
+            return;
         }
 
         var delay = ComputeRetryDelay(attempts);
@@ -154,7 +162,6 @@ public sealed class TransferDeliveryProcessor
             sendResult.ErrorMessage ?? "C-STORE delivery failed.",
             DateTimeOffset.UtcNow.Add(delay),
             cancellationToken).ConfigureAwait(false);
-        return true;
     }
 
     public TimeSpan ComputeRetryDelay(int attempts)

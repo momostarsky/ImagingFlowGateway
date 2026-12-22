@@ -20,12 +20,14 @@ var descriptor = GatewayHostConfiguration.CreateHostDescriptor(GatewayHostRole.W
 var databaseOptions = GatewayHostConfiguration.BindDatabaseOptions(builder.Configuration);
 var dicomOptions = GatewayHostConfiguration.BindDicomOptions(builder.Configuration);
 var storageOptions = GatewayHostConfiguration.BindStorageOptions(builder.Configuration);
+var deliveryOptions = GatewayHostConfiguration.BindDeliveryOptions(builder.Configuration);
 
 builder.Services.AddSingleton(descriptor);
 builder.Services.AddSingleton(descriptor.Options);
 builder.Services.AddSingleton(databaseOptions);
 builder.Services.AddSingleton(dicomOptions);
 builder.Services.AddSingleton(storageOptions);
+builder.Services.AddSingleton(deliveryOptions);
 
 builder.Services.AddDbContextFactory<GatewayDbContext>(
     options => options.UseGatewayPostgres(databaseOptions.ConnectionString));
@@ -63,6 +65,21 @@ builder.Services.AddSingleton<IAuditEventWriter, AuditEventWriter>();
 builder.Services.AddSingleton<ITransferJobTransitionStore, TransferJobTransitionStore>();
 builder.Services.AddSingleton<ITransferJobTransitionService, TransferJobTransitionService>();
 builder.Services.AddSingleton<ITransferJobStore, TransferJobStore>();
+builder.Services.AddSingleton<IJobLeaseStore, JobLeaseStore>();
+builder.Services.AddSingleton(
+    services =>
+    {
+        var delivery = services.GetRequiredService<DeliveryOptions>();
+        var dicom = services.GetRequiredService<DicomOptions>();
+        return new QueueSchedulerOptions
+        {
+            WorkerCount = delivery.WorkerCount,
+            LeaseDuration = TimeSpan.FromSeconds(delivery.LeaseDurationSeconds),
+            LeaseRenewInterval = TimeSpan.FromSeconds(delivery.LeaseRenewSeconds),
+            PollInterval = TimeSpan.FromSeconds(dicom.DeliveryPollIntervalSeconds),
+        };
+    });
+builder.Services.AddSingleton<QueueScheduler>();
 builder.Services.AddSingleton<IRoutingEngine, RoutingEngine>();
 builder.Services.AddSingleton<IIngestionValidator, DicomIngestionValidator>();
 builder.Services.AddSingleton<ICStoreIngestionService, CStoreIngestionService>();
@@ -84,7 +101,7 @@ builder.Services.AddHostedService<GatewayWorkerService>();
 builder.Services.AddHostedService<SpoolStartupHostedService>();
 builder.Services.AddHostedService<StorageMonitorService>();
 builder.Services.AddHostedService<DicomScpHostedService>();
-builder.Services.AddHostedService<TransferDeliveryHostedService>();
+builder.Services.AddHostedService<QueueSchedulerHostedService>();
 
 var host = builder.Build();
 host.Run();

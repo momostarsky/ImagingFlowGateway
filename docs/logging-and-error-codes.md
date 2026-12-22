@@ -34,6 +34,11 @@
 | `Result` / `Source` / `Reason` | Association 拒绝结果/来源/原因 | `Permanent` / `ServiceUser` / `CalledAENotRecognized` |
 | `TempFile` | 临时文件路径（仅服务端本地路径） | `/tmp/...` |
 | `PollInterval` | Delivery Worker 轮询间隔 | `00:00:02` |
+| `WorkerId` | 队列 Worker 唯一标识（实例 ID + `:w{index}`，≤200 字符） | `host:1234:abcd:w0` |
+| `LeaseOwner` | 任务租约持有者（同 WorkerId） | `host:1234:abcd:w0` |
+| `LeaseDuration` / `LeaseRenewInterval` | 租约时长与续租/回收扫描间隔 | `00:01:00` / `00:00:20` |
+| `WorkerCount` | 调度 Worker 并发数 | `2` |
+| `ReclaimedCount` | 一次过期租约回收扫描回收的任务数 | `1` |
 
 ### 1.3 PHI 与秘密脱敏规则
 
@@ -56,8 +61,10 @@
 | `GatewayWorkerService` | Information | `Worker host started. Service={ServiceName} Instance={InstanceName}` / `Worker host stopped. Service={ServiceName}` |
 | `DicomScpHostedService` | Information | `DICOM SCP listening on {IpAddress}:{Port} with AE Title {AeTitle}` / `DICOM SCP stopped.` |
 | `DicomScpHostedService` | Error | `DICOM SCP listener stopped with an error.` |
-| `TransferDeliveryHostedService` | Information | `Transfer delivery worker started. PollInterval={PollInterval}` / `Transfer delivery worker stopped.` |
-| `TransferDeliveryHostedService` | Error | `Transfer delivery iteration failed.` |
+| `QueueSchedulerHostedService` | Information | `Queue scheduler started. InstanceId={InstanceId} WorkerCount={WorkerCount} LeaseDuration={LeaseDuration} LeaseRenewInterval={LeaseRenewInterval}` / `Queue scheduler reclaimed {ReclaimedCount} expired job lease(s).` / `Queue scheduler stopped.` |
+| `QueueSchedulerHostedService` | Debug | `Queue worker renewed job lease. JobId={JobId} LeaseOwner={LeaseOwner}` |
+| `QueueSchedulerHostedService` | Warning | `Queue worker lost job lease. JobId={JobId} LeaseOwner={LeaseOwner}` / `Queue worker lease renewal failed. JobId={JobId} LeaseOwner={LeaseOwner}` |
+| `QueueSchedulerHostedService` | Error | `Queue scheduler reclaim scan failed.` / `Queue worker iteration failed. WorkerId={WorkerId}` |
 | `GatewayCStoreScp` | Information | `Accepted association CorrelationId={CorrelationId} CallingAE={CallingAe} CalledAE={CalledAe} AcceptedContexts={AcceptedContexts} RejectedContexts={RejectedContexts}` / `Received C-ECHO request CorrelationId={CorrelationId}` / `C-STORE accepted CorrelationId={CorrelationId} SopInstanceUid={SopInstanceUid} SizeBytes={SizeBytes} Jobs={JobCount}` / `Permissive parsing mode accepted CorrelationId={CorrelationId} CallingAE={CallingAe}` / `Recorded permissive parsing audit event CorrelationId={CorrelationId} CallingAE={CallingAe} Resource={Resource} Description={Description}` |
 | `GatewayCStoreScp` | Warning | `Rejected association CorrelationId={CorrelationId} CallingAE={CallingAe} CalledAE={CalledAe}: expected CalledAE={ExpectedAe}` / `Rejected association CorrelationId={CorrelationId} CallingAE={CallingAe}: no supported presentation context was proposed` / `Rejected C-STORE request CorrelationId={CorrelationId}: concurrent store limit {MaxConcurrentStores} reached` / `Received DICOM abort CorrelationId={CorrelationId} from {Source} with reason {Reason}` / `C-STORE rejected CorrelationId={CorrelationId} SopInstanceUid={SopInstanceUid} FailureKind={FailureKind} ErrorCode={ErrorCode} ErrorMessage={ErrorMessage}` / `Failed to quarantine unparsable C-STORE temp file CorrelationId={CorrelationId} TempFile={TempFile}` / `Permissive parsing mode could not be audited CorrelationId={CorrelationId} CallingAE={CallingAe}` |
 | `GatewayCStoreScp` | Error | `DICOM connection closed with an error CorrelationId={CorrelationId}` / `C-STORE request failed with an unexpected error CorrelationId={CorrelationId}` / `Failed to parse a received C-STORE dataset CorrelationId={CorrelationId} TempFile={TempFile}` / `Failed to record permissive parsing audit event CorrelationId={CorrelationId} CallingAE={CallingAe} Resource={Resource}` |
@@ -246,8 +253,8 @@ Association 协商阶段（`DicomAssociationNegotiator`）：
 | `C_STORE_RECEIVED` | 对象、存储记录与传输任务在同一事务提交 | 来源 AE Title（缺失为 `UNKNOWN`） | `dicom_object:{ObjectId}` |
 | `C_STORE_DELIVERED` | 投递成功（`→ Delivered`） | `WORKER` | `transfer_job:{JobId}` |
 | `C_STORE_DELIVERY_FAILED` | 投递失败、重试等待、UNKNOWN 或 Dead Letter（含尝试记录） | `WORKER` | `transfer_job:{JobId}` |
-| `TRANSFER_JOB_CLAIMED` | 任务领取（`Pending/RetryWait → InProgress`） | `WORKER` | `transfer_job:{JobId}` |
-| `TRANSFER_JOB_LEASE_EXPIRED` | 租约过期回收（`InProgress → Pending`，不增加 `attempts`） | `WORKER` | `transfer_job:{JobId}` |
+| `TRANSFER_JOB_CLAIMED` | 任务领取（`Pending/RetryWait → InProgress`） | 租约持有者 WorkerId | `transfer_job:{JobId}` |
+| `TRANSFER_JOB_LEASE_EXPIRED` | 租约过期回收（`InProgress → Pending`，不增加 `attempts`） | `QUEUE_SCHEDULER` | `transfer_job:{JobId}` |
 | `TRANSFER_JOB_RETRIED` | 人工重试（`Failed → Pending`） | API/主体 | `transfer_job:{JobId}` |
 | `TRANSFER_JOB_REPLAYED` | 人工重放（`DeadLetter → Pending`） | API/主体 | `transfer_job:{JobId}` |
 | `TRANSFER_JOB_CANCELLED` | 取消（`Pending/RetryWait → Cancelled`） | API/主体 | `transfer_job:{JobId}` |
@@ -272,5 +279,6 @@ Association 协商阶段（`DicomAssociationNegotiator`）：
 - `Invalid Database configuration: Database:ConnectionString must not be empty.`
 - `Invalid Dicom configuration: Dicom:ListenPort must be between 1 and 65535.` 等。
 - `Invalid Storage configuration: Storage:WarningFreePercent must be greater than CriticalFreePercent.` 等。
+- `Invalid Delivery configuration: Delivery:LeaseRenewSeconds must be less than Delivery:LeaseDurationSeconds.` 等。
 
-校验项：`Gateway:InstanceName`/`EnvironmentName`/`DataRootPath` 非空；`Database:ConnectionString` 非空；`Dicom:ListenIpAddress` 非空、`ListenPort` 1–65535、`AeTitle` 非空且 ≤16 字符、`MaxObjectSizeBytes`/`MaxClientsAllowed`/`MaxConcurrentStores`/`DeliveryPollIntervalSeconds`/`DeliveryMaxAttempts`/`DeliveryRequestTimeoutSeconds` > 0；`Dicom:Compatibility` 非空、启用宽容解析时 `AllowedCallingAeTitles` 至少包含一个非空且 ≤16 字符的 AE Title、`AllowedTransferSyntaxUids` 中每个 UID 合法；`Storage:MonitorIntervalSeconds` > 0、`WarningFreePercent`/`CriticalFreePercent` ∈ (0,100] 且 `Warning > Critical`、`RecoveryHysteresisPercent` ≥ 0 且 `Critical + 滞回 < 100`、`MinimumFreeSpaceBytes`/`EmergencyReserveBytes`/`RecoveryBufferBytes` ≥ 0、`InitialReservationBytes`/`ReservationIncrementBytes`/`ReceiveGuardChunkBytes` > 0、`RetentionDays` ≥ 1。
+校验项：`Gateway:InstanceName`/`EnvironmentName`/`DataRootPath` 非空；`Database:ConnectionString` 非空；`Dicom:ListenIpAddress` 非空、`ListenPort` 1–65535、`AeTitle` 非空且 ≤16 字符、`MaxObjectSizeBytes`/`MaxClientsAllowed`/`MaxConcurrentStores`/`DeliveryPollIntervalSeconds`/`DeliveryMaxAttempts`/`DeliveryRequestTimeoutSeconds` > 0；`Dicom:Compatibility` 非空、启用宽容解析时 `AllowedCallingAeTitles` 至少包含一个非空且 ≤16 字符的 AE Title、`AllowedTransferSyntaxUids` 中每个 UID 合法；`Storage:MonitorIntervalSeconds` > 0、`WarningFreePercent`/`CriticalFreePercent` ∈ (0,100] 且 `Warning > Critical`、`RecoveryHysteresisPercent` ≥ 0 且 `Critical + 滞回 < 100`、`MinimumFreeSpaceBytes`/`EmergencyReserveBytes`/`RecoveryBufferBytes` ≥ 0、`InitialReservationBytes`/`ReservationIncrementBytes`/`ReceiveGuardChunkBytes` > 0、`RetentionDays` ≥ 1；`Delivery:WorkerCount` ∈ [1,16]、`LeaseDurationSeconds` > 0、`LeaseRenewSeconds` > 0 且小于 `LeaseDurationSeconds`。调度器另校验 `PollInterval` > 0（取自 `Dicom:DeliveryPollIntervalSeconds`）。

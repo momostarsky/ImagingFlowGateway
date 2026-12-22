@@ -258,6 +258,55 @@ public sealed class GatewayHostConfigurationTests
     }
 
     [Fact]
+    public void BindDeliveryOptions_UsesDefaults_WhenSectionMissing()
+    {
+        var configuration = BuildConfiguration();
+
+        var options = GatewayHostConfiguration.BindDeliveryOptions(configuration);
+
+        Assert.Equal(2, options.WorkerCount);
+        Assert.Equal(60, options.LeaseDurationSeconds);
+        Assert.Equal(20, options.LeaseRenewSeconds);
+    }
+
+    [Fact]
+    public void BindDeliveryOptions_BindsConfiguredValues()
+    {
+        var configuration = BuildConfiguration(
+            ("Delivery:WorkerCount", "4"),
+            ("Delivery:LeaseDurationSeconds", "90"),
+            ("Delivery:LeaseRenewSeconds", "30"));
+
+        var options = GatewayHostConfiguration.BindDeliveryOptions(configuration);
+
+        Assert.Equal(4, options.WorkerCount);
+        Assert.Equal(90, options.LeaseDurationSeconds);
+        Assert.Equal(30, options.LeaseRenewSeconds);
+    }
+
+    [Fact]
+    public void BindDeliveryOptions_Throws_WhenConfigurationInvalid()
+    {
+        var configuration = BuildConfiguration(
+            ("Delivery:WorkerCount", "0"),
+            ("Delivery:LeaseRenewSeconds", "120"));
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => GatewayHostConfiguration.BindDeliveryOptions(configuration));
+
+        Assert.Contains("Invalid Delivery configuration", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("Delivery:WorkerCount", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("Delivery:LeaseRenewSeconds", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BindDeliveryOptions_ThrowsForNullConfiguration()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => GatewayHostConfiguration.BindDeliveryOptions(null!));
+    }
+
+    [Fact]
     public void CreateHostDescriptor_RejectsUnknownRole()
     {
         var configuration = BuildConfiguration();

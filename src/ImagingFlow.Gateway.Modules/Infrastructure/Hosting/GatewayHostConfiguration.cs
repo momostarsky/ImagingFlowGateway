@@ -77,6 +77,23 @@ public static class GatewayHostConfiguration
         return options;
     }
 
+    public static DeliveryOptions BindDeliveryOptions(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var options = new DeliveryOptions();
+        configuration.GetSection(DeliveryOptions.SectionName).Bind(options);
+
+        var errors = DeliveryOptionsValidator.Validate(options);
+        if (errors.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Invalid Delivery configuration: {string.Join(" ", errors)}");
+        }
+
+        return options;
+    }
+
     public static GatewayHostDescriptor CreateHostDescriptor(
         GatewayHostRole role,
         IConfiguration configuration)

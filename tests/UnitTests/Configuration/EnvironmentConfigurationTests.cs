@@ -25,6 +25,9 @@ public sealed class EnvironmentConfigurationTests
         "Dicom__Compatibility__PermissiveParsingEnabled",
         "Dicom__Compatibility__AllowedCallingAeTitles__0",
         "Dicom__Compatibility__AllowedTransferSyntaxUids__0",
+        "Delivery__WorkerCount",
+        "Delivery__LeaseDurationSeconds",
+        "Delivery__LeaseRenewSeconds",
     ];
 
     [Fact]
@@ -152,6 +155,38 @@ public sealed class EnvironmentConfigurationTests
             () => GatewayHostConfiguration.BindDicomOptions(configuration));
 
         Assert.Contains("Dicom:ListenPort", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EnvironmentVariables_BindDeliveryOptions()
+    {
+        using var scope = new EnvironmentScope(
+            ("Delivery__WorkerCount", "3"),
+            ("Delivery__LeaseDurationSeconds", "45"),
+            ("Delivery__LeaseRenewSeconds", "15"));
+
+        var configuration = BuildEnvironmentConfiguration();
+
+        var options = GatewayHostConfiguration.BindDeliveryOptions(configuration);
+
+        Assert.Equal(3, options.WorkerCount);
+        Assert.Equal(45, options.LeaseDurationSeconds);
+        Assert.Equal(15, options.LeaseRenewSeconds);
+    }
+
+    [Fact]
+    public void EnvironmentVariables_InvalidDeliveryLeaseRenew_Throws()
+    {
+        using var scope = new EnvironmentScope(
+            ("Delivery__LeaseDurationSeconds", "30"),
+            ("Delivery__LeaseRenewSeconds", "30"));
+
+        var configuration = BuildEnvironmentConfiguration();
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => GatewayHostConfiguration.BindDeliveryOptions(configuration));
+
+        Assert.Contains("Delivery:LeaseRenewSeconds", exception.Message, StringComparison.Ordinal);
     }
 
     private static IConfiguration BuildEnvironmentConfiguration()

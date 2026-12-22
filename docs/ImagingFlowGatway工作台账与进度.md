@@ -17,7 +17,7 @@
 | M0 项目初始化与基础工程建设 | 0.1 | 已完成 | 100% | 7 | 7 | 仓库与开发环境准备（.NET 10 SDK、Docker、PostgreSQL、DCMTK） | 进入 M1（DICOM 通信） |
 | M1 DICOM 通信 | 0.1 | 已完成 | 100% | 6 | 6 | M0；已安装 DCMTK | 进入 M2（可靠接收与存储容量保护） |
 | M2 可靠接收与存储容量保护 | 0.2 | 已完成 | 100% | 7 | 7 | M1 | 进入 M3-T1（多进程集成/DCMTK 拒绝证据待有 Docker 环境复核） |
-| M3 持久化队列与路由转发 | 0.3 | 进行中 | 17% | 6 | 1 | M2 | M3-T2 调度与租约（M3-T1 已完成） |
+| M3 持久化队列与路由转发 | 0.3 | 进行中 | 33% | 6 | 2 | M2 | M3-T3 投递错误分类/退避与 Dead Letter（M3-T1/T2 已完成） |
 | M4 管理运维与可观测性 | 0.4 | 未开始 | 0% | 5 | 0 | M3 | 认证授权、API、UI、指标与备份恢复 |
 | M4B 安全增强、TLS、授权边界与诊断包 | 0.4 | 未开始 | 0% | 5 | 0 | M4 | TLS/mTLS、License 边界、脱敏诊断包 |
 | M5 存储生命周期与远程归档（V1.1） | 1.1 | 未开始 | 0% | 7 | 0 | M2、M3、M4、M4B；远端存储测试环境 | StorageSyncWorker 与远端校验 |
@@ -25,7 +25,7 @@
 | M7 客户试用 | 0.9 | 未开始 | 0% | 4 | 0 | M0–M6 可运行版本 | 兼容性矩阵与故障演练 |
 | M8 V1.0 发布 | 1.0 | 未开始 | 0% | 3 | 0 | M7 缺陷修复与发布准入验收 | 发布候选冻结与最终审查 |
 
-**当前总体进度：** 方案基线 100%；源码与测试 21/26（M0 7/7 + M1 6/6 + M2 7/7 + M3 1/6，3/10 里程碑完成）；当前处于 **M3 进行中阶段**（M3-T1 已完成，下一任务 M3-T2；M2 集成/DCMTK 拒绝证据与 M3-T1 PostgreSQL 并发迁移证据待有 Docker 环境复核）。  
+**当前总体进度：** 方案基线 100%；源码与测试 22/26（M0 7/7 + M1 6/6 + M2 7/7 + M3 2/6，3/10 里程碑完成）；当前处于 **M3 进行中阶段**（M3-T1/T2 已完成，下一任务 M3-T3；M2 集成/DCMTK 拒绝证据与 M3-T1/T2 PostgreSQL 并发/恢复证据待有 Docker 环境复核）。  
 **开发顺序：** M0 → M1 → M2 → M3 → M4 → M4B → M5 → M6 → M7 → M8。  
 **版本说明：** M5 的功能归属 V1.1，但按技术方案顺序在 M6 前建设；V1.0 发布验收不包含远程归档完整功能，但包含 M2 本地保留策略基础与 M6 科研导出。  
 **计划基线（2026-12-22 依赖审计修订）：** M2–M8 任务计划已同步修订并回写本台账：M6-T4 拆分 T4a（映射加密存储，先于 T3）/T4b（授权/重标识边界，后于 T3）；M6-T6 为独立校验器且含烧录纯规则、M6-T7 仅做放行授权与审计、M6-T5 在 T6/T7 之后编排；M4B 的 SEC-005 验收按“当时已存在能力”关闭，Verified-before-Cleanup 与脱敏 Fail-Closed 在 M5-T5/M6-T6 追加 License 失效回归、M8 汇总；启动扫描归 M2、保留判定归 M2-T7（M5 只执行）；`cleanup_job` 统一使用 `mode`；告警使用独立 `alert_event`；M2-T4 提供卷无关预留抽象；M4-T4 增加 DICOM 监听心跳；合规边界文档唯一来源 M6-T9 → M7-T4 → M8-T2。任务状态与完成度不变。
@@ -224,12 +224,12 @@
 
 **目标版本：** 0.3  
 **前置依赖：** M2  
-**状态：** 进行中（M3-T1 已完成，下一任务 M3-T2）
+**状态：** 进行中（M3-T1/T2 已完成，下一任务 M3-T3）
 
 | 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
 |---|---|---|---|---|---|
 | M3-T1 | `transfer_job`/`transfer_attempt` 状态机与统一状态迁移服务；任务与路由实体迁移 | `Data.Persistence`；任务/尝试实体；统一状态迁移服务 | 合法迁移成功、非法迁移拒绝；状态迁移记录可追踪；迁移测试通过 | 全部状态迁移矩阵、非法迁移抛出/拒绝、重复迁移幂等/审计单测 | 已完成（[验证记录](./verification/m3-t1-job-state-machine.md)） |
-| M3-T2 | Queue Scheduler 原子领取（PostgreSQL 并发安全或租约） | Scheduler 与领取逻辑 | 多 Worker 并发领取不重复；崩溃/超时后任务可回收；DB 集成测试 | 领取/续租/释放逻辑（仓储抽象）、时间边界单测；PG 并发集成测试 | 未开始 |
+| M3-T2 | Queue Scheduler 原子领取（PostgreSQL 并发安全或租约） | Scheduler 与领取逻辑 | 多 Worker 并发领取不重复；崩溃/超时后任务可回收；DB 集成测试 | 领取/续租/释放逻辑（仓储抽象）、时间边界单测；PG 并发集成测试 | 已完成（[验证记录](./verification/m3-t2-queue-scheduler.md)） |
 | M3-T3 | Delivery Worker（C-STORE SCU）；错误分类（可恢复/永久/UNKNOWN）；指数退避+抖动、最大尝试、Dead Letter | `Delivery.Worker`；错误分类与重试策略；Dead Letter 状态 | SEND-001~004、REC-001；目标离线进入 RETRY_WAIT、永久错误 FAILED、UNKNOWN 可重试、人工重试生成新尝试 | 错误分类、退避时间与抖动边界、最大尝试、Dead Letter 转换、UNKNOWN 处理单测 | 未开始 |
 | M3-T4 | 人工重试/暂停/恢复；崩溃恢复与启动 reconciliation（仅任务级：`InProgress` 过期租约回收；复用 M2 启动扫描报告，不重复扫描/标记/隔离） | 任务操作 API/服务；启动恢复逻辑；恢复报告 | REC-001~003；进程终止重启后任务恢复；M2 已标记的缺失对象在报告中可见且无重复事件 | reconciliation 分类、重试/暂停/恢复权限与状态前置条件单测 | 未开始 |
 | M3-T5 | Routing Engine：来源 AE、SOP Class、Modality、Study Description、目标、默认规则；优先级、冲突、多目标、`NO_ROUTE`、决策持久化与审计 | `Routing.Engine`；路由决策记录；路由规则与运维文档 | ROUTE-001~003；冲突按优先级决策；无匹配进入 NO_ROUTE 不丢弃；多目标独立任务；决策不被后续规则修改篡改 | 条件匹配（大小写/缺失值）、优先级/冲突、无路由、多目标拆分、决策快照单测 | 未开始 |
@@ -403,5 +403,7 @@
 | 2026-12-22 | M2 集成项复核与补齐 | 待环境 → 已补齐并部分执行 | `tests/IntegrationTests/Api/StorageApiIntegrationTests.cs`、`tests/IntegrationTests/EndToEnd/StorageProtocolIntegrationTests.cs`、`StorageRealDiskBudgetTests.cs`、`ProcessHelpers.cs`、`scripts/test/m2-capacity-rejection.sh`（Spool 残留计数校验）、`docs/verification/m2-t3..t7`、`docs/verification/m2-acceptance.md` 第6节 | Release 构建 0 warning、`dotnet format --verify-no-changes` 通过、单元测试 1000/1000；真实磁盘预算集成 2/2 通过（并发预留不超预算、写中途耗尽抛 `CAPACITY_EXHAUSTED` 并清理临时文件/释放预留）；新增 5 个 PostgreSQL/WorkerHost/ApiHost/DCMTK 多进程用例编译通过，因当前会话无 `docker` 组权限（`/var/run/docker.sock` 为 `root:docker 660`）且无本地 PostgreSQL 待 CI 执行；下一任务 M3-T2 |
 
 | 2026-12-22 | M2 可本地执行集成测试复核 | 复核完成（剩余项仍待环境） | `docs/verification/m2-acceptance.md` 第 6 节（新增不依赖 Docker 集成测试执行记录） | 非 Docker 集成测试 21/21 通过（`StorageRealDiskBudgetTests` 2、`NoFalseSuccessTests` 3、`CStoreProtocolIntegrationTests` 5、`DicomProtocolAcceptanceTests` 6、`DicomCompatibilityAndBidirectionalTests` 5，本机 DCMTK 3.6.6）；Release 构建 0 warning、格式检查通过、单元测试 1000/1000；`docker info` 返回 `permission denied ... docker.sock` 且无本地 PostgreSQL，依赖 Testcontainers/PostgreSQL 的集成测试与 `m2-capacity-rejection.sh` 实跑仍待 CI 执行；M2 可做事项已收敛，下一任务 M3-T2 |
+
+| 2026-12-22 | M3-T2 Queue Scheduler 调度与租约 | 未开始 → 已完成 | `Core/Configuration/DeliveryOptions.cs`、`DeliveryOptionsValidator.cs`、`Core/Contracts/JobLeaseContracts.cs`、`Jobs/QueueScheduler.cs`、`Persistence/JobLeaseStore.cs`、`Delivery/TransferDeliveryProcessor.cs`（拆分 `ProcessClaimedAsync`）、`WorkerHost/QueueSchedulerHostedService.cs`、`Program.cs`、`appsettings.json`、`GatewayHostConfiguration.cs`、`docs/logging-and-error-codes.md`、`docs/verification/m3-t2-queue-scheduler.md` | Release 构建零警告、`dotnet format --verify-no-changes` 通过、单元测试 1073/1073 通过（新增 73：领取/续租/回收时间边界、审计字段与操作者、InMemory 租约仓储、调度器参数透传、Worker 身份唯一性与截断、Delivery 配置校验/绑定/环境变量）；核心模块覆盖率 Jobs 99.5%/93.1%、Core 97.9%/96.1%、Delivery 100%/89.5%；不依赖 Docker 集成测试 21/21 通过；PostgreSQL 并发领取/回收/续租与 WorkerHost 重启恢复（REC-001）集成测试已编写，因无 Docker 环境待 CI 执行；下一任务 M3-T3 |
 
 **后续更新模板：** 每次完成任务后在本表追加记录，并在 1.1 看板中更新完成度；里程碑完成时必须同步更新状态、Git tag、测试报告与验收证据链接。
