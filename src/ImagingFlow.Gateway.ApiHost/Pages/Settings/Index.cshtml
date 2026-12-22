@@ -1,0 +1,343 @@
+@page
+@model ImagingFlow.Gateway.ApiHost.Pages.Settings.IndexModel
+@{
+    ViewData["Title"] = L["Page.Settings.Title"];
+    string RoleLabel(string role) => role.ToLowerInvariant() switch
+    {
+        "admin" => L["Page.Settings.RoleAdmin"],
+        "operator" => L["Page.Settings.RoleOperator"],
+        "readonly" => L["Page.Settings.RoleReadonly"],
+        "auditor" => L["Page.Settings.RoleAuditor"],
+        _ => role,
+    };
+    var userTotalPages = Math.Max(1, (int)Math.Ceiling(Model.Users.Total / (double)Model.Users.PageSize));
+    var tokenTotalPages = Math.Max(1, (int)Math.Ceiling(Model.Tokens.Total / (double)Model.Tokens.PageSize));
+    var formValues = Model.FormRouteValues;
+}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold tracking-tight text-slate-900">@L["Page.Settings.Title"]</h1>
+    <p class="mt-1 text-sm text-slate-600">@L["Page.Settings.Subtitle"]</p>
+</div>
+
+@if (Model.StatusMessage is not null)
+{
+    <div class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800" role="status">@Model.StatusMessage</div>
+}
+@if (Model.ErrorMessage is not null)
+{
+    <div class="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert">
+        <div class="font-medium">@Model.ErrorMessage</div>
+        @if (Model.ErrorDetails.Count > 0)
+        {
+            <ul class="mt-1 list-disc pl-5 text-xs">
+                @foreach (var detail in Model.ErrorDetails)
+                {
+                    <li>@detail</li>
+                }
+            </ul>
+        }
+    </div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.IssuedToken))
+{
+    <div class="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 shadow-sm" role="alert" x-data="{ copied: false }">
+        <div class="text-sm font-semibold text-amber-900">@L["Page.Settings.ApiKey"]</div>
+        @if (!string.IsNullOrWhiteSpace(Model.IssuedTokenName))
+        {
+            <div class="mt-1 text-xs text-amber-800">@Model.IssuedTokenName</div>
+        }
+        <div class="mt-2 flex flex-wrap items-center gap-2">
+            <code class="block flex-1 break-all rounded bg-white px-3 py-2 font-mono text-xs text-slate-900 ring-1 ring-amber-200" x-ref="token">@Model.IssuedToken</code>
+            <button type="button" class="rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-medium text-amber-900 hover:bg-amber-100"
+                    x-on:click="navigator.clipboard.writeText($refs.token.textContent.trim()); copied = true">@L["Common.Copy"]</button>
+        </div>
+    </div>
+}
+
+<section class="rounded-xl border border-slate-200 bg-white shadow-sm">
+    <header class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+        <h2 class="text-base font-semibold text-slate-900">@L["Page.Settings.UsersTitle"]</h2>
+        <span class="text-xs text-slate-500">@L["Common.Total"]: @Model.Users.Total</span>
+    </header>
+    <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                <tr>
+                    <th class="px-4 py-3">
+                        <a href="@Model.UserSortLink("UserName")" class="hover:text-indigo-700">@L["Page.Settings.UserName"] @Model.UserSortIndicator("UserName")</a>
+                    </th>
+                    <th class="px-4 py-3">
+                        <a href="@Model.UserSortLink("Role")" class="hover:text-indigo-700">@L["Common.Role"] @Model.UserSortIndicator("Role")</a>
+                    </th>
+                    <th class="px-4 py-3">@L["Common.Status"]</th>
+                    <th class="px-4 py-3">@L["Common.MustChangePassword"]</th>
+                    <th class="px-4 py-3">@L["Common.FailedLoginAttempts"]</th>
+                    <th class="px-4 py-3">@L["Common.LockedUntil"]</th>
+                    <th class="px-4 py-3">
+                        <a href="@Model.UserSortLink("LastLoginAt")" class="hover:text-indigo-700">@L["Common.LastLoginAt"] @Model.UserSortIndicator("LastLoginAt")</a>
+                    </th>
+                    <th class="px-4 py-3">
+                        <a href="@Model.UserSortLink("CreatedAt")" class="hover:text-indigo-700">@L["Common.CreatedAt"] @Model.UserSortIndicator("CreatedAt")</a>
+                    </th>
+                    <th class="px-4 py-3 text-right">@L["Common.Actions"]</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                @if (Model.Users.Items.Count == 0)
+                {
+                    <tr>
+                        <td colspan="9" class="px-4 py-8 text-center text-slate-500">@L["Page.Settings.NoUsers"]</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var user in Model.Users.Items)
+                    {
+                        <tr class="align-top">
+                            <td class="px-4 py-3 font-medium text-slate-900">@user.UserName</td>
+                            <td class="px-4 py-3">@RoleLabel(user.Role)</td>
+                            <td class="px-4 py-3">
+                                <span class="rounded-full px-2 py-0.5 text-xs font-medium @Model.StatusBadgeClass(user.Enabled ? "true" : "false")">@(user.Enabled ? L["Common.Enabled"] : L["Common.Disabled"])</span>
+                            </td>
+                            <td class="px-4 py-3">@(user.MustChangePassword ? L["Common.Yes"] : L["Common.No"])</td>
+                            <td class="px-4 py-3">@user.FailedLoginAttempts</td>
+                            <td class="px-4 py-3">@Model.FormatTimestamp(user.LockedUntil)</td>
+                            <td class="px-4 py-3">@Model.FormatTimestamp(user.LastLoginAt)</td>
+                            <td class="px-4 py-3">@Model.FormatTimestamp(user.CreatedAt)</td>
+                            <td class="px-4 py-3">
+                                <div class="flex flex-col items-end gap-2">
+                                    <form method="post" asp-page="/Settings/Index" asp-page-handler="SetUserRole" class="flex items-center gap-1">
+                                        <input type="hidden" name="userName" value="@user.UserName" />
+                                        @foreach (var pair in formValues)
+                                        {
+                                            <input type="hidden" name="@pair.Key" value="@pair.Value" />
+                                        }
+                                        <label class="sr-only" for="role-@user.Id">@L["Page.Settings.UpdateRole"]</label>
+                                        <select id="role-@user.Id" name="role" class="rounded border border-slate-300 px-2 py-1 text-xs">
+                                            @foreach (var role in Model.Roles)
+                                            {
+                                                <option value="@role" selected="@(string.Equals(user.Role, role, StringComparison.OrdinalIgnoreCase))">@RoleLabel(role)</option>
+                                            }
+                                        </select>
+                                        <button type="submit" class="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">@L["Page.Settings.UpdateRole"]</button>
+                                    </form>
+                                    <form method="post" asp-page="/Settings/Index" asp-page-handler="SetUserEnabled">
+                                        <input type="hidden" name="userName" value="@user.UserName" />
+                                        <input type="hidden" name="enabled" value="@(user.Enabled ? "false" : "true")" />
+                                        @foreach (var pair in formValues)
+                                        {
+                                            <input type="hidden" name="@pair.Key" value="@pair.Value" />
+                                        }
+                                        <button type="submit" class="rounded border px-2 py-1 text-xs font-medium @(user.Enabled ? "border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100" : "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100")">
+                                            @(user.Enabled ? L["Page.Settings.UserDisable"] : L["Page.Settings.UserEnable"])
+                                        </button>
+                                    </form>
+                                    <form method="post" asp-page="/Settings/Index" asp-page-handler="ResetPassword" class="flex flex-wrap items-center justify-end gap-1">
+                                        <input type="hidden" name="resetUserName" value="@user.UserName" />
+                                        @foreach (var pair in formValues)
+                                        {
+                                            <input type="hidden" name="@pair.Key" value="@pair.Value" />
+                                        }
+                                        <label class="sr-only" for="reset-@user.Id">@L["Page.Settings.ResetPasswordTitle"]</label>
+                                        <input id="reset-@user.Id" name="resetPassword" type="password" minlength="12" maxlength="128" required autocomplete="new-password"
+                                               placeholder="@L["Page.Settings.Password"]" class="w-36 rounded border border-slate-300 px-2 py-1 text-xs" />
+                                        <label class="flex items-center gap-1 text-xs text-slate-600">
+                                            <input type="checkbox" name="resetMustChangePassword" value="true" checked />
+                                            @L["Common.MustChangePassword"]
+                                        </label>
+                                        <button type="submit" class="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">@L["Page.Settings.ResetPassword"]</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+        <span>@L["Common.Total"]: @Model.Users.Total</span>
+        <div class="flex items-center gap-2">
+            @if (Model.Users.Page > 1)
+            {
+                <a asp-page="/Settings/Index" asp-all-route-data="@Model.UserRouteValues(Model.Users.Page - 1)" class="rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-100">@L["Common.Previous"]</a>
+            }
+            else
+            {
+                <span class="rounded border border-slate-200 bg-slate-100 px-2 py-1 text-slate-400">@L["Common.Previous"]</span>
+            }
+            <span>@L["Common.Page"] @Model.Users.Page / @userTotalPages</span>
+            @if (Model.Users.Page < userTotalPages)
+            {
+                <a asp-page="/Settings/Index" asp-all-route-data="@Model.UserRouteValues(Model.Users.Page + 1)" class="rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-100">@L["Common.Next"]</a>
+            }
+            else
+            {
+                <span class="rounded border border-slate-200 bg-slate-100 px-2 py-1 text-slate-400">@L["Common.Next"]</span>
+            }
+        </div>
+    </div>
+</section>
+
+<section class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 class="text-base font-semibold text-slate-900">@L["Page.Settings.CreateUserTitle"]</h2>
+        <form method="post" asp-page="/Settings/Index" asp-page-handler="CreateUser" class="mt-4 space-y-3">
+            @foreach (var pair in formValues)
+            {
+                <input type="hidden" name="@pair.Key" value="@pair.Value" />
+            }
+            <div>
+                <label for="new-user-name" class="block text-xs font-medium text-slate-600">@L["Page.Settings.UserName"]</label>
+                <input id="new-user-name" name="newUserName" required maxlength="64" autocomplete="off"
+                       class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+                <label for="new-password" class="block text-xs font-medium text-slate-600">@L["Page.Settings.Password"]</label>
+                <input id="new-password" name="newPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"
+                       class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+                <label for="new-role" class="block text-xs font-medium text-slate-600">@L["Common.Role"]</label>
+                <select id="new-role" name="newRole" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    @foreach (var role in Model.Roles)
+                    {
+                        <option value="@role">@RoleLabel(role)</option>
+                    }
+                </select>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-slate-700">
+                <input type="checkbox" name="newMustChangePassword" value="true" checked />
+                @L["Common.MustChangePassword"]
+            </label>
+            <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">@L["Page.Settings.CreateUser"]</button>
+        </form>
+    </div>
+
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 class="text-base font-semibold text-slate-900">@L["Page.Settings.CreateTokenTitle"]</h2>
+        <form method="post" asp-page="/Settings/Index" asp-page-handler="CreateToken" class="mt-4 space-y-3">
+            @foreach (var pair in formValues)
+            {
+                <input type="hidden" name="@pair.Key" value="@pair.Value" />
+            }
+            <div>
+                <label for="token-name" class="block text-xs font-medium text-slate-600">@L["Page.Settings.TokenName"]</label>
+                <input id="token-name" name="tokenName" required maxlength="200" autocomplete="off"
+                       class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+                <label for="token-role" class="block text-xs font-medium text-slate-600">@L["Page.Settings.TokenRole"]</label>
+                <select id="token-role" name="tokenRole" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    @foreach (var role in Model.Roles)
+                    {
+                        <option value="@role">@RoleLabel(role)</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label for="token-expires" class="block text-xs font-medium text-slate-600">@L["Page.Settings.TokenExpiresAt"]</label>
+                <input id="token-expires" name="tokenExpiresAt" type="datetime-local"
+                       class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">@L["Page.Settings.IssueToken"]</button>
+        </form>
+    </div>
+</section>
+
+<section class="mt-6 rounded-xl border border-slate-200 bg-white shadow-sm">
+    <header class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+        <h2 class="text-base font-semibold text-slate-900">@L["Page.Settings.TokensTitle"]</h2>
+        <span class="text-xs text-slate-500">@L["Common.Total"]: @Model.Tokens.Total</span>
+    </header>
+    <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                <tr>
+                    <th class="px-4 py-3">
+                        <a href="@Model.TokenSortLink("Name")" class="hover:text-indigo-700">@L["Page.Settings.TokenName"] @Model.TokenSortIndicator("Name")</a>
+                    </th>
+                    <th class="px-4 py-3">@L["Page.Settings.Prefix"]</th>
+                    <th class="px-4 py-3">
+                        <a href="@Model.TokenSortLink("Role")" class="hover:text-indigo-700">@L["Common.Role"] @Model.TokenSortIndicator("Role")</a>
+                    </th>
+                    <th class="px-4 py-3">@L["Common.Status"]</th>
+                    <th class="px-4 py-3">
+                        <a href="@Model.TokenSortLink("ExpiresAt")" class="hover:text-indigo-700">@L["Common.ExpiresAt"] @Model.TokenSortIndicator("ExpiresAt")</a>
+                    </th>
+                    <th class="px-4 py-3">
+                        <a href="@Model.TokenSortLink("CreatedAt")" class="hover:text-indigo-700">@L["Common.CreatedAt"] @Model.TokenSortIndicator("CreatedAt")</a>
+                    </th>
+                    <th class="px-4 py-3">
+                        <a href="@Model.TokenSortLink("LastUsedAt")" class="hover:text-indigo-700">@L["Common.LastUsedAt"] @Model.TokenSortIndicator("LastUsedAt")</a>
+                    </th>
+                    <th class="px-4 py-3">@L["Common.RevokedAt"]</th>
+                    <th class="px-4 py-3 text-right">@L["Common.Actions"]</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                @if (Model.Tokens.Items.Count == 0)
+                {
+                    <tr>
+                        <td colspan="9" class="px-4 py-8 text-center text-slate-500">@L["Page.Settings.NoTokens"]</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var token in Model.Tokens.Items)
+                    {
+                        <tr class="align-top">
+                            <td class="px-4 py-3 font-medium text-slate-900">@token.Name</td>
+                            <td class="px-4 py-3 font-mono text-xs">@token.Prefix</td>
+                            <td class="px-4 py-3">@RoleLabel(token.Role)</td>
+                            <td class="px-4 py-3">
+                                <span class="rounded-full px-2 py-0.5 text-xs font-medium @(token.IsRevoked ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800")">@(token.IsRevoked ? L["Status.Revoked"] : L["Status.Active"])</span>
+                            </td>
+                            <td class="px-4 py-3">@Model.FormatTimestamp(token.ExpiresAt)</td>
+                            <td class="px-4 py-3">@Model.FormatTimestamp(token.CreatedAt)</td>
+                            <td class="px-4 py-3">@Model.FormatTimestamp(token.LastUsedAt)</td>
+                            <td class="px-4 py-3">@Model.FormatTimestamp(token.RevokedAt)</td>
+                            <td class="px-4 py-3 text-right">
+                                @if (!token.IsRevoked)
+                                {
+                                    <form method="post" asp-page="/Settings/Index" asp-page-handler="RevokeToken"
+                                          data-confirm="@L["Confirm.RevokeToken"]"
+                                          x-data x-on:submit="if (!confirm($el.dataset.confirm)) $event.preventDefault()">
+                                        <input type="hidden" name="id" value="@token.Id" />
+                                        @foreach (var pair in formValues)
+                                        {
+                                            <input type="hidden" name="@pair.Key" value="@pair.Value" />
+                                        }
+                                        <button type="submit" class="rounded border border-rose-300 bg-rose-50 px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">@L["Page.Settings.Revoke"]</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+        <span>@L["Common.Total"]: @Model.Tokens.Total</span>
+        <div class="flex items-center gap-2">
+            @if (Model.Tokens.Page > 1)
+            {
+                <a asp-page="/Settings/Index" asp-all-route-data="@Model.TokenRouteValues(Model.Tokens.Page - 1)" class="rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-100">@L["Common.Previous"]</a>
+            }
+            else
+            {
+                <span class="rounded border border-slate-200 bg-slate-100 px-2 py-1 text-slate-400">@L["Common.Previous"]</span>
+            }
+            <span>@L["Common.Page"] @Model.Tokens.Page / @tokenTotalPages</span>
+            @if (Model.Tokens.Page < tokenTotalPages)
+            {
+                <a asp-page="/Settings/Index" asp-all-route-data="@Model.TokenRouteValues(Model.Tokens.Page + 1)" class="rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-100">@L["Common.Next"]</a>
+            }
+            else
+            {
+                <span class="rounded border border-slate-200 bg-slate-100 px-2 py-1 text-slate-400">@L["Common.Next"]</span>
+            }
+        </div>
+    </div>
+</section>

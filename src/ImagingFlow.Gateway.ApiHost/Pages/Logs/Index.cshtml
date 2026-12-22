@@ -1,0 +1,67 @@
+@page
+@model ImagingFlow.Gateway.ApiHost.Pages.Logs.IndexModel
+@{
+    ViewData["Title"] = L["Page.Logs.Title"];
+}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold tracking-tight text-slate-900">@L["Page.Logs.Title"]</h1>
+    <p class="mt-1 text-sm text-slate-600">@L["Page.Logs.Subtitle"]</p>
+    <p class="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs text-slate-600">@L["Page.Logs.MetadataNotice"]</p>
+</div>
+
+<section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <form method="get" asp-page="/Logs/Index"
+          class="flex flex-wrap items-end gap-3"
+          hx-get="@Url.Page("/Logs/Index")"
+          hx-target="#audit-results"
+          hx-swap="innerHTML"
+          hx-push-url="true"
+          hx-trigger="submit, change from:select">
+        <div>
+            <label for="audit-from" class="block text-xs font-medium text-slate-600">@L["Common.From"]</label>
+            <input id="audit-from" name="from" type="datetime-local" value="@Model.From" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+            <label for="audit-to" class="block text-xs font-medium text-slate-600">@L["Common.To"]</label>
+            <input id="audit-to" name="to" type="datetime-local" value="@Model.To" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+            <label for="audit-actor" class="block text-xs font-medium text-slate-600">@L["Common.Actor"]</label>
+            <input id="audit-actor" name="actor" value="@Model.ActorFilter" class="mt-1 w-36 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+            <label for="audit-action" class="block text-xs font-medium text-slate-600">@L["Common.Action"]</label>
+            <input id="audit-action" name="action" value="@Model.Action" class="mt-1 w-40 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+            <label for="audit-resource" class="block text-xs font-medium text-slate-600">@L["Common.Resource"]</label>
+            <input id="audit-resource" name="resource" value="@Model.Resource" class="mt-1 w-48 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+            <label for="audit-outcome" class="block text-xs font-medium text-slate-600">@L["Common.Outcome"]</label>
+            <select id="audit-outcome" name="outcome" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                <option value="">@L["Common.All"]</option>
+                @foreach (var outcome in Enum.GetNames<AuditOutcome>())
+                {
+                    <option value="@outcome" selected="@(string.Equals(Model.Outcome, outcome, StringComparison.OrdinalIgnoreCase))">@Model.StatusLabel(outcome)</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label for="audit-pagesize" class="block text-xs font-medium text-slate-600">@L["Common.PageSize"]</label>
+            <select id="audit-pagesize" name="pageSize" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                @foreach (var size in new[] { 25, 50, 100 })
+                {
+                    <option value="@size" selected="@(Model.Results.PageSize == size)">@size</option>
+                }
+            </select>
+        </div>
+        <input type="hidden" name="sort" value="@Model.Sort" />
+        <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">@L["Common.Apply"]</button>
+        <a asp-page="/Logs/Index" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">@L["Common.Reset"]</a>
+    </form>
+</section>
+
+<div id="audit-results" class="mt-6">
+    @await Html.PartialAsync("_AuditResults", Model)
+</div>

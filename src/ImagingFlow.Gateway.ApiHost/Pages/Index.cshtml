@@ -1,0 +1,142 @@
+@page "/"
+@model IndexModel
+@{
+    ViewData["Title"] = L["Page.Dashboard.Title"];
+    var data = Model.Data!;
+}
+<div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">@L["Page.Dashboard.Title"]</h1>
+        <p class="mt-1 text-sm text-slate-600">@L["Page.Dashboard.Subtitle"]</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+        <a asp-page="/Nodes/Index" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700">@L["Page.Dashboard.OpenNodes"]</a>
+        <a asp-page="/Transfers/Index" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">@L["Page.Dashboard.OpenTransfers"]</a>
+        <a asp-page="/Storage/Index" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">@L["Page.Dashboard.OpenStorage"]</a>
+    </div>
+</div>
+
+<div class="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-7">
+    @foreach (var card in new[] {
+        (LabelKey: "Page.Dashboard.TotalNodes", Value: data.TotalNodes.ToString(CultureInfo.InvariantCulture)),
+        (LabelKey: "Page.Dashboard.EnabledNodes", Value: data.EnabledNodes.ToString(CultureInfo.InvariantCulture)),
+        (LabelKey: "Page.Dashboard.RemoteNodes", Value: data.EnabledRemoteNodes.ToString(CultureInfo.InvariantCulture)),
+        (LabelKey: "Page.Dashboard.Routes", Value: data.RouteCount.ToString(CultureInfo.InvariantCulture)),
+        (LabelKey: "Page.Dashboard.Objects", Value: data.TotalObjects.ToString(CultureInfo.InvariantCulture)),
+        (LabelKey: "Page.Dashboard.PendingJobs", Value: data.PendingJobs.ToString(CultureInfo.InvariantCulture)),
+        (LabelKey: "Page.Dashboard.FailedJobs", Value: data.FailedJobs.ToString(CultureInfo.InvariantCulture)),
+    })
+    {
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div class="text-xs font-medium text-slate-500">@L[card.LabelKey]</div>
+            <div class="mt-1 text-2xl font-bold text-slate-900">@card.Value</div>
+        </div>
+    }
+</div>
+
+<div class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
+    <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="mb-3 flex items-center justify-between">
+            <h2 class="text-base font-semibold text-slate-900">@L["Page.Dashboard.Storage"]</h2>
+            <a asp-page="/Storage/Index" class="text-xs font-medium text-indigo-600 hover:underline">@L["Common.Details"]</a>
+        </div>
+        @if (data.StorageStatus is null)
+        {
+            <p class="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">@L["Page.Dashboard.NoStorage"]</p>
+        }
+        else
+        {
+            var storage = data.StorageStatus;
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="rounded-full px-2.5 py-1 text-xs font-medium @Model.StatusBadgeClass(storage.Status)">@Model.StatusLabel(storage.Status)</span>
+                <span class="rounded-full px-2.5 py-1 text-xs font-medium @(storage.ReceptionAllowed ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800")">
+                    @(storage.ReceptionAllowed ? L["Layout.ReceptionAllowed"] : L["Layout.ReceptionBlocked"])
+                </span>
+            </div>
+            <dl class="mt-3 grid grid-cols-2 gap-3 text-sm">
+                <div><dt class="text-xs text-slate-500">@L["Common.Path"]</dt><dd class="break-all font-medium">@storage.Path</dd></div>
+                <div><dt class="text-xs text-slate-500">@L["Page.Dashboard.StoragePolicy"]</dt><dd class="font-medium">@L["Page.Dashboard.RetentionSummary", data.Policy.RetentionDays, data.Policy.CleanupEnabled ? L["Common.Yes"].Value : L["Common.No"].Value]</dd></div>
+                <div><dt class="text-xs text-slate-500">@L["Page.Storage.FreeBytes"]</dt><dd class="font-medium">@AdminPageModel.FormatBytes(storage.FreeBytes) / @AdminPageModel.FormatBytes(storage.CapacityBytes)</dd></div>
+                <div><dt class="text-xs text-slate-500">@L["Page.Storage.FreePercent"]</dt><dd class="font-medium">@storage.FreePercent.ToString("0.0", CultureInfo.InvariantCulture)%</dd></div>
+            </dl>
+        }
+    </section>
+
+    <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 class="mb-3 text-base font-semibold text-slate-900">@L["Page.Dashboard.RecentEvents"]</h2>
+        @if (data.RecentStorageEvents.Count == 0)
+        {
+            <p class="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">@L["Page.Dashboard.NoEvents"]</p>
+        }
+        else
+        {
+            <ul class="divide-y divide-slate-100 text-sm">
+                @foreach (var item in data.RecentStorageEvents)
+                {
+                    <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+                        <span class="font-medium">@Model.StatusLabel(item.EventType)</span>
+                        <span class="text-xs text-slate-500">@item.OccurredAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</span>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+</div>
+
+<div class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
+    <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 class="mb-3 text-base font-semibold text-slate-900">@L["Page.Dashboard.RecentJobs"]</h2>
+        @if (data.RecentJobs.Count == 0)
+        {
+            <p class="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">@L["Page.Dashboard.NoJobs"]</p>
+        }
+        else
+        {
+            <div class="overflow-x-auto">
+                <table class="min-w-full text-left text-sm">
+                    <thead class="text-xs uppercase text-slate-500">
+                        <tr><th class="py-2 pr-3">@L["Common.Status"]</th><th class="py-2 pr-3">@L["Common.Attempts"]</th><th class="py-2">@L["Common.CreatedAt"]</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach (var job in data.RecentJobs)
+                        {
+                            <tr>
+                                <td class="py-2 pr-3"><span class="rounded-full px-2 py-0.5 text-xs font-medium @Model.StatusBadgeClass(job.Status)">@Model.StatusLabel(job.Status)</span></td>
+                                <td class="py-2 pr-3">@job.Attempts</td>
+                                <td class="py-2 text-xs text-slate-600">@job.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 class="mb-3 text-base font-semibold text-slate-900">@L["Page.Dashboard.RecentAudit"]</h2>
+        @if (data.RecentAudit.Count == 0)
+        {
+            <p class="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">@L["Page.Dashboard.NoAudit"]</p>
+        }
+        else
+        {
+            <div class="overflow-x-auto">
+                <table class="min-w-full text-left text-sm">
+                    <thead class="text-xs uppercase text-slate-500">
+                        <tr><th class="py-2 pr-3">@L["Common.Actor"]</th><th class="py-2 pr-3">@L["Common.Action"]</th><th class="py-2">@L["Common.Timestamp"]</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach (var audit in data.RecentAudit)
+                        {
+                            <tr>
+                                <td class="py-2 pr-3">@audit.Actor</td>
+                                <td class="py-2 pr-3">@audit.Action</td>
+                                <td class="py-2 text-xs text-slate-600">@audit.Timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

@@ -1,5 +1,7 @@
+using System.Globalization;
 using ImagingFlow.Gateway.Api;
 using ImagingFlow.Gateway.ApiHost;
+using ImagingFlow.Gateway.ApiHost.Pages;
 using ImagingFlow.Gateway.Auth;
 using ImagingFlow.Gateway.Core.Configuration;
 using ImagingFlow.Gateway.Core.Contracts;
@@ -15,6 +17,8 @@ using ImagingFlow.Gateway.Routing;
 using ImagingFlow.Gateway.Storage;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Localization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -69,6 +73,32 @@ builder.Services.AddSingleton<IRouteRuleService, RouteRuleService>();
 builder.Services.AddSingleton<IDicomObjectQueryService, DicomObjectQueryStore>();
 builder.Services.AddSingleton<IAuditEventQueryStore, AuditEventQueryStore>();
 builder.Services.AddOpenApi();
+builder.Services.AddLocalization();
+builder.Services.Configure<RequestLocalizationOptions>(options =>
+{
+    CultureInfo[] supportedCultures =
+    [
+        CultureInfo.GetCultureInfo("zh-CN"),
+        CultureInfo.GetCultureInfo("en"),
+        CultureInfo.GetCultureInfo("es"),
+    ];
+    options.DefaultRequestCulture = new RequestCulture("zh-CN");
+    options.SupportedCultures = supportedCultures;
+    options.SupportedUICultures = supportedCultures;
+    options.FallBackToParentCultures = false;
+    options.FallBackToParentUICultures = false;
+    options.RequestCultureProviders =
+    [
+        new CookieRequestCultureProvider { CookieName = LanguageModel.CultureCookieName },
+        new AcceptLanguageHeaderRequestCultureProvider(),
+    ];
+});
+builder.Services.AddRazorPages(options =>
+{
+    options.Conventions.ConfigureFilter(new AutoValidateAntiforgeryTokenAttribute());
+});
+builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
+builder.Services.AddScoped<IAdminUiService, AdminUiService>();
 
 var useHttps = descriptor.ListenUrl?.Scheme == Uri.UriSchemeHttps;
 var keysDirectory = Path.GetFullPath(
@@ -94,16 +124,13 @@ if (await app.Services.GetRequiredService<UserService>().BootstrapAdminAsync())
     ApiHostLog.BootstrapAdminCreated(app.Logger);
 }
 
+app.UseRequestLocalization();
+app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapOpenApi();
+app.MapRazorPages();
 
-app.MapGet("/", () => Results.Ok(new
-{
-    service = descriptor.ServiceName,
-    instance = descriptor.Options.InstanceName,
-    environment = descriptor.Options.EnvironmentName,
-}));
 app.MapGet("/health/live", () => Results.Ok(new { status = "ok", service = descriptor.ServiceName }));
 app.MapGet("/health/ready", () => Results.Ok(new { status = "ready", service = descriptor.ServiceName }));
 

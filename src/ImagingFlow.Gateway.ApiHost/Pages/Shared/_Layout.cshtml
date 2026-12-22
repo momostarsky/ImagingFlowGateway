@@ -1,0 +1,124 @@
+@inject IAntiforgery Antiforgery
+@{
+    var csrfToken = Antiforgery.GetAndStoreTokens(Context).RequestToken ?? string.Empty;
+    var isAdmin = User.IsInRole(GatewayRoles.Admin);
+    var isOperator = isAdmin || User.IsInRole(GatewayRoles.Operator);
+    var canAudit = isAdmin || User.IsInRole(GatewayRoles.Auditor);
+    var currentPage = ViewContext.RouteData.Values["page"]?.ToString() ?? string.Empty;
+    string NavClass(string page) => currentPage.Equals(page, StringComparison.OrdinalIgnoreCase)
+        ? "rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white"
+        : "rounded-lg px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700 hover:text-white";
+}
+<!DOCTYPE html>
+<html lang="@CultureInfo.CurrentUICulture.Name" class="h-full bg-slate-50">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="csrf-token" content="@csrfToken" />
+    <title>@ViewData["Title"] - @L["App.Title"]</title>
+    <link rel="stylesheet" href="~/css/tailwind.css" asp-append-version="true" />
+    <script defer src="~/js/htmx.min.js" asp-append-version="true"></script>
+    <script defer src="~/js/alpine.min.js" asp-append-version="true"></script>
+    <script defer src="~/js/admin.js" asp-append-version="true"></script>
+</head>
+<body class="min-h-full font-sans text-slate-900 antialiased">
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:text-indigo-700">
+        @L["Layout.SkipToContent"]
+    </a>
+    <header class="sticky top-0 z-40 bg-slate-900 shadow" x-data="{ menu: false }">
+        <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+            <div class="flex items-center gap-3">
+                <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500 text-sm font-bold text-white">IF</span>
+                <div class="leading-tight">
+                    <div class="text-sm font-semibold text-white">@L["App.Title"]</div>
+                    <div class="hidden text-xs text-slate-400 sm:block">@L["App.Subtitle"]</div>
+                </div>
+            </div>
+            <nav class="hidden items-center gap-1 lg:flex" aria-label="@L["Nav.Primary"]">
+                <a asp-page="/Index" class="@NavClass("/Index")">@L["Nav.Dashboard"]</a>
+                <a asp-page="/Nodes/Index" class="@NavClass("/Nodes/Index")">@L["Nav.Nodes"]</a>
+                <a asp-page="/Routes/Index" class="@NavClass("/Routes/Index")">@L["Nav.Routes"]</a>
+                <a asp-page="/Transfers/Index" class="@NavClass("/Transfers/Index")">@L["Nav.Transfers"]</a>
+                <a asp-page="/Objects/Index" class="@NavClass("/Objects/Index")">@L["Nav.Objects"]</a>
+                <a asp-page="/Storage/Index" class="@NavClass("/Storage/Index")">@L["Nav.Storage"]</a>
+                @if (canAudit)
+                {
+                    <a asp-page="/Logs/Index" class="@NavClass("/Logs/Index")">@L["Nav.Logs"]</a>
+                }
+                @if (isAdmin)
+                {
+                    <a asp-page="/Settings/Index" class="@NavClass("/Settings/Index")">@L["Nav.Settings"]</a>
+                }
+            </nav>
+            <div class="flex items-center gap-2">
+                <div class="hidden items-center gap-2 sm:flex">
+                    <span class="text-xs text-slate-300">@L["Layout.SignedInAs"] <strong class="font-semibold text-white">@User.Identity?.Name</strong></span>
+                    <form method="post" asp-page="/Language" class="flex items-center gap-1">
+                        <label for="layout-culture" class="sr-only">@L["Layout.Language"]</label>
+                        <select id="layout-culture" name="culture" class="rounded border-slate-600 bg-slate-800 px-2 py-1 text-xs text-slate-100">
+                            <option value="zh-CN" selected="@(CultureInfo.CurrentUICulture.Name == "zh-CN")">@L["Language.ZhCn"]</option>
+                            <option value="en" selected="@(CultureInfo.CurrentUICulture.Name == "en")">@L["Language.En"]</option>
+                            <option value="es" selected="@(CultureInfo.CurrentUICulture.Name == "es")">@L["Language.Es"]</option>
+                        </select>
+                        <input type="hidden" name="returnUrl" value="@(Context.Request.Path.Value + Context.Request.QueryString.Value)" />
+                        <button type="submit" class="rounded bg-slate-700 px-2 py-1 text-xs font-medium text-white hover:bg-slate-600">@L["Layout.LanguageApply"]</button>
+                    </form>
+                    <form method="post" asp-page="/Logout">
+                        <button type="submit" class="rounded bg-slate-700 px-2 py-1 text-xs font-medium text-white hover:bg-slate-600">@L["Layout.Logout"]</button>
+                    </form>
+                </div>
+                <button type="button" class="rounded p-2 text-slate-200 hover:bg-slate-700 lg:hidden" @@click="menu = !menu" aria-label="@L["Nav.Menu"]">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
+                </button>
+            </div>
+        </div>
+        <nav class="border-t border-slate-700 px-4 pb-3 lg:hidden" x-show="menu" x-cloak aria-label="@L["Nav.Primary"]">
+            <div class="grid grid-cols-2 gap-1 pt-2 sm:grid-cols-4">
+                <a asp-page="/Index" class="@NavClass("/Index")">@L["Nav.Dashboard"]</a>
+                <a asp-page="/Nodes/Index" class="@NavClass("/Nodes/Index")">@L["Nav.Nodes"]</a>
+                <a asp-page="/Routes/Index" class="@NavClass("/Routes/Index")">@L["Nav.Routes"]</a>
+                <a asp-page="/Transfers/Index" class="@NavClass("/Transfers/Index")">@L["Nav.Transfers"]</a>
+                <a asp-page="/Objects/Index" class="@NavClass("/Objects/Index")">@L["Nav.Objects"]</a>
+                <a asp-page="/Storage/Index" class="@NavClass("/Storage/Index")">@L["Nav.Storage"]</a>
+                @if (canAudit)
+                {
+                    <a asp-page="/Logs/Index" class="@NavClass("/Logs/Index")">@L["Nav.Logs"]</a>
+                }
+                @if (isAdmin)
+                {
+                    <a asp-page="/Settings/Index" class="@NavClass("/Settings/Index")">@L["Nav.Settings"]</a>
+                }
+            </div>
+            <div class="mt-3 flex flex-wrap items-center gap-2 sm:hidden">
+                <span class="text-xs text-slate-300">@L["Layout.SignedInAs"] @User.Identity?.Name</span>
+                <form method="post" asp-page="/Language" class="flex items-center gap-1">
+                    <label for="mobile-culture" class="sr-only">@L["Layout.Language"]</label>
+                    <select id="mobile-culture" name="culture" class="rounded border-slate-600 bg-slate-800 px-2 py-1 text-xs text-slate-100">
+                        <option value="zh-CN" selected="@(CultureInfo.CurrentUICulture.Name == "zh-CN")">@L["Language.ZhCn"]</option>
+                        <option value="en" selected="@(CultureInfo.CurrentUICulture.Name == "en")">@L["Language.En"]</option>
+                        <option value="es" selected="@(CultureInfo.CurrentUICulture.Name == "es")">@L["Language.Es"]</option>
+                    </select>
+                    <input type="hidden" name="returnUrl" value="@(Context.Request.Path.Value + Context.Request.QueryString.Value)" />
+                    <button type="submit" class="rounded bg-slate-700 px-2 py-1 text-xs font-medium text-white">@L["Layout.LanguageApply"]</button>
+                </form>
+                <form method="post" asp-page="/Logout">
+                    <button type="submit" class="rounded bg-slate-700 px-2 py-1 text-xs font-medium text-white">@L["Layout.Logout"]</button>
+                </form>
+            </div>
+        </nav>
+    </header>
+    <div id="storage-status-bar"
+         class="border-b border-slate-200 bg-white"
+         hx-get="@Url.Page("/Storage/Index", new { handler = "StatusBar" })"
+         hx-trigger="load, every 30s"
+         hx-swap="innerHTML">
+        <div class="mx-auto max-w-7xl px-4 py-2 text-xs text-slate-500 sm:px-6 lg:px-8">@L["Layout.StorageStatusLoading"]</div>
+    </div>
+    <main id="main-content" class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        @RenderBody()
+    </main>
+    <footer class="border-t border-slate-200 bg-white py-3">
+        <div class="mx-auto max-w-7xl px-4 text-xs text-slate-500 sm:px-6 lg:px-8">@L["App.Footer"]</div>
+    </footer>
+</body>
+</html>

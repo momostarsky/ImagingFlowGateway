@@ -1,0 +1,321 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="App.Title" xml:space="preserve"><value>ImagingFlow 影像网关</value></data>
+  <data name="App.Subtitle" xml:space="preserve"><value>DICOM 接收、路由与归档管理控制台</value></data>
+  <data name="App.Footer" xml:space="preserve"><value>ImagingFlow Gateway 管理界面</value></data>
+  <data name="Nav.Primary" xml:space="preserve"><value>主导航</value></data>
+  <data name="Nav.Menu" xml:space="preserve"><value>打开菜单</value></data>
+  <data name="Nav.Dashboard" xml:space="preserve"><value>仪表盘</value></data>
+  <data name="Nav.Nodes" xml:space="preserve"><value>节点</value></data>
+  <data name="Nav.Routes" xml:space="preserve"><value>路由</value></data>
+  <data name="Nav.Transfers" xml:space="preserve"><value>传输任务</value></data>
+  <data name="Nav.Objects" xml:space="preserve"><value>对象</value></data>
+  <data name="Nav.Storage" xml:space="preserve"><value>存储</value></data>
+  <data name="Nav.Logs" xml:space="preserve"><value>审计日志</value></data>
+  <data name="Nav.Settings" xml:space="preserve"><value>设置</value></data>
+  <data name="Layout.SignedInAs" xml:space="preserve"><value>当前用户</value></data>
+  <data name="Layout.Language" xml:space="preserve"><value>界面语言</value></data>
+  <data name="Layout.LanguageApply" xml:space="preserve"><value>切换</value></data>
+  <data name="Layout.Logout" xml:space="preserve"><value>退出登录</value></data>
+  <data name="Layout.StorageStatus" xml:space="preserve"><value>存储状态</value></data>
+  <data name="Layout.StorageStatusLoading" xml:space="preserve"><value>正在加载存储状态…</value></data>
+  <data name="Layout.StorageUnavailable" xml:space="preserve"><value>存储卷尚未初始化</value></data>
+  <data name="Layout.ReceptionAllowed" xml:space="preserve"><value>允许接收</value></data>
+  <data name="Layout.ReceptionBlocked" xml:space="preserve"><value>拒绝接收</value></data>
+  <data name="Layout.Free" xml:space="preserve"><value>可用空间</value></data>
+  <data name="Layout.LastChecked" xml:space="preserve"><value>最近检查</value></data>
+  <data name="Layout.RetentionDays" xml:space="preserve"><value>保留天数</value></data>
+  <data name="Layout.CleanupEnabled" xml:space="preserve"><value>自动清理</value></data>
+  <data name="Layout.SkipToContent" xml:space="preserve"><value>跳到主要内容</value></data>
+  <data name="Language.ZhCn" xml:space="preserve"><value>简体中文</value></data>
+  <data name="Language.En" xml:space="preserve"><value>English</value></data>
+  <data name="Language.Es" xml:space="preserve"><value>Español</value></data>
+  <data name="Common.Yes" xml:space="preserve"><value>是</value></data>
+  <data name="Common.No" xml:space="preserve"><value>否</value></data>
+  <data name="Common.All" xml:space="preserve"><value>全部</value></data>
+  <data name="Common.Apply" xml:space="preserve"><value>筛选</value></data>
+  <data name="Common.Reset" xml:space="preserve"><value>重置</value></data>
+  <data name="Common.Create" xml:space="preserve"><value>创建</value></data>
+  <data name="Common.Save" xml:space="preserve"><value>保存</value></data>
+  <data name="Common.Update" xml:space="preserve"><value>更新</value></data>
+  <data name="Common.Delete" xml:space="preserve"><value>删除</value></data>
+  <data name="Common.Actions" xml:space="preserve"><value>操作</value></data>
+  <data name="Common.Details" xml:space="preserve"><value>详情</value></data>
+  <data name="Common.Previous" xml:space="preserve"><value>上一页</value></data>
+  <data name="Common.Next" xml:space="preserve"><value>下一页</value></data>
+  <data name="Common.Page" xml:space="preserve"><value>第</value></data>
+  <data name="Common.PageSize" xml:space="preserve"><value>每页条数</value></data>
+  <data name="Common.Sort" xml:space="preserve"><value>排序</value></data>
+  <data name="Common.Total" xml:space="preserve"><value>总计</value></data>
+  <data name="Common.Loading" xml:space="preserve"><value>加载中…</value></data>
+  <data name="Common.NoData" xml:space="preserve"><value>暂无数据</value></data>
+  <data name="Common.Back" xml:space="preserve"><value>返回</value></data>
+  <data name="Common.Edit" xml:space="preserve"><value>编辑</value></data>
+  <data name="Common.Status" xml:space="preserve"><value>状态</value></data>
+  <data name="Common.Role" xml:space="preserve"><value>角色</value></data>
+  <data name="Common.Name" xml:space="preserve"><value>名称</value></data>
+  <data name="Common.Host" xml:space="preserve"><value>主机</value></data>
+  <data name="Common.Port" xml:space="preserve"><value>端口</value></data>
+  <data name="Common.AeTitle" xml:space="preserve"><value>AE 标题</value></data>
+  <data name="Common.Enabled" xml:space="preserve"><value>启用</value></data>
+  <data name="Common.Disabled" xml:space="preserve"><value>禁用</value></data>
+  <data name="Common.CreatedAt" xml:space="preserve"><value>创建时间</value></data>
+  <data name="Common.UpdatedAt" xml:space="preserve"><value>更新时间</value></data>
+  <data name="Common.Size" xml:space="preserve"><value>大小</value></data>
+  <data name="Common.Modality" xml:space="preserve"><value>模态</value></data>
+  <data name="Common.RoutingStatus" xml:space="preserve"><value>路由状态</value></data>
+  <data name="Common.ReceivedAt" xml:space="preserve"><value>接收时间</value></data>
+  <data name="Common.ArchiveStatus" xml:space="preserve"><value>归档状态</value></data>
+  <data name="Common.Attempts" xml:space="preserve"><value>尝试次数</value></data>
+  <data name="Common.Error" xml:space="preserve"><value>错误</value></data>
+  <data name="Common.LastError" xml:space="preserve"><value>最近错误</value></data>
+  <data name="Common.Priority" xml:space="preserve"><value>优先级</value></data>
+  <data name="Common.Conditions" xml:space="preserve"><value>匹配条件</value></data>
+  <data name="Common.Destination" xml:space="preserve"><value>目标节点</value></data>
+  <data name="Common.Destinations" xml:space="preserve"><value>目标节点</value></data>
+  <data name="Common.From" xml:space="preserve"><value>开始时间</value></data>
+  <data name="Common.To" xml:space="preserve"><value>结束时间</value></data>
+  <data name="Common.EventType" xml:space="preserve"><value>事件类型</value></data>
+  <data name="Common.OccurredAt" xml:space="preserve"><value>发生时间</value></data>
+  <data name="Common.Actor" xml:space="preserve"><value>操作者</value></data>
+  <data name="Common.Action" xml:space="preserve"><value>动作</value></data>
+  <data name="Common.Resource" xml:space="preserve"><value>资源</value></data>
+  <data name="Common.Outcome" xml:space="preserve"><value>结果</value></data>
+  <data name="Common.Timestamp" xml:space="preserve"><value>时间</value></data>
+  <data name="Common.Message" xml:space="preserve"><value>消息</value></data>
+  <data name="Common.StartedAt" xml:space="preserve"><value>开始时间</value></data>
+  <data name="Common.CompletedAt" xml:space="preserve"><value>完成时间</value></data>
+  <data name="Common.LockedUntil" xml:space="preserve"><value>锁定至</value></data>
+  <data name="Common.LastLoginAt" xml:space="preserve"><value>最近登录</value></data>
+  <data name="Common.FailedLoginAttempts" xml:space="preserve"><value>失败登录次数</value></data>
+  <data name="Common.MustChangePassword" xml:space="preserve"><value>要求修改密码</value></data>
+  <data name="Common.Duration" xml:space="preserve"><value>耗时</value></data>
+  <data name="Common.Path" xml:space="preserve"><value>路径</value></data>
+  <data name="Common.Volume" xml:space="preserve"><value>存储卷</value></data>
+  <data name="Common.ExpiresAt" xml:space="preserve"><value>过期时间</value></data>
+  <data name="Common.Created" xml:space="preserve"><value>已创建</value></data>
+  <data name="Common.Updated" xml:space="preserve"><value>已更新</value></data>
+  <data name="Common.Deleted" xml:space="preserve"><value>已删除</value></data>
+  <data name="Confirm.Delete" xml:space="preserve"><value>确认删除该记录吗？</value></data>
+  <data name="Page.Dashboard.Title" xml:space="preserve"><value>运行仪表盘</value></data>
+  <data name="Page.Dashboard.Subtitle" xml:space="preserve"><value>查看节点、路由、传输、对象与存储保护概览。</value></data>
+  <data name="Page.Dashboard.TotalNodes" xml:space="preserve"><value>节点总数</value></data>
+  <data name="Page.Dashboard.EnabledNodes" xml:space="preserve"><value>已启用节点</value></data>
+  <data name="Page.Dashboard.RemoteNodes" xml:space="preserve"><value>已启用远端</value></data>
+  <data name="Page.Dashboard.Routes" xml:space="preserve"><value>路由规则</value></data>
+  <data name="Page.Dashboard.Objects" xml:space="preserve"><value>影像对象</value></data>
+  <data name="Page.Dashboard.Jobs" xml:space="preserve"><value>传输任务</value></data>
+  <data name="Page.Dashboard.PendingJobs" xml:space="preserve"><value>等待中任务</value></data>
+  <data name="Page.Dashboard.FailedJobs" xml:space="preserve"><value>失败任务</value></data>
+  <data name="Page.Dashboard.RecentJobs" xml:space="preserve"><value>最近传输任务</value></data>
+  <data name="Page.Dashboard.RecentAudit" xml:space="preserve"><value>最近审计事件</value></data>
+  <data name="Page.Dashboard.Storage" xml:space="preserve"><value>存储卷状态</value></data>
+  <data name="Page.Dashboard.StoragePolicy" xml:space="preserve"><value>存储保护策略</value></data>
+  <data name="Page.Dashboard.RecentEvents" xml:space="preserve"><value>最近存储保护事件</value></data>
+  <data name="Page.Dashboard.OpenNodes" xml:space="preserve"><value>管理节点</value></data>
+  <data name="Page.Dashboard.OpenTransfers" xml:space="preserve"><value>查看任务</value></data>
+  <data name="Page.Dashboard.OpenStorage" xml:space="preserve"><value>管理存储</value></data>
+  <data name="Page.Dashboard.NoJobs" xml:space="preserve"><value>暂无传输任务</value></data>
+  <data name="Page.Dashboard.NoAudit" xml:space="preserve"><value>暂无审计事件</value></data>
+  <data name="Page.Dashboard.NoEvents" xml:space="preserve"><value>暂无存储保护事件</value></data>
+  <data name="Page.Dashboard.NoStorage" xml:space="preserve"><value>存储卷尚未初始化，等待首条影像写入。</value></data>
+  <data name="Page.Dashboard.RetentionSummary" xml:space="preserve"><value>保留 @days 天；自动清理：@cleanup</value></data>
+  <data name="Page.Nodes.Title" xml:space="preserve"><value>DICOM 节点</value></data>
+  <data name="Page.Nodes.Subtitle" xml:space="preserve"><value>维护本地与远端节点配置并进行 C-ECHO 连通性检查。</value></data>
+  <data name="Page.Nodes.FilterPlaceholder" xml:space="preserve"><value>按名称、AE 标题或主机过滤</value></data>
+  <data name="Page.Nodes.RoleAll" xml:space="preserve"><value>全部角色</value></data>
+  <data name="Page.Nodes.RoleLocal" xml:space="preserve"><value>本地节点</value></data>
+  <data name="Page.Nodes.RoleRemote" xml:space="preserve"><value>远端节点</value></data>
+  <data name="Page.Nodes.CreateTitle" xml:space="preserve"><value>新增节点</value></data>
+  <data name="Page.Nodes.EditTitle" xml:space="preserve"><value>编辑节点</value></data>
+  <data name="Page.Nodes.NoItems" xml:space="preserve"><value>没有匹配的节点</value></data>
+  <data name="Page.Nodes.Echo" xml:space="preserve"><value>C-ECHO</value></data>
+  <data name="Page.Routes.Title" xml:space="preserve"><value>路由规则</value></data>
+  <data name="Page.Routes.Subtitle" xml:space="preserve"><value>按优先级配置 DICOM 路由条件和目标节点。</value></data>
+  <data name="Page.Routes.FilterPlaceholder" xml:space="preserve"><value>按匹配条件过滤</value></data>
+  <data name="Page.Routes.EnabledAll" xml:space="preserve"><value>全部状态</value></data>
+  <data name="Page.Routes.EnabledOnly" xml:space="preserve"><value>仅启用</value></data>
+  <data name="Page.Routes.DisabledOnly" xml:space="preserve"><value>仅禁用</value></data>
+  <data name="Page.Routes.CreateTitle" xml:space="preserve"><value>新增路由</value></data>
+  <data name="Page.Routes.EditTitle" xml:space="preserve"><value>编辑路由</value></data>
+  <data name="Page.Routes.NoItems" xml:space="preserve"><value>没有匹配的路由规则</value></data>
+  <data name="Page.Routes.ConditionsHint" xml:space="preserve"><value>JSON 条件对象，例如 {"modality":"CT"}</value></data>
+  <data name="Page.Routes.DestinationsHint" xml:space="preserve"><value>可选择多个远端节点作为目标。</value></data>
+  <data name="Page.Transfers.Title" xml:space="preserve"><value>传输任务</value></data>
+  <data name="Page.Transfers.Subtitle" xml:space="preserve"><value>筛选并查看任务详情，对任务执行重试、取消、暂停与恢复。</value></data>
+  <data name="Page.Transfers.StatusAll" xml:space="preserve"><value>全部状态</value></data>
+  <data name="Page.Transfers.DestinationAll" xml:space="preserve"><value>全部目标</value></data>
+  <data name="Page.Transfers.ObjectIdPlaceholder" xml:space="preserve"><value>对象 UUID</value></data>
+  <data name="Page.Transfers.NoItems" xml:space="preserve"><value>没有匹配的传输任务</value></data>
+  <data name="Page.Transfers.ViewDetails" xml:space="preserve"><value>查看详情</value></data>
+  <data name="Page.Transfers.DetailsTitle" xml:space="preserve"><value>任务详情</value></data>
+  <data name="Page.Transfers.Retry" xml:space="preserve"><value>重试</value></data>
+  <data name="Page.Transfers.Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Page.Transfers.Pause" xml:space="preserve"><value>暂停</value></data>
+  <data name="Page.Transfers.Resume" xml:space="preserve"><value>恢复</value></data>
+  <data name="Page.Transfers.NoAttempts" xml:space="preserve"><value>暂无传输尝试记录</value></data>
+  <data name="Page.Transfers.DestinationNode" xml:space="preserve"><value>目标节点</value></data>
+  <data name="Page.Transfers.Routing" xml:space="preserve"><value>路由信息</value></data>
+  <data name="Page.Transfers.LastAttemptAt" xml:space="preserve"><value>最近尝试时间</value></data>
+  <data name="Page.Transfers.NextAttemptAt" xml:space="preserve"><value>下次尝试时间</value></data>
+  <data name="Page.Objects.Title" xml:space="preserve"><value>影像对象</value></data>
+  <data name="Page.Objects.Subtitle" xml:space="preserve"><value>按路由状态查看接收到的 DICOM 对象与元数据。</value></data>
+  <data name="Page.Objects.RoutingAll" xml:space="preserve"><value>全部路由状态</value></data>
+  <data name="Page.Objects.NoItems" xml:space="preserve"><value>没有匹配的影像对象</value></data>
+  <data name="Page.Objects.DetailsTitle" xml:space="preserve"><value>对象详情</value></data>
+  <data name="Page.Objects.Sha256" xml:space="preserve"><value>SHA-256</value></data>
+  <data name="Page.Objects.SopInstanceUid" xml:space="preserve"><value>SOP Instance UID</value></data>
+  <data name="Page.Objects.StudyUid" xml:space="preserve"><value>Study UID</value></data>
+  <data name="Page.Objects.SeriesUid" xml:space="preserve"><value>Series UID</value></data>
+  <data name="Page.Objects.PatientId" xml:space="preserve"><value>患者编号</value></data>
+  <data name="Page.Objects.SourceAe" xml:space="preserve"><value>来源 AE</value></data>
+  <data name="Page.Objects.LocalPath" xml:space="preserve"><value>本地路径</value></data>
+  <data name="Page.Storage.Title" xml:space="preserve"><value>存储保护与容量</value></data>
+  <data name="Page.Storage.Subtitle" xml:space="preserve"><value>监控卷水位、接收拒绝事件与容量保护策略；归档与清理子页面将在后续里程碑扩展。</value></data>
+  <data name="Page.Storage.StatusTitle" xml:space="preserve"><value>存储卷状态</value></data>
+  <data name="Page.Storage.PolicyTitle" xml:space="preserve"><value>保护策略</value></data>
+  <data name="Page.Storage.UpdatePolicy" xml:space="preserve"><value>更新策略</value></data>
+  <data name="Page.Storage.RetentionDays" xml:space="preserve"><value>保留天数</value></data>
+  <data name="Page.Storage.SyncWindowStart" xml:space="preserve"><value>归档同步窗口开始（HH:mm）</value></data>
+  <data name="Page.Storage.SyncWindowEnd" xml:space="preserve"><value>归档同步窗口结束（HH:mm）</value></data>
+  <data name="Page.Storage.CleanupEnabled" xml:space="preserve"><value>启用自动清理</value></data>
+  <data name="Page.Storage.AllowCleanupWithoutArchive" xml:space="preserve"><value>允许无归档清理（高风险）</value></data>
+  <data name="Page.Storage.ConfirmHighRisk" xml:space="preserve"><value>确认高风险变更</value></data>
+  <data name="Page.Storage.ConfirmHighRiskHint" xml:space="preserve"><value>启用无归档清理时必须显式确认。</value></data>
+  <data name="Page.Storage.EventsTitle" xml:space="preserve"><value>存储保护时间线</value></data>
+  <data name="Page.Storage.EventAll" xml:space="preserve"><value>全部事件</value></data>
+  <data name="Page.Storage.NoItems" xml:space="preserve"><value>没有匹配的存储保护事件</value></data>
+  <data name="Page.Storage.CleanupTitle" xml:space="preserve"><value>最近清理任务</value></data>
+  <data name="Page.Storage.CleanupJobs" xml:space="preserve"><value>清理任务</value></data>
+  <data name="Page.Storage.NoCleanupJobs" xml:space="preserve"><value>暂无清理任务</value></data>
+  <data name="Page.Storage.NoVolume" xml:space="preserve"><value>存储卷尚未初始化</value></data>
+  <data name="Page.Storage.Reception" xml:space="preserve"><value>接收策略</value></data>
+  <data name="Page.Storage.LastRejection" xml:space="preserve"><value>最近拒绝事件</value></data>
+  <data name="Page.Storage.NoRejection" xml:space="preserve"><value>暂无接收拒绝记录</value></data>
+  <data name="Page.Storage.CapacityDetails" xml:space="preserve"><value>容量明细</value></data>
+  <data name="Page.Storage.FreeBytes" xml:space="preserve"><value>可用字节</value></data>
+  <data name="Page.Storage.UsedBytes" xml:space="preserve"><value>已用字节</value></data>
+  <data name="Page.Storage.ReservedBytes" xml:space="preserve"><value>预留字节</value></data>
+  <data name="Page.Storage.FreePercent" xml:space="preserve"><value>可用比例</value></data>
+  <data name="Page.Storage.CheckedAt" xml:space="preserve"><value>检查时间</value></data>
+  <data name="Page.Storage.Path" xml:space="preserve"><value>卷路径</value></data>
+  <data name="Page.Logs.Title" xml:space="preserve"><value>审计日志</value></data>
+  <data name="Page.Logs.Subtitle" xml:space="preserve"><value>仅展示审计元数据，不包含秘密或载荷内容。</value></data>
+  <data name="Page.Logs.MetadataNotice" xml:space="preserve"><value>审计查询仅返回操作者、动作、资源、时间与结果等元数据。</value></data>
+  <data name="Page.Logs.ActorPlaceholder" xml:space="preserve"><value>按操作者过滤</value></data>
+  <data name="Page.Logs.ActionPlaceholder" xml:space="preserve"><value>按动作过滤</value></data>
+  <data name="Page.Logs.ResourcePlaceholder" xml:space="preserve"><value>按资源过滤</value></data>
+  <data name="Page.Logs.OutcomeAll" xml:space="preserve"><value>全部结果</value></data>
+  <data name="Page.Logs.FromPlaceholder" xml:space="preserve"><value>开始日期（ISO-8601）</value></data>
+  <data name="Page.Logs.ToPlaceholder" xml:space="preserve"><value>结束日期（ISO-8601）</value></data>
+  <data name="Page.Logs.NoItems" xml:space="preserve"><value>没有匹配的审计事件</value></data>
+  <data name="Page.Settings.Title" xml:space="preserve"><value>系统设置</value></data>
+  <data name="Page.Settings.Subtitle" xml:space="preserve"><value>管理界面账号、角色与 API 令牌；敏感凭据仅在创建时显示一次。</value></data>
+  <data name="Page.Settings.UsersTitle" xml:space="preserve"><value>用户管理</value></data>
+  <data name="Page.Settings.CreateUserTitle" xml:space="preserve"><value>创建用户</value></data>
+  <data name="Page.Settings.UserName" xml:space="preserve"><value>用户名</value></data>
+  <data name="Page.Settings.Password" xml:space="preserve"><value>密码</value></data>
+  <data name="Page.Settings.RoleAdmin" xml:space="preserve"><value>管理员</value></data>
+  <data name="Page.Settings.RoleOperator" xml:space="preserve"><value>操作员</value></data>
+  <data name="Page.Settings.RoleReadonly" xml:space="preserve"><value>只读用户</value></data>
+  <data name="Page.Settings.RoleAuditor" xml:space="preserve"><value>审计员</value></data>
+  <data name="Page.Settings.CreateUser" xml:space="preserve"><value>创建用户</value></data>
+  <data name="Page.Settings.NoUsers" xml:space="preserve"><value>暂无用户</value></data>
+  <data name="Page.Settings.ResetPasswordTitle" xml:space="preserve"><value>重置密码</value></data>
+  <data name="Page.Settings.ResetPassword" xml:space="preserve"><value>重置密码</value></data>
+  <data name="Page.Settings.UpdateRole" xml:space="preserve"><value>调整角色</value></data>
+  <data name="Page.Settings.UserEnable" xml:space="preserve"><value>启用账号</value></data>
+  <data name="Page.Settings.UserDisable" xml:space="preserve"><value>禁用账号</value></data>
+  <data name="Page.Settings.TokensTitle" xml:space="preserve"><value>API 令牌</value></data>
+  <data name="Page.Settings.CreateTokenTitle" xml:space="preserve"><value>签发令牌</value></data>
+  <data name="Page.Settings.TokenName" xml:space="preserve"><value>令牌名称</value></data>
+  <data name="Page.Settings.TokenRole" xml:space="preserve"><value>令牌角色</value></data>
+  <data name="Page.Settings.TokenExpiresAt" xml:space="preserve"><value>过期时间（可选，ISO-8601）</value></data>
+  <data name="Page.Settings.IssueToken" xml:space="preserve"><value>签发令牌</value></data>
+  <data name="Page.Settings.Revoke" xml:space="preserve"><value>吊销</value></data>
+  <data name="Page.Settings.NoTokens" xml:space="preserve"><value>暂无 API 令牌</value></data>
+  <data name="Page.Settings.ApiKey" xml:space="preserve"><value>API 令牌明文（仅显示一次）</value></data>
+  <data name="Page.Settings.UserColumn" xml:space="preserve"><value>用户</value></data>
+  <data name="Page.Settings.TokenColumn" xml:space="preserve"><value>令牌</value></data>
+  <data name="Page.Settings.Prefix" xml:space="preserve"><value>前缀</value></data>
+  <data name="Status.Normal" xml:space="preserve"><value>正常</value></data>
+  <data name="Status.Warning" xml:space="preserve"><value>警告</value></data>
+  <data name="Status.Critical" xml:space="preserve"><value>严重</value></data>
+  <data name="Status.Recovery" xml:space="preserve"><value>恢复中</value></data>
+  <data name="Status.Offline" xml:space="preserve"><value>离线</value></data>
+  <data name="Status.Pending" xml:space="preserve"><value>等待中</value></data>
+  <data name="Status.InProgress" xml:space="preserve"><value>进行中</value></data>
+  <data name="Status.Delivered" xml:space="preserve"><value>已投递</value></data>
+  <data name="Status.RetryWait" xml:space="preserve"><value>等待重试</value></data>
+  <data name="Status.Failed" xml:space="preserve"><value>失败</value></data>
+  <data name="Status.Unknown" xml:space="preserve"><value>未知</value></data>
+  <data name="Status.Cancelled" xml:space="preserve"><value>已取消</value></data>
+  <data name="Status.DeadLetter" xml:space="preserve"><value>死信</value></data>
+  <data name="Status.Success" xml:space="preserve"><value>成功</value></data>
+  <data name="Status.Failure" xml:space="preserve"><value>失败</value></data>
+  <data name="Status.Denied" xml:space="preserve"><value>拒绝</value></data>
+  <data name="Status.Persisted" xml:space="preserve"><value>已持久化</value></data>
+  <data name="Status.Quarantined" xml:space="preserve"><value>已隔离</value></data>
+  <data name="Status.Deleted" xml:space="preserve"><value>已删除</value></data>
+  <data name="Status.Missing" xml:space="preserve"><value>缺失</value></data>
+  <data name="Status.Routed" xml:space="preserve"><value>已路由</value></data>
+  <data name="Status.NoRoute" xml:space="preserve"><value>无路由</value></data>
+  <data name="Status.NotArchived" xml:space="preserve"><value>未归档</value></data>
+  <data name="Status.Archived" xml:space="preserve"><value>已归档</value></data>
+  <data name="Status.Verified" xml:space="preserve"><value>已校验</value></data>
+  <data name="Status.Restored" xml:space="preserve"><value>已恢复</value></data>
+  <data name="Status.Running" xml:space="preserve"><value>运行中</value></data>
+  <data name="Status.Completed" xml:space="preserve"><value>已完成</value></data>
+  <data name="Status.DryRun" xml:space="preserve"><value>预演</value></data>
+  <data name="Status.VerifiedCleanup" xml:space="preserve"><value>已校验清理</value></data>
+  <data name="Status.HighRiskNoArchive" xml:space="preserve"><value>无归档高风险清理</value></data>
+  <data name="Status.StateChanged" xml:space="preserve"><value>状态变化</value></data>
+  <data name="Status.CapacityRejected" xml:space="preserve"><value>容量拒绝</value></data>
+  <data name="Status.ReceiveAborted" xml:space="preserve"><value>接收中止</value></data>
+  <data name="Status.StartupConsistency" xml:space="preserve"><value>启动一致性检查</value></data>
+  <data name="Status.CleanupDryRun" xml:space="preserve"><value>清理预演</value></data>
+  <data name="Status.Local" xml:space="preserve"><value>本地</value></data>
+  <data name="Status.Remote" xml:space="preserve"><value>远端</value></data>
+  <data name="Status.True" xml:space="preserve"><value>是</value></data>
+  <data name="Status.False" xml:space="preserve"><value>否</value></data>
+  <data name="Error.Forbidden" xml:space="preserve"><value>当前角色无权执行该操作。</value></data>
+  <data name="Error.InvalidQuery" xml:space="preserve"><value>筛选或分页参数无效，请检查后重试。</value></data>
+  <data name="Error.NotFound" xml:space="preserve"><value>请求的记录不存在。</value></data>
+  <data name="Error.Validation" xml:space="preserve"><value>提交内容校验失败，请修正后重试。</value></data>
+  <data name="Error.OperationFailed" xml:space="preserve"><value>操作未成功，请查看详情。</value></data>
+  <data name="Error.EchoFailed" xml:space="preserve"><value>C-ECHO 检查失败。</value></data>
+  <data name="Error.HighRiskConfirmation" xml:space="preserve"><value>启用无归档清理需要显式确认高风险变更。</value></data>
+  <data name="Message.Created" xml:space="preserve"><value>创建成功。</value></data>
+  <data name="Message.Updated" xml:space="preserve"><value>更新成功。</value></data>
+  <data name="Message.Deleted" xml:space="preserve"><value>删除成功。</value></data>
+  <data name="Message.EchoSuccess" xml:space="preserve"><value>C-ECHO 成功，远端节点可达。</value></data>
+  <data name="Message.PolicyUpdated" xml:space="preserve"><value>存储保护策略已更新。</value></data>
+  <data name="Message.UserCreated" xml:space="preserve"><value>用户创建成功。</value></data>
+  <data name="Message.UserUpdated" xml:space="preserve"><value>用户信息已更新。</value></data>
+  <data name="Message.UserPasswordReset" xml:space="preserve"><value>密码已重置。</value></data>
+  <data name="Message.TokenCreated" xml:space="preserve"><value>API 令牌已签发，请立即保存明文。</value></data>
+  <data name="Message.TokenRevoked" xml:space="preserve"><value>API 令牌已吊销。</value></data>
+  <data name="Message.JobRetried" xml:space="preserve"><value>任务已进入重试队列。</value></data>
+  <data name="Message.JobCancelled" xml:space="preserve"><value>任务已取消。</value></data>
+  <data name="Message.JobPaused" xml:space="preserve"><value>任务已暂停。</value></data>
+  <data name="Message.JobResumed" xml:space="preserve"><value>任务已恢复。</value></data>
+  <data name="Common.Id" xml:space="preserve"><value>ID</value></data>
+  <data name="Common.Reason" xml:space="preserve"><value>原因</value></data>
+  <data name="Common.Mode" xml:space="preserve"><value>模式</value></data>
+  <data name="Common.Capacity" xml:space="preserve"><value>容量</value></data>
+  <data name="Common.CandidateCount" xml:space="preserve"><value>候选对象数</value></data>
+  <data name="Common.CandidateBytes" xml:space="preserve"><value>候选字节数</value></data>
+  <data name="Common.DeletedCount" xml:space="preserve"><value>已删除数</value></data>
+  <data name="Common.FinishedAt" xml:space="preserve"><value>结束时间</value></data>
+  <data name="Common.LastUsedAt" xml:space="preserve"><value>最后使用时间</value></data>
+  <data name="Common.RevokedAt" xml:space="preserve"><value>吊销时间</value></data>
+  <data name="Common.RuleId" xml:space="preserve"><value>路由规则</value></data>
+  <data name="Common.ObjectId" xml:space="preserve"><value>对象 ID</value></data>
+  <data name="Common.Checksum" xml:space="preserve"><value>校验和</value></data>
+  <data name="Status.Active" xml:space="preserve"><value>有效</value></data>
+  <data name="Status.Revoked" xml:space="preserve"><value>已吊销</value></data>
+<data name="Common.Copy" xml:space="preserve"><value>复制</value></data><data name="Confirm.RevokeToken" xml:space="preserve"><value>确认吊销该 API 令牌吗？</value></data><data name="Common.Free" xml:space="preserve"><value>可用</value></data><data name="Common.LocalStorage" xml:space="preserve"><value>本地存储</value></data><data name="Common.JobCount" xml:space="preserve"><value>任务数</value></data><data name="Common.Paused" xml:space="preserve"><value>已暂停</value></data><data name="Common.StatusChanged" xml:space="preserve"><value>状态变更时间</value></data><data name="Page.Objects.SopClassUid" xml:space="preserve"><value>SOP Class UID</value></data><data name="Page.Storage.CleanupJobsTitle" xml:space="preserve"><value>清理任务</value></data><data name="Page.Storage.Free" xml:space="preserve"><value>可用空间</value></data><data name="Page.Storage.HighRiskConfirm" xml:space="preserve"><value>确认高风险</value></data><data name="Page.Storage.LastChecked" xml:space="preserve"><value>最近检查</value></data><data name="Page.Storage.MinFreeEmergency" xml:space="preserve"><value>最小可用空间 / 紧急预留</value></data><data name="Page.Storage.NoEvents" xml:space="preserve"><value>没有匹配的存储保护事件</value></data><data name="Page.Storage.PollingHint" xml:space="preserve"><value>每 30 秒自动刷新</value></data><data name="Page.Storage.Reserved" xml:space="preserve"><value>预留空间</value></data><data name="Page.Storage.SpoolUsed" xml:space="preserve"><value>暂存已用</value></data><data name="Page.Storage.StateChanged" xml:space="preserve"><value>状态变更时间</value></data><data name="Page.Storage.StateTransition" xml:space="preserve"><value>状态迁移</value></data><data name="Page.Storage.SyncWindow" xml:space="preserve"><value>同步窗口</value></data><data name="Page.Storage.WarningCritical" xml:space="preserve"><value>警告 / 严重阈值</value></data></root>

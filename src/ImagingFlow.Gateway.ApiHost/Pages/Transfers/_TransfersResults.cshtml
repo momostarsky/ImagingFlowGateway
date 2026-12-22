@@ -1,0 +1,193 @@
+@model ImagingFlow.Gateway.ApiHost.Pages.Transfers.IndexModel
+@{
+    var results = Model.Results;
+    var totalPages = Math.Max(1, (int)Math.Ceiling(results.Total / (double)results.PageSize));
+    var detail = Model.Detail;
+}
+@if (Model.DisplayMessage is not null)
+{
+    <div class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800" role="status">@Model.DisplayMessage</div>
+}
+@if (Model.ErrorMessage is not null)
+{
+    <div class="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert">
+        <div class="font-medium">@Model.ErrorMessage</div>
+        @if (Model.ErrorDetails.Count > 0)
+        {
+            <ul class="mt-1 list-disc pl-5 text-xs">
+                @foreach (var detailItem in Model.ErrorDetails)
+                {
+                    <li>@detailItem</li>
+                }
+            </ul>
+        }
+    </div>
+}
+
+@if (detail is not null)
+{
+    <section class="mb-6 rounded-xl border border-indigo-200 bg-white p-5 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <h2 class="text-base font-semibold text-slate-900">@L["Page.Transfers.DetailsTitle"]</h2>
+                <p class="mt-1 break-all font-mono text-xs text-slate-500">@detail.Id</p>
+            </div>
+            <a asp-page="/Transfers/Index" asp-all-route-data="@Model.RouteValues(results.Page)" class="rounded border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">@L["Common.Back"]</a>
+        </div>
+        <dl class="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            <div><dt class="text-xs text-slate-500">@L["Common.Status"]</dt><dd class="mt-0.5"><span class="rounded-full px-2 py-0.5 text-xs font-medium @Model.StatusBadgeClass(detail.Status)">@Model.StatusLabel(detail.Status)</span></dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Common.ObjectId"]</dt><dd class="mt-0.5 break-all font-mono text-xs">@detail.ObjectId</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Common.Destination"]</dt><dd class="mt-0.5">@(detail.Destination?.Name ?? detail.DestinationId.ToString())</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Common.Attempts"]</dt><dd class="mt-0.5">@detail.Attempts</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Common.Status"] (@L["Common.Paused"])</dt><dd class="mt-0.5">@Model.StatusLabel(detail.Paused.ToString())</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Page.Transfers.NextAttemptAt"]</dt><dd class="mt-0.5">@(detail.NextRetryAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "-")</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Common.StatusChanged"]</dt><dd class="mt-0.5">@detail.StatusChangedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Common.CreatedAt"]</dt><dd class="mt-0.5">@detail.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Common.LastError"]</dt><dd class="mt-0.5 break-all">@(detail.LastErrorCode ?? "-") @detail.LastErrorMessage</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Page.Transfers.Routing"]</dt><dd class="mt-0.5 break-all font-mono text-xs">@(detail.Routing.RouteRuleId?.ToString() ?? "-") / @detail.Routing.RouteSnapshotHash</dd></div>
+        </dl>
+
+        @if (detail.DicomObject is not null)
+        {
+            <div class="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+                <div class="font-semibold text-slate-700">@L["Page.Objects.DetailsTitle"]</div>
+                <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div><span class="text-slate-500">@L["Page.Objects.SopInstanceUid"]:</span> <span class="break-all font-mono">@detail.DicomObject.SopInstanceUid</span></div>
+                    <div><span class="text-slate-500">@L["Common.Modality"]:</span> @(detail.DicomObject.Modality ?? "-")</div>
+                    <div><span class="text-slate-500">@L["Common.Size"]:</span> @AdminPageModel.FormatBytes(detail.DicomObject.Size)</div>
+                    <div><span class="text-slate-500">@L["Common.Checksum"]:</span> <span class="break-all font-mono">@detail.DicomObject.Checksum</span></div>
+                </div>
+            </div>
+        }
+
+        @if (Model.CanOperate)
+        {
+            <div class="mt-4 flex flex-wrap gap-2">
+                @foreach (var action in new[] { "Retry", "Cancel", "Pause", "Resume" })
+                {
+                    <form method="post" asp-page="/Transfers/Index" asp-page-handler="Operate"
+                          hx-post="@Url.Page("/Transfers/Index", new { handler = "Operate" })"
+                          hx-target="#transfers-results"
+                          hx-swap="innerHTML">
+                        <input type="hidden" name="id" value="@detail.Id" />
+                        <input type="hidden" name="action" value="@action" />
+                        <input type="hidden" name="status" value="@Model.StatusFilter" />
+                        <input type="hidden" name="destinationId" value="@Model.DestinationFilter" />
+                        <input type="hidden" name="objectId" value="@Model.ObjectFilter" />
+                        <input type="hidden" name="pageNumber" value="@results.Page" />
+                        <input type="hidden" name="pageSize" value="@Model.PageSizeToken" />
+                        <input type="hidden" name="sort" value="@Model.Sort" />
+                        <button type="submit" class="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100">
+                            @L[$"Page.Transfers.{action}"]
+                        </button>
+                    </form>
+                }
+            </div>
+        }
+
+        <div class="mt-4">
+            <h3 class="text-sm font-semibold text-slate-900">@L["Common.Attempts"]</h3>
+            @if (detail.AttemptHistory.Count == 0)
+            {
+                <p class="mt-2 text-xs text-slate-500">@L["Page.Transfers.NoAttempts"]</p>
+            }
+            else
+            {
+                <div class="mt-2 overflow-x-auto">
+                    <table class="min-w-full text-left text-xs">
+                        <thead class="uppercase text-slate-500">
+                            <tr>
+                                <th class="py-1 pr-3">@L["Common.Status"]</th>
+                                <th class="py-1 pr-3">@L["Common.Error"]</th>
+                                <th class="py-1 pr-3">@L["Common.StartedAt"]</th>
+                                <th class="py-1">@L["Common.FinishedAt"]</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @foreach (var attempt in detail.AttemptHistory)
+                            {
+                                <tr>
+                                    <td class="py-1 pr-3">@Model.StatusLabel(attempt.Result)</td>
+                                    <td class="py-1 pr-3 break-all">@attempt.ErrorCode @attempt.ErrorMessage</td>
+                                    <td class="py-1 pr-3">@attempt.StartedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</td>
+                                    <td class="py-1">@(attempt.EndedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "-")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </section>
+}
+
+<section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                <tr>
+                    <th class="px-4 py-3">@L["Common.Status"]</th>
+                    <th class="px-4 py-3">@L["Common.ObjectId"]</th>
+                    <th class="px-4 py-3">@L["Common.Destination"]</th>
+                    <th class="px-4 py-3">@L["Common.Attempts"]</th>
+                    <th class="px-4 py-3">
+                        <a href="@Model.SortLink("CreatedAt")" hx-get="@Model.SortLink("CreatedAt")" hx-target="#transfers-results" hx-swap="innerHTML" hx-push-url="true" class="hover:text-indigo-700">@L["Common.CreatedAt"] @Model.SortIndicator("CreatedAt")</a>
+                    </th>
+                    <th class="px-4 py-3 text-right">@L["Common.Actions"]</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                @if (results.Items.Count == 0)
+                {
+                    <tr>
+                        <td colspan="6" class="px-4 py-8 text-center text-slate-500">@L["Page.Transfers.NoItems"]</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var job in results.Items)
+                    {
+                        <tr class="align-top">
+                            <td class="px-4 py-3">
+                                <span class="rounded-full px-2 py-0.5 text-xs font-medium @Model.StatusBadgeClass(job.Status)">@Model.StatusLabel(job.Status)</span>
+                                @if (job.Paused)
+                                {
+                                    <span class="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">@L["Page.Transfers.Pause"]</span>
+                                }
+                            </td>
+                            <td class="px-4 py-3 break-all font-mono text-xs">@job.ObjectId</td>
+                            <td class="px-4 py-3 break-all font-mono text-xs">@job.DestinationId</td>
+                            <td class="px-4 py-3">@job.Attempts</td>
+                            <td class="px-4 py-3 text-xs text-slate-600">@job.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</td>
+                            <td class="px-4 py-3 text-right">
+                                <a asp-page="/Transfers/Index" asp-all-route-data="@Model.RouteValues(results.Page, job.Id.ToString())" class="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">@L["Page.Transfers.ViewDetails"]</a>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+        <span>@L["Common.Total"]: @results.Total</span>
+        <div class="flex items-center gap-2">
+            @if (results.Page > 1)
+            {
+                <a asp-page="/Transfers/Index" asp-all-route-data="@Model.RouteValues(results.Page - 1)" hx-get="@Url.Page("/Transfers/Index", Model.RouteValues(results.Page - 1))" hx-target="#transfers-results" hx-swap="innerHTML" hx-push-url="true" class="rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-100">@L["Common.Previous"]</a>
+            }
+            else
+            {
+                <span class="rounded border border-slate-200 bg-slate-100 px-2 py-1 text-slate-400">@L["Common.Previous"]</span>
+            }
+            <span>@L["Common.Page"] @results.Page / @totalPages</span>
+            @if (results.Page < totalPages)
+            {
+                <a asp-page="/Transfers/Index" asp-all-route-data="@Model.RouteValues(results.Page + 1)" hx-get="@Url.Page("/Transfers/Index", Model.RouteValues(results.Page + 1))" hx-target="#transfers-results" hx-swap="innerHTML" hx-push-url="true" class="rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-100">@L["Common.Next"]</a>
+            }
+            else
+            {
+                <span class="rounded border border-slate-200 bg-slate-100 px-2 py-1 text-slate-400">@L["Common.Next"]</span>
+            }
+        </div>
+    </div>
+</section>

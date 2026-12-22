@@ -37,6 +37,7 @@ public sealed class CoverageGateOptions
         "Persistence/Migrations/",
         "Persistence/Entities/",
         "/obj/",
+        "ImagingFlow.Gateway.ApiHost/",
     ];
 
     public static IReadOnlyList<string> DefaultCorePackages { get; } =

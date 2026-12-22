@@ -34,6 +34,7 @@
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Security/ImagingFlow.Gateway.Security.csproj" />
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Licensing/ImagingFlow.Gateway.Licensing.csproj" />
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Diagnostics/ImagingFlow.Gateway.Diagnostics.csproj" />
+    <ProjectReference Include="../../src/ImagingFlow.Gateway.ApiHost/ImagingFlow.Gateway.ApiHost.csproj" />
     <ProjectReference Include="..\..\tools\ImagingFlow.Gateway.CoverageGate\ImagingFlow.Gateway.CoverageGate.csproj" />
   </ItemGroup>
 

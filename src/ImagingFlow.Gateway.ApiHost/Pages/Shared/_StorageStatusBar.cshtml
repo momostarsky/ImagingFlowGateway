@@ -1,0 +1,27 @@
+@model AdminDashboardView
+
+<div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2 text-xs text-slate-600 sm:px-6 lg:px-8">
+    <span class="font-semibold text-slate-700">@L["Layout.StorageStatus"]</span>
+    @if (Model.StorageStatus is null)
+    {
+        <span class="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">@L["Layout.StorageUnavailable"]</span>
+    }
+    else
+    {
+        var storage = Model.StorageStatus;
+        <span class="rounded-full px-2 py-0.5 font-medium @(storage.ReceptionAllowed ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800")">
+            @(storage.ReceptionAllowed ? L["Layout.ReceptionAllowed"] : L["Layout.ReceptionBlocked"])
+        </span>
+        <span class="rounded-full px-2 py-0.5 font-medium @(storage.Status.ToLowerInvariant() switch { "normal" => "bg-emerald-100 text-emerald-800", "warning" => "bg-amber-100 text-amber-800", "critical" or "offline" => "bg-rose-100 text-rose-800", _ => "bg-slate-100 text-slate-700" })">
+            @{
+                var localizedStatus = L[$"Status.{storage.Status}"];
+                var statusText = localizedStatus.ResourceNotFound ? storage.Status : localizedStatus.Value;
+            }
+            @statusText
+        </span>
+        <span>@L["Layout.Free"]: @storage.FreeBytes.ToString("N0") B (@storage.FreePercent.ToString("0.0", CultureInfo.InvariantCulture)%)</span>
+        <span>@L["Layout.LastChecked"]: @(storage.LastCheckedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "-")</span>
+    }
+    <span>@L["Layout.RetentionDays"]: @Model.Policy.RetentionDays</span>
+    <span>@L["Layout.CleanupEnabled"]: @(Model.Policy.CleanupEnabled ? L["Common.Yes"] : L["Common.No"])</span>
+</div>

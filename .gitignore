@@ -46,6 +46,9 @@ bld/
 [Oo]ut/
 [Ll]og/
 [Ll]ogs/
+# 管理界面日志/审计页面源码目录不受日志忽略规则影响
+!src/ImagingFlow.Gateway.ApiHost/Pages/Logs/
+!src/ImagingFlow.Gateway.ApiHost/Pages/Logs/**
 
 # Build results on 'Bin' directories
 **/[Bb]in/*

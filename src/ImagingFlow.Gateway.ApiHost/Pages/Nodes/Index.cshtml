@@ -1,0 +1,120 @@
+@page
+@model ImagingFlow.Gateway.ApiHost.Pages.Nodes.IndexModel
+@{
+    ViewData["Title"] = L["Page.Nodes.Title"];
+}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold tracking-tight text-slate-900">@L["Page.Nodes.Title"]</h1>
+    <p class="mt-1 text-sm text-slate-600">@L["Page.Nodes.Subtitle"]</p>
+</div>
+
+@if (Model.StatusMessage is not null)
+{
+    <div class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800" role="status">@Model.StatusMessage</div>
+}
+
+<section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <form method="get" asp-page="/Nodes/Index"
+          class="flex flex-wrap items-end gap-3"
+          hx-get="@Url.Page("/Nodes/Index")"
+          hx-target="#nodes-results"
+          hx-swap="innerHTML"
+          hx-push-url="true"
+          hx-trigger="submit, change from:select">
+        <div class="min-w-56 flex-1">
+            <label for="nodes-q" class="block text-xs font-medium text-slate-600">@L["Common.Name"] / @L["Common.AeTitle"] / @L["Common.Host"]</label>
+            <input id="nodes-q" name="q" value="@Model.Search" placeholder="@L["Page.Nodes.FilterPlaceholder"]"
+                   class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+            <label for="nodes-role" class="block text-xs font-medium text-slate-600">@L["Common.Role"]</label>
+            <select id="nodes-role" name="role" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                <option value="">@L["Page.Nodes.RoleAll"]</option>
+                <option value="Local" selected="@(string.Equals(Model.RoleFilter, "Local", StringComparison.OrdinalIgnoreCase))">@L["Page.Nodes.RoleLocal"]</option>
+                <option value="Remote" selected="@(string.Equals(Model.RoleFilter, "Remote", StringComparison.OrdinalIgnoreCase))">@L["Page.Nodes.RoleRemote"]</option>
+            </select>
+        </div>
+        <div>
+            <label for="nodes-pagesize" class="block text-xs font-medium text-slate-600">@L["Common.PageSize"]</label>
+            <select id="nodes-pagesize" name="pageSize" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                @foreach (var size in new[] { 25, 50, 100 })
+                {
+                    <option value="@size" selected="@(Model.Results.PageSize == size)">@size</option>
+                }
+            </select>
+        </div>
+        <input type="hidden" name="sort" value="@Model.Sort" />
+        <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">@L["Common.Apply"]</button>
+        <a asp-page="/Nodes/Index" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">@L["Common.Reset"]</a>
+    </form>
+</section>
+
+<div id="nodes-results" class="mt-6">
+    @await Html.PartialAsync("_NodesResults", Model)
+</div>
+
+@if (Model.CanOperate)
+{
+    <section class="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 class="text-base font-semibold text-slate-900">
+            @(Model.EditNode is null ? L["Page.Nodes.CreateTitle"] : L["Page.Nodes.EditTitle"])
+        </h2>
+        <form method="post"
+              asp-page="/Nodes/Index"
+              asp-page-handler="@(Model.EditNode is null ? "Create" : "Update")"
+              class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+            @if (Model.EditNode is not null)
+            {
+                <input type="hidden" name="id" value="@Model.EditNode.Id" />
+            }
+            <input type="hidden" name="q" value="@Model.Search" />
+            <input type="hidden" name="role" value="@Model.RoleFilter" />
+            <input type="hidden" name="pageNumber" value="@Model.Results.Page" />
+            <input type="hidden" name="pageSize" value="@Model.PageSizeToken" />
+            <input type="hidden" name="sort" value="@Model.Sort" />
+            <div>
+                <label for="node-name" class="block text-xs font-medium text-slate-600">@L["Common.Name"]</label>
+                <input id="node-name" name="nodeName" value="@Model.EditNode?.Name" required maxlength="128"
+                       class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+                <label for="node-aetitle" class="block text-xs font-medium text-slate-600">@L["Common.AeTitle"]</label>
+                <input id="node-aetitle" name="nodeAeTitle" value="@Model.EditNode?.AeTitle" required maxlength="16"
+                       class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+                <label for="node-role" class="block text-xs font-medium text-slate-600">@L["Common.Role"]</label>
+                <select id="node-role" name="nodeRole" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <option value="Local" selected="@(Model.EditNode is null || string.Equals(Model.EditNode.Role, "Local", StringComparison.OrdinalIgnoreCase))">@L["Page.Nodes.RoleLocal"]</option>
+                    <option value="Remote" selected="@(Model.EditNode is not null && string.Equals(Model.EditNode.Role, "Remote", StringComparison.OrdinalIgnoreCase))">@L["Page.Nodes.RoleRemote"]</option>
+                </select>
+            </div>
+            <div>
+                <label for="node-host" class="block text-xs font-medium text-slate-600">@L["Common.Host"]</label>
+                <input id="node-host" name="nodeHost" value="@Model.EditNode?.Host" maxlength="255"
+                       class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+                <label for="node-port" class="block text-xs font-medium text-slate-600">@L["Common.Port"]</label>
+                <input id="node-port" name="nodePort" type="number" min="1" max="65535" value="@(Model.EditNode?.Port ?? 104)" required
+                       class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+                <label for="node-enabled" class="block text-xs font-medium text-slate-600">@L["Common.Enabled"]</label>
+                <select id="node-enabled" name="nodeEnabled" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <option value="true" selected="@(Model.EditNode?.Enabled != false)">@L["Common.Yes"]</option>
+                    <option value="false" selected="@(Model.EditNode?.Enabled == false)">@L["Common.No"]</option>
+                </select>
+            </div>
+            <div class="flex items-end gap-2 md:col-span-3">
+                <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
+                    @(Model.EditNode is null ? L["Common.Create"] : L["Common.Save"])
+                </button>
+                @if (Model.EditNode is not null)
+                {
+                    <a asp-page="/Nodes/Index" asp-all-route-data="@Model.RouteValues(Model.Results.Page)" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">@L["Common.Back"]</a>
+                }
+            </div>
+        </form>
+    </section>
+}

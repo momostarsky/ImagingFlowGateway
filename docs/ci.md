@@ -55,6 +55,7 @@
 - `Persistence/Migrations/`（EF Core 迁移与模型快照）
 - `Persistence/Entities/`（纯数据实体 POCO）
 - `/obj/`（构建期源生成代码，如 `LoggerMessage` 生成器输出）
+- `ImagingFlow.Gateway.ApiHost/`（Razor Pages 视图、PageModel 与 Minimal API 宿主；由集成/UI 测试覆盖，不纳入单元测试覆盖率门禁）
 
 说明：
 

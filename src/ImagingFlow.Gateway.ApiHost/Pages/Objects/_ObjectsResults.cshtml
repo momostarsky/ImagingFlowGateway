@@ -1,0 +1,117 @@
+@model ImagingFlow.Gateway.ApiHost.Pages.Objects.IndexModel
+@{
+    var results = Model.Results;
+    var totalPages = Math.Max(1, (int)Math.Ceiling(results.Total / (double)results.PageSize));
+    var detail = Model.Detail;
+}
+@if (Model.ErrorMessage is not null)
+{
+    <div class="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert">
+        <div class="font-medium">@Model.ErrorMessage</div>
+        @if (Model.ErrorDetails.Count > 0)
+        {
+            <ul class="mt-1 list-disc pl-5 text-xs">
+                @foreach (var detailItem in Model.ErrorDetails)
+                {
+                    <li>@detailItem</li>
+                }
+            </ul>
+        }
+    </div>
+}
+
+@if (detail is not null)
+{
+    <section class="mb-6 rounded-xl border border-indigo-200 bg-white p-5 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <h2 class="text-base font-semibold text-slate-900">@L["Page.Objects.DetailsTitle"]</h2>
+                <p class="mt-1 break-all font-mono text-xs text-slate-500">@detail.Id</p>
+            </div>
+            <a asp-page="/Objects/Index" asp-all-route-data="@Model.RouteValues(results.Page)" class="rounded border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">@L["Common.Back"]</a>
+        </div>
+        <dl class="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            <div><dt class="text-xs text-slate-500">@L["Page.Objects.SopInstanceUid"]</dt><dd class="mt-0.5 break-all font-mono text-xs">@detail.SopInstanceUid</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Page.Objects.SopClassUid"]</dt><dd class="mt-0.5 break-all font-mono text-xs">@detail.SopClassUid</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Page.Objects.StudyUid"]</dt><dd class="mt-0.5 break-all font-mono text-xs">@detail.StudyUid</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Page.Objects.SeriesUid"]</dt><dd class="mt-0.5 break-all font-mono text-xs">@detail.SeriesUid</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Common.Modality"]</dt><dd class="mt-0.5">@(detail.Modality ?? "-")</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Common.Size"]</dt><dd class="mt-0.5">@AdminPageModel.FormatBytes(detail.SizeBytes)</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Page.Objects.Sha256"]</dt><dd class="mt-0.5 break-all font-mono text-xs">@detail.Sha256</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Page.Objects.SourceAe"]</dt><dd class="mt-0.5">@(detail.SourceAeTitle ?? "-")</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Common.ReceivedAt"]</dt><dd class="mt-0.5">@detail.ReceivedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Common.RoutingStatus"]</dt><dd class="mt-0.5"><span class="rounded-full px-2 py-0.5 text-xs font-medium @Model.StatusBadgeClass(detail.RoutingStatus)">@Model.StatusLabel(detail.RoutingStatus)</span></dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Common.RuleId"]</dt><dd class="mt-0.5 break-all font-mono text-xs">@(detail.RouteRuleId?.ToString() ?? "-")</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Common.LocalStorage"]</dt><dd class="mt-0.5">@(detail.LocalStorageStatus is null ? "-" : Model.StatusLabel(detail.LocalStorageStatus))</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Common.ArchiveStatus"]</dt><dd class="mt-0.5">@(detail.ArchiveStatus is null ? "-" : Model.StatusLabel(detail.ArchiveStatus))</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Common.JobCount"]</dt><dd class="mt-0.5">@detail.JobCount</dd></div>
+        </dl>
+    </section>
+}
+
+<section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                <tr>
+                    <th class="px-4 py-3">@L["Common.Modality"]</th>
+                    <th class="px-4 py-3">@L["Page.Objects.SopInstanceUid"]</th>
+                    <th class="px-4 py-3">@L["Common.Size"]</th>
+                    <th class="px-4 py-3">@L["Common.RoutingStatus"]</th>
+                    <th class="px-4 py-3">@L["Common.ArchiveStatus"]</th>
+                    <th class="px-4 py-3">
+                        <a href="@Model.SortLink("ReceivedAt")" hx-get="@Model.SortLink("ReceivedAt")" hx-target="#objects-results" hx-swap="innerHTML" hx-push-url="true" class="hover:text-indigo-700">@L["Common.ReceivedAt"] @Model.SortIndicator("ReceivedAt")</a>
+                    </th>
+                    <th class="px-4 py-3 text-right">@L["Common.Actions"]</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                @if (results.Items.Count == 0)
+                {
+                    <tr>
+                        <td colspan="7" class="px-4 py-8 text-center text-slate-500">@L["Page.Objects.NoItems"]</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var item in results.Items)
+                    {
+                        <tr class="align-top">
+                            <td class="px-4 py-3">@(item.Modality ?? "-")</td>
+                            <td class="px-4 py-3 break-all font-mono text-xs">@item.SopInstanceUid</td>
+                            <td class="px-4 py-3">@AdminPageModel.FormatBytes(item.SizeBytes)</td>
+                            <td class="px-4 py-3"><span class="rounded-full px-2 py-0.5 text-xs font-medium @Model.StatusBadgeClass(item.RoutingStatus)">@Model.StatusLabel(item.RoutingStatus)</span></td>
+                            <td class="px-4 py-3">@(item.ArchiveStatus is null ? "-" : Model.StatusLabel(item.ArchiveStatus))</td>
+                            <td class="px-4 py-3 text-xs text-slate-600">@item.ReceivedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</td>
+                            <td class="px-4 py-3 text-right">
+                                <a asp-page="/Objects/Index" asp-all-route-data="@Model.RouteValues(results.Page, item.Id.ToString())" class="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">@L["Common.Details"]</a>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+        <span>@L["Common.Total"]: @results.Total</span>
+        <div class="flex items-center gap-2">
+            @if (results.Page > 1)
+            {
+                <a asp-page="/Objects/Index" asp-all-route-data="@Model.RouteValues(results.Page - 1)" hx-get="@Url.Page("/Objects/Index", Model.RouteValues(results.Page - 1))" hx-target="#objects-results" hx-swap="innerHTML" hx-push-url="true" class="rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-100">@L["Common.Previous"]</a>
+            }
+            else
+            {
+                <span class="rounded border border-slate-200 bg-slate-100 px-2 py-1 text-slate-400">@L["Common.Previous"]</span>
+            }
+            <span>@L["Common.Page"] @results.Page / @totalPages</span>
+            @if (results.Page < totalPages)
+            {
+                <a asp-page="/Objects/Index" asp-all-route-data="@Model.RouteValues(results.Page + 1)" hx-get="@Url.Page("/Objects/Index", Model.RouteValues(results.Page + 1))" hx-target="#objects-results" hx-swap="innerHTML" hx-push-url="true" class="rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-100">@L["Common.Next"]</a>
+            }
+            else
+            {
+                <span class="rounded border border-slate-200 bg-slate-100 px-2 py-1 text-slate-400">@L["Common.Next"]</span>
+            }
+        </div>
+    </div>
+</section>

@@ -1,0 +1,206 @@
+@page
+@model ImagingFlow.Gateway.ApiHost.Pages.Storage.IndexModel
+@{
+    ViewData["Title"] = L["Page.Storage.Title"];
+    var storage = Model.Status;
+    var policy = Model.Policy;
+}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold tracking-tight text-slate-900">@L["Page.Storage.Title"]</h1>
+    <p class="mt-1 text-sm text-slate-600">@L["Page.Storage.Subtitle"]</p>
+</div>
+
+@if (Model.StatusMessage is not null)
+{
+    <div class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800" role="status">@Model.StatusMessage</div>
+}
+
+<section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-base font-semibold text-slate-900">@L["Page.Storage.StatusTitle"]</h2>
+        <span class="text-xs text-slate-500">@L["Page.Storage.PollingHint"]</span>
+    </div>
+    @if (storage is null)
+    {
+        <p class="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">@L["Layout.StorageUnavailable"]</p>
+    }
+    else
+    {
+        <div class="mt-4 flex flex-wrap items-center gap-2 text-sm">
+            <span class="rounded-full px-2.5 py-0.5 text-xs font-medium @(storage.ReceptionAllowed ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800")">
+                @(storage.ReceptionAllowed ? L["Layout.ReceptionAllowed"] : L["Layout.ReceptionBlocked"])
+            </span>
+            <span class="rounded-full px-2.5 py-0.5 text-xs font-medium @Model.StatusBadgeClass(storage.Status)">@Model.StatusLabel(storage.Status)</span>
+            <span class="text-xs text-slate-500">@storage.Path</span>
+        </div>
+        <dl class="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div><dt class="text-xs text-slate-500">@L["Common.Capacity"]</dt><dd class="mt-0.5 font-medium">@AdminPageModel.FormatBytes(storage.CapacityBytes)</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Page.Storage.Free"]</dt><dd class="mt-0.5 font-medium">@AdminPageModel.FormatBytes(storage.FreeBytes) (@storage.FreePercent.ToString("0.0", CultureInfo.InvariantCulture)%)</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Page.Storage.SpoolUsed"]</dt><dd class="mt-0.5 font-medium">@AdminPageModel.FormatBytes(storage.SpoolUsedBytes)</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Page.Storage.Reserved"]</dt><dd class="mt-0.5 font-medium">@AdminPageModel.FormatBytes(storage.ReservedBytes)</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Page.Storage.LastChecked"]</dt><dd class="mt-0.5">@Model.FormatTimestamp(storage.LastCheckedAt)</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Page.Storage.StateChanged"]</dt><dd class="mt-0.5">@Model.FormatTimestamp(storage.StateChangedAt)</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Page.Storage.WarningCritical"]</dt><dd class="mt-0.5">@storage.Thresholds.WarningFreePercent.ToString("0.#", CultureInfo.InvariantCulture)% / @storage.Thresholds.CriticalFreePercent.ToString("0.#", CultureInfo.InvariantCulture)%</dd></div>
+            <div><dt class="text-xs text-slate-500">@L["Page.Storage.MinFreeEmergency"]</dt><dd class="mt-0.5">@AdminPageModel.FormatBytes(storage.Thresholds.MinimumFreeSpaceBytes) / @AdminPageModel.FormatBytes(storage.Thresholds.EmergencyReserveBytes)</dd></div>
+        </dl>
+        @if (storage.LastRejection is not null)
+        {
+            <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                <div class="font-semibold">@L["Page.Storage.LastRejection"]</div>
+                <div class="mt-1">
+                    @Model.StatusLabel(storage.LastRejection.EventType) - @storage.LastRejection.ReasonCode @storage.LastRejection.ReasonMessage
+                    (@Model.FormatTimestamp(storage.LastRejection.OccurredAt))
+                </div>
+            </div>
+        }
+    }
+</section>
+
+<section class="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <h2 class="text-base font-semibold text-slate-900">@L["Page.Storage.PolicyTitle"]</h2>
+    @if (policy is not null)
+    {
+        @if (!Model.CanOperate)
+        {
+            <dl class="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-5">
+                <div><dt class="text-xs text-slate-500">@L["Page.Storage.RetentionDays"]</dt><dd class="mt-0.5">@policy.RetentionDays</dd></div>
+                <div><dt class="text-xs text-slate-500">@L["Page.Storage.SyncWindow"]</dt><dd class="mt-0.5">@Model.FormatTime(policy.SyncWindowStart) - @Model.FormatTime(policy.SyncWindowEnd)</dd></div>
+                <div><dt class="text-xs text-slate-500">@L["Page.Storage.CleanupEnabled"]</dt><dd class="mt-0.5">@(policy.CleanupEnabled ? L["Common.Yes"] : L["Common.No"])</dd></div>
+                <div><dt class="text-xs text-slate-500">@L["Page.Storage.AllowCleanupWithoutArchive"]</dt><dd class="mt-0.5">@(policy.AllowCleanupWithoutArchive ? L["Common.Yes"] : L["Common.No"])</dd></div>
+            </dl>
+        }
+        else
+        {
+            <form method="post" asp-page="/Storage/Index" asp-page-handler="UpdatePolicy" class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <input type="hidden" name="from" value="@Model.From" />
+                <input type="hidden" name="to" value="@Model.To" />
+                <input type="hidden" name="eventType" value="@Model.EventType" />
+                <input type="hidden" name="pageNumber" value="@Model.Events.Page" />
+                <input type="hidden" name="pageSize" value="@Model.PageSizeToken" />
+                <input type="hidden" name="sort" value="@Model.Sort" />
+                <div>
+                    <label for="storage-retention" class="block text-xs font-medium text-slate-600">@L["Page.Storage.RetentionDays"]</label>
+                    <input id="storage-retention" name="retentionDays" type="number" min="1" required value="@policy.RetentionDays"
+                           class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                </div>
+                <div>
+                    <label for="storage-window-start" class="block text-xs font-medium text-slate-600">@L["Page.Storage.SyncWindowStart"]</label>
+                    <input id="storage-window-start" name="syncWindowStart" type="time" value="@Model.FormatTime(policy.SyncWindowStart)"
+                           class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                </div>
+                <div>
+                    <label for="storage-window-end" class="block text-xs font-medium text-slate-600">@L["Page.Storage.SyncWindowEnd"]</label>
+                    <input id="storage-window-end" name="syncWindowEnd" type="time" value="@Model.FormatTime(policy.SyncWindowEnd)"
+                           class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                </div>
+                <div class="flex flex-col justify-end gap-2 text-sm">
+                    <label class="flex items-center gap-2">
+                        <input type="checkbox" name="cleanupEnabled" value="true" checked="@policy.CleanupEnabled" />
+                        <span>@L["Page.Storage.CleanupEnabled"]</span>
+                    </label>
+                    <label class="flex items-center gap-2">
+                        <input type="checkbox" name="allowCleanupWithoutArchive" value="true" checked="@policy.AllowCleanupWithoutArchive" />
+                        <span>@L["Page.Storage.AllowCleanupWithoutArchive"]</span>
+                    </label>
+                </div>
+                <div class="md:col-span-2 lg:col-span-4">
+                    <label class="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                        <input type="checkbox" name="confirmHighRisk" value="true" class="mt-0.5" />
+                        <span>@L["Page.Storage.HighRiskConfirm"]</span>
+                    </label>
+                </div>
+                <div class="md:col-span-2 lg:col-span-4">
+                    <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">@L["Common.Save"]</button>
+                </div>
+            </form>
+        }
+    }
+</section>
+
+<section class="mt-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <h2 class="mb-3 text-base font-semibold text-slate-900">@L["Page.Storage.EventsTitle"]</h2>
+    <form method="get" asp-page="/Storage/Index"
+          class="flex flex-wrap items-end gap-3"
+          hx-get="@Url.Page("/Storage/Index")"
+          hx-target="#storage-events"
+          hx-swap="innerHTML"
+          hx-push-url="true"
+          hx-trigger="submit, change from:select">
+        <div>
+            <label for="storage-from" class="block text-xs font-medium text-slate-600">@L["Common.From"]</label>
+            <input id="storage-from" name="from" type="datetime-local" value="@Model.From" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+            <label for="storage-to" class="block text-xs font-medium text-slate-600">@L["Common.To"]</label>
+            <input id="storage-to" name="to" type="datetime-local" value="@Model.To" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+            <label for="storage-event-type" class="block text-xs font-medium text-slate-600">@L["Common.EventType"]</label>
+            <select id="storage-event-type" name="eventType" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                <option value="">@L["Common.All"]</option>
+                @foreach (var eventType in Enum.GetNames<StorageProtectionEventType>())
+                {
+                    <option value="@eventType" selected="@(string.Equals(Model.EventType, eventType, StringComparison.OrdinalIgnoreCase))">@Model.StatusLabel(eventType)</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label for="storage-pagesize" class="block text-xs font-medium text-slate-600">@L["Common.PageSize"]</label>
+            <select id="storage-pagesize" name="pageSize" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                @foreach (var size in new[] { 25, 50, 100 })
+                {
+                    <option value="@size" selected="@(Model.Events.PageSize == size)">@size</option>
+                }
+            </select>
+        </div>
+        <input type="hidden" name="sort" value="@Model.Sort" />
+        <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">@L["Common.Apply"]</button>
+        <a asp-page="/Storage/Index" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">@L["Common.Reset"]</a>
+    </form>
+</section>
+
+<div id="storage-events" class="mt-4">
+    @await Html.PartialAsync("_StorageEventsResults", Model)
+</div>
+
+<section class="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <h2 class="border-b border-slate-200 px-4 py-3 text-base font-semibold text-slate-900">@L["Page.Storage.CleanupJobsTitle"]</h2>
+    <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                <tr>
+                    <th class="px-4 py-3">@L["Common.Mode"]</th>
+                    <th class="px-4 py-3">@L["Common.Status"]</th>
+                    <th class="px-4 py-3">@L["Common.CandidateCount"]</th>
+                    <th class="px-4 py-3">@L["Common.CandidateBytes"]</th>
+                    <th class="px-4 py-3">@L["Common.DeletedCount"]</th>
+                    <th class="px-4 py-3">@L["Common.StartedAt"]</th>
+                    <th class="px-4 py-3">@L["Common.FinishedAt"]</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                @if (Model.CleanupJobs.Items.Count == 0)
+                {
+                    <tr>
+                        <td colspan="7" class="px-4 py-8 text-center text-slate-500">@L["Page.Storage.NoCleanupJobs"]</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var job in Model.CleanupJobs.Items)
+                    {
+                        <tr>
+                            <td class="px-4 py-3">@Model.StatusLabel(job.Mode)</td>
+                            <td class="px-4 py-3"><span class="rounded-full px-2 py-0.5 text-xs font-medium @Model.StatusBadgeClass(job.Status)">@Model.StatusLabel(job.Status)</span></td>
+                            <td class="px-4 py-3">@job.CandidateCount</td>
+                            <td class="px-4 py-3">@AdminPageModel.FormatBytes(job.CandidateBytes)</td>
+                            <td class="px-4 py-3">@job.DeletedCount</td>
+                            <td class="px-4 py-3 text-xs text-slate-600">@Model.FormatTimestamp(job.StartedAt)</td>
+                            <td class="px-4 py-3 text-xs text-slate-600">@Model.FormatTimestamp(job.FinishedAt)</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

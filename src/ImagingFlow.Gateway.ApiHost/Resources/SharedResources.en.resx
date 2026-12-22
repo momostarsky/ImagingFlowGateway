@@ -1,0 +1,321 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="App.Title" xml:space="preserve"><value>ImagingFlow Gateway</value></data>
+  <data name="App.Subtitle" xml:space="preserve"><value>DICOM receive, routing and archive console</value></data>
+  <data name="App.Footer" xml:space="preserve"><value>ImagingFlow Gateway management console</value></data>
+  <data name="Nav.Primary" xml:space="preserve"><value>Primary navigation</value></data>
+  <data name="Nav.Menu" xml:space="preserve"><value>Open menu</value></data>
+  <data name="Nav.Dashboard" xml:space="preserve"><value>Dashboard</value></data>
+  <data name="Nav.Nodes" xml:space="preserve"><value>Nodes</value></data>
+  <data name="Nav.Routes" xml:space="preserve"><value>Routes</value></data>
+  <data name="Nav.Transfers" xml:space="preserve"><value>Transfers</value></data>
+  <data name="Nav.Objects" xml:space="preserve"><value>Objects</value></data>
+  <data name="Nav.Storage" xml:space="preserve"><value>Storage</value></data>
+  <data name="Nav.Logs" xml:space="preserve"><value>Audit logs</value></data>
+  <data name="Nav.Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="Layout.SignedInAs" xml:space="preserve"><value>Signed in as</value></data>
+  <data name="Layout.Language" xml:space="preserve"><value>Language</value></data>
+  <data name="Layout.LanguageApply" xml:space="preserve"><value>Apply</value></data>
+  <data name="Layout.Logout" xml:space="preserve"><value>Sign out</value></data>
+  <data name="Layout.StorageStatus" xml:space="preserve"><value>Storage status</value></data>
+  <data name="Layout.StorageStatusLoading" xml:space="preserve"><value>Loading storage status…</value></data>
+  <data name="Layout.StorageUnavailable" xml:space="preserve"><value>Storage volume not initialized</value></data>
+  <data name="Layout.ReceptionAllowed" xml:space="preserve"><value>Reception allowed</value></data>
+  <data name="Layout.ReceptionBlocked" xml:space="preserve"><value>Reception blocked</value></data>
+  <data name="Layout.Free" xml:space="preserve"><value>Free space</value></data>
+  <data name="Layout.LastChecked" xml:space="preserve"><value>Last checked</value></data>
+  <data name="Layout.RetentionDays" xml:space="preserve"><value>Retention days</value></data>
+  <data name="Layout.CleanupEnabled" xml:space="preserve"><value>Automatic cleanup</value></data>
+  <data name="Layout.SkipToContent" xml:space="preserve"><value>Skip to main content</value></data>
+  <data name="Language.ZhCn" xml:space="preserve"><value>简体中文</value></data>
+  <data name="Language.En" xml:space="preserve"><value>English</value></data>
+  <data name="Language.Es" xml:space="preserve"><value>Español</value></data>
+  <data name="Common.Yes" xml:space="preserve"><value>Yes</value></data>
+  <data name="Common.No" xml:space="preserve"><value>No</value></data>
+  <data name="Common.All" xml:space="preserve"><value>All</value></data>
+  <data name="Common.Apply" xml:space="preserve"><value>Filter</value></data>
+  <data name="Common.Reset" xml:space="preserve"><value>Reset</value></data>
+  <data name="Common.Create" xml:space="preserve"><value>Create</value></data>
+  <data name="Common.Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Common.Update" xml:space="preserve"><value>Update</value></data>
+  <data name="Common.Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Common.Actions" xml:space="preserve"><value>Actions</value></data>
+  <data name="Common.Details" xml:space="preserve"><value>Details</value></data>
+  <data name="Common.Previous" xml:space="preserve"><value>Previous</value></data>
+  <data name="Common.Next" xml:space="preserve"><value>Next</value></data>
+  <data name="Common.Page" xml:space="preserve"><value>Page</value></data>
+  <data name="Common.PageSize" xml:space="preserve"><value>Page size</value></data>
+  <data name="Common.Sort" xml:space="preserve"><value>Sort</value></data>
+  <data name="Common.Total" xml:space="preserve"><value>Total</value></data>
+  <data name="Common.Loading" xml:space="preserve"><value>Loading…</value></data>
+  <data name="Common.NoData" xml:space="preserve"><value>No data</value></data>
+  <data name="Common.Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Common.Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Common.Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Common.Role" xml:space="preserve"><value>Role</value></data>
+  <data name="Common.Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Common.Host" xml:space="preserve"><value>Host</value></data>
+  <data name="Common.Port" xml:space="preserve"><value>Port</value></data>
+  <data name="Common.AeTitle" xml:space="preserve"><value>AE Title</value></data>
+  <data name="Common.Enabled" xml:space="preserve"><value>Enabled</value></data>
+  <data name="Common.Disabled" xml:space="preserve"><value>Disabled</value></data>
+  <data name="Common.CreatedAt" xml:space="preserve"><value>Created at</value></data>
+  <data name="Common.UpdatedAt" xml:space="preserve"><value>Updated at</value></data>
+  <data name="Common.Size" xml:space="preserve"><value>Size</value></data>
+  <data name="Common.Modality" xml:space="preserve"><value>Modality</value></data>
+  <data name="Common.RoutingStatus" xml:space="preserve"><value>Routing status</value></data>
+  <data name="Common.ReceivedAt" xml:space="preserve"><value>Received at</value></data>
+  <data name="Common.ArchiveStatus" xml:space="preserve"><value>Archive status</value></data>
+  <data name="Common.Attempts" xml:space="preserve"><value>Attempts</value></data>
+  <data name="Common.Error" xml:space="preserve"><value>Error</value></data>
+  <data name="Common.LastError" xml:space="preserve"><value>Last error</value></data>
+  <data name="Common.Priority" xml:space="preserve"><value>Priority</value></data>
+  <data name="Common.Conditions" xml:space="preserve"><value>Conditions</value></data>
+  <data name="Common.Destination" xml:space="preserve"><value>Destination</value></data>
+  <data name="Common.Destinations" xml:space="preserve"><value>Destination nodes</value></data>
+  <data name="Common.From" xml:space="preserve"><value>From</value></data>
+  <data name="Common.To" xml:space="preserve"><value>To</value></data>
+  <data name="Common.EventType" xml:space="preserve"><value>Event type</value></data>
+  <data name="Common.OccurredAt" xml:space="preserve"><value>Occurred at</value></data>
+  <data name="Common.Actor" xml:space="preserve"><value>Actor</value></data>
+  <data name="Common.Action" xml:space="preserve"><value>Action</value></data>
+  <data name="Common.Resource" xml:space="preserve"><value>Resource</value></data>
+  <data name="Common.Outcome" xml:space="preserve"><value>Outcome</value></data>
+  <data name="Common.Timestamp" xml:space="preserve"><value>Timestamp</value></data>
+  <data name="Common.Message" xml:space="preserve"><value>Message</value></data>
+  <data name="Common.StartedAt" xml:space="preserve"><value>Started at</value></data>
+  <data name="Common.CompletedAt" xml:space="preserve"><value>Completed at</value></data>
+  <data name="Common.LockedUntil" xml:space="preserve"><value>Locked until</value></data>
+  <data name="Common.LastLoginAt" xml:space="preserve"><value>Last login</value></data>
+  <data name="Common.FailedLoginAttempts" xml:space="preserve"><value>Failed login attempts</value></data>
+  <data name="Common.MustChangePassword" xml:space="preserve"><value>Must change password</value></data>
+  <data name="Common.Duration" xml:space="preserve"><value>Duration</value></data>
+  <data name="Common.Path" xml:space="preserve"><value>Path</value></data>
+  <data name="Common.Volume" xml:space="preserve"><value>Volume</value></data>
+  <data name="Common.ExpiresAt" xml:space="preserve"><value>Expires at</value></data>
+  <data name="Common.Created" xml:space="preserve"><value>Created</value></data>
+  <data name="Common.Updated" xml:space="preserve"><value>Updated</value></data>
+  <data name="Common.Deleted" xml:space="preserve"><value>Deleted</value></data>
+  <data name="Confirm.Delete" xml:space="preserve"><value>Delete this record?</value></data>
+  <data name="Page.Dashboard.Title" xml:space="preserve"><value>Operations dashboard</value></data>
+  <data name="Page.Dashboard.Subtitle" xml:space="preserve"><value>Overview of nodes, routes, transfers, objects and storage protection.</value></data>
+  <data name="Page.Dashboard.TotalNodes" xml:space="preserve"><value>Total nodes</value></data>
+  <data name="Page.Dashboard.EnabledNodes" xml:space="preserve"><value>Enabled nodes</value></data>
+  <data name="Page.Dashboard.RemoteNodes" xml:space="preserve"><value>Enabled remote</value></data>
+  <data name="Page.Dashboard.Routes" xml:space="preserve"><value>Route rules</value></data>
+  <data name="Page.Dashboard.Objects" xml:space="preserve"><value>DICOM objects</value></data>
+  <data name="Page.Dashboard.Jobs" xml:space="preserve"><value>Transfer jobs</value></data>
+  <data name="Page.Dashboard.PendingJobs" xml:space="preserve"><value>Pending jobs</value></data>
+  <data name="Page.Dashboard.FailedJobs" xml:space="preserve"><value>Failed jobs</value></data>
+  <data name="Page.Dashboard.RecentJobs" xml:space="preserve"><value>Recent transfer jobs</value></data>
+  <data name="Page.Dashboard.RecentAudit" xml:space="preserve"><value>Recent audit events</value></data>
+  <data name="Page.Dashboard.Storage" xml:space="preserve"><value>Storage volume status</value></data>
+  <data name="Page.Dashboard.StoragePolicy" xml:space="preserve"><value>Storage protection policy</value></data>
+  <data name="Page.Dashboard.RecentEvents" xml:space="preserve"><value>Recent storage protection events</value></data>
+  <data name="Page.Dashboard.OpenNodes" xml:space="preserve"><value>Manage nodes</value></data>
+  <data name="Page.Dashboard.OpenTransfers" xml:space="preserve"><value>View jobs</value></data>
+  <data name="Page.Dashboard.OpenStorage" xml:space="preserve"><value>Manage storage</value></data>
+  <data name="Page.Dashboard.NoJobs" xml:space="preserve"><value>No transfer jobs</value></data>
+  <data name="Page.Dashboard.NoAudit" xml:space="preserve"><value>No audit events</value></data>
+  <data name="Page.Dashboard.NoEvents" xml:space="preserve"><value>No storage protection events</value></data>
+  <data name="Page.Dashboard.NoStorage" xml:space="preserve"><value>Storage volume is not initialized yet.</value></data>
+  <data name="Page.Dashboard.RetentionSummary" xml:space="preserve"><value>Retention @days days; automatic cleanup: @cleanup</value></data>
+  <data name="Page.Nodes.Title" xml:space="preserve"><value>DICOM nodes</value></data>
+  <data name="Page.Nodes.Subtitle" xml:space="preserve"><value>Manage local and remote nodes and run C-ECHO checks.</value></data>
+  <data name="Page.Nodes.FilterPlaceholder" xml:space="preserve"><value>Filter by name, AE title or host</value></data>
+  <data name="Page.Nodes.RoleAll" xml:space="preserve"><value>All roles</value></data>
+  <data name="Page.Nodes.RoleLocal" xml:space="preserve"><value>Local nodes</value></data>
+  <data name="Page.Nodes.RoleRemote" xml:space="preserve"><value>Remote nodes</value></data>
+  <data name="Page.Nodes.CreateTitle" xml:space="preserve"><value>Add node</value></data>
+  <data name="Page.Nodes.EditTitle" xml:space="preserve"><value>Edit node</value></data>
+  <data name="Page.Nodes.NoItems" xml:space="preserve"><value>No matching nodes</value></data>
+  <data name="Page.Nodes.Echo" xml:space="preserve"><value>C-ECHO</value></data>
+  <data name="Page.Routes.Title" xml:space="preserve"><value>Routing rules</value></data>
+  <data name="Page.Routes.Subtitle" xml:space="preserve"><value>Configure DICOM routing conditions and destination nodes by priority.</value></data>
+  <data name="Page.Routes.FilterPlaceholder" xml:space="preserve"><value>Filter by conditions</value></data>
+  <data name="Page.Routes.EnabledAll" xml:space="preserve"><value>All statuses</value></data>
+  <data name="Page.Routes.EnabledOnly" xml:space="preserve"><value>Enabled only</value></data>
+  <data name="Page.Routes.DisabledOnly" xml:space="preserve"><value>Disabled only</value></data>
+  <data name="Page.Routes.CreateTitle" xml:space="preserve"><value>Add route</value></data>
+  <data name="Page.Routes.EditTitle" xml:space="preserve"><value>Edit route</value></data>
+  <data name="Page.Routes.NoItems" xml:space="preserve"><value>No matching routing rules</value></data>
+  <data name="Page.Routes.ConditionsHint" xml:space="preserve"><value>JSON condition object, e.g. {"modality":"CT"}</value></data>
+  <data name="Page.Routes.DestinationsHint" xml:space="preserve"><value>Select one or more remote nodes as destinations.</value></data>
+  <data name="Page.Transfers.Title" xml:space="preserve"><value>Transfer jobs</value></data>
+  <data name="Page.Transfers.Subtitle" xml:space="preserve"><value>Filter and inspect jobs; retry, cancel, pause or resume them.</value></data>
+  <data name="Page.Transfers.StatusAll" xml:space="preserve"><value>All statuses</value></data>
+  <data name="Page.Transfers.DestinationAll" xml:space="preserve"><value>All destinations</value></data>
+  <data name="Page.Transfers.ObjectIdPlaceholder" xml:space="preserve"><value>Object UUID</value></data>
+  <data name="Page.Transfers.NoItems" xml:space="preserve"><value>No matching transfer jobs</value></data>
+  <data name="Page.Transfers.ViewDetails" xml:space="preserve"><value>View details</value></data>
+  <data name="Page.Transfers.DetailsTitle" xml:space="preserve"><value>Job details</value></data>
+  <data name="Page.Transfers.Retry" xml:space="preserve"><value>Retry</value></data>
+  <data name="Page.Transfers.Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Page.Transfers.Pause" xml:space="preserve"><value>Pause</value></data>
+  <data name="Page.Transfers.Resume" xml:space="preserve"><value>Resume</value></data>
+  <data name="Page.Transfers.NoAttempts" xml:space="preserve"><value>No transfer attempts</value></data>
+  <data name="Page.Transfers.DestinationNode" xml:space="preserve"><value>Destination node</value></data>
+  <data name="Page.Transfers.Routing" xml:space="preserve"><value>Routing</value></data>
+  <data name="Page.Transfers.LastAttemptAt" xml:space="preserve"><value>Last attempt at</value></data>
+  <data name="Page.Transfers.NextAttemptAt" xml:space="preserve"><value>Next attempt at</value></data>
+  <data name="Page.Objects.Title" xml:space="preserve"><value>DICOM objects</value></data>
+  <data name="Page.Objects.Subtitle" xml:space="preserve"><value>Browse received DICOM objects and metadata by routing status.</value></data>
+  <data name="Page.Objects.RoutingAll" xml:space="preserve"><value>All routing statuses</value></data>
+  <data name="Page.Objects.NoItems" xml:space="preserve"><value>No matching DICOM objects</value></data>
+  <data name="Page.Objects.DetailsTitle" xml:space="preserve"><value>Object details</value></data>
+  <data name="Page.Objects.Sha256" xml:space="preserve"><value>SHA-256</value></data>
+  <data name="Page.Objects.SopInstanceUid" xml:space="preserve"><value>SOP Instance UID</value></data>
+  <data name="Page.Objects.StudyUid" xml:space="preserve"><value>Study UID</value></data>
+  <data name="Page.Objects.SeriesUid" xml:space="preserve"><value>Series UID</value></data>
+  <data name="Page.Objects.PatientId" xml:space="preserve"><value>Patient ID</value></data>
+  <data name="Page.Objects.SourceAe" xml:space="preserve"><value>Source AE</value></data>
+  <data name="Page.Objects.LocalPath" xml:space="preserve"><value>Local path</value></data>
+  <data name="Page.Storage.Title" xml:space="preserve"><value>Storage protection and capacity</value></data>
+  <data name="Page.Storage.Subtitle" xml:space="preserve"><value>Monitor volume capacity, reception rejections and protection policy; archive and cleanup subpages arrive in later milestones.</value></data>
+  <data name="Page.Storage.StatusTitle" xml:space="preserve"><value>Storage volume status</value></data>
+  <data name="Page.Storage.PolicyTitle" xml:space="preserve"><value>Protection policy</value></data>
+  <data name="Page.Storage.UpdatePolicy" xml:space="preserve"><value>Update policy</value></data>
+  <data name="Page.Storage.RetentionDays" xml:space="preserve"><value>Retention days</value></data>
+  <data name="Page.Storage.SyncWindowStart" xml:space="preserve"><value>Archive sync window start (HH:mm)</value></data>
+  <data name="Page.Storage.SyncWindowEnd" xml:space="preserve"><value>Archive sync window end (HH:mm)</value></data>
+  <data name="Page.Storage.CleanupEnabled" xml:space="preserve"><value>Enable automatic cleanup</value></data>
+  <data name="Page.Storage.AllowCleanupWithoutArchive" xml:space="preserve"><value>Allow cleanup without archive (high risk)</value></data>
+  <data name="Page.Storage.ConfirmHighRisk" xml:space="preserve"><value>Confirm high-risk change</value></data>
+  <data name="Page.Storage.ConfirmHighRiskHint" xml:space="preserve"><value>Explicit confirmation is required to enable cleanup without archive.</value></data>
+  <data name="Page.Storage.EventsTitle" xml:space="preserve"><value>Storage protection timeline</value></data>
+  <data name="Page.Storage.EventAll" xml:space="preserve"><value>All events</value></data>
+  <data name="Page.Storage.NoItems" xml:space="preserve"><value>No matching storage protection events</value></data>
+  <data name="Page.Storage.CleanupTitle" xml:space="preserve"><value>Recent cleanup jobs</value></data>
+  <data name="Page.Storage.CleanupJobs" xml:space="preserve"><value>Cleanup jobs</value></data>
+  <data name="Page.Storage.NoCleanupJobs" xml:space="preserve"><value>No cleanup jobs</value></data>
+  <data name="Page.Storage.NoVolume" xml:space="preserve"><value>Storage volume not initialized</value></data>
+  <data name="Page.Storage.Reception" xml:space="preserve"><value>Reception</value></data>
+  <data name="Page.Storage.LastRejection" xml:space="preserve"><value>Latest rejection</value></data>
+  <data name="Page.Storage.NoRejection" xml:space="preserve"><value>No reception rejections</value></data>
+  <data name="Page.Storage.CapacityDetails" xml:space="preserve"><value>Capacity details</value></data>
+  <data name="Page.Storage.FreeBytes" xml:space="preserve"><value>Free bytes</value></data>
+  <data name="Page.Storage.UsedBytes" xml:space="preserve"><value>Used bytes</value></data>
+  <data name="Page.Storage.ReservedBytes" xml:space="preserve"><value>Reserved bytes</value></data>
+  <data name="Page.Storage.FreePercent" xml:space="preserve"><value>Free percent</value></data>
+  <data name="Page.Storage.CheckedAt" xml:space="preserve"><value>Checked at</value></data>
+  <data name="Page.Storage.Path" xml:space="preserve"><value>Volume path</value></data>
+  <data name="Page.Logs.Title" xml:space="preserve"><value>Audit logs</value></data>
+  <data name="Page.Logs.Subtitle" xml:space="preserve"><value>Audit metadata only; secrets and payloads are never exposed.</value></data>
+  <data name="Page.Logs.MetadataNotice" xml:space="preserve"><value>Audit queries return metadata such as actor, action, resource, time and outcome only.</value></data>
+  <data name="Page.Logs.ActorPlaceholder" xml:space="preserve"><value>Filter by actor</value></data>
+  <data name="Page.Logs.ActionPlaceholder" xml:space="preserve"><value>Filter by action</value></data>
+  <data name="Page.Logs.ResourcePlaceholder" xml:space="preserve"><value>Filter by resource</value></data>
+  <data name="Page.Logs.OutcomeAll" xml:space="preserve"><value>All outcomes</value></data>
+  <data name="Page.Logs.FromPlaceholder" xml:space="preserve"><value>From date (ISO-8601)</value></data>
+  <data name="Page.Logs.ToPlaceholder" xml:space="preserve"><value>To date (ISO-8601)</value></data>
+  <data name="Page.Logs.NoItems" xml:space="preserve"><value>No matching audit events</value></data>
+  <data name="Page.Settings.Title" xml:space="preserve"><value>System settings</value></data>
+  <data name="Page.Settings.Subtitle" xml:space="preserve"><value>Manage console users, roles and API tokens; sensitive credentials are shown once on creation.</value></data>
+  <data name="Page.Settings.UsersTitle" xml:space="preserve"><value>User management</value></data>
+  <data name="Page.Settings.CreateUserTitle" xml:space="preserve"><value>Create user</value></data>
+  <data name="Page.Settings.UserName" xml:space="preserve"><value>Username</value></data>
+  <data name="Page.Settings.Password" xml:space="preserve"><value>Password</value></data>
+  <data name="Page.Settings.RoleAdmin" xml:space="preserve"><value>Administrator</value></data>
+  <data name="Page.Settings.RoleOperator" xml:space="preserve"><value>Operator</value></data>
+  <data name="Page.Settings.RoleReadonly" xml:space="preserve"><value>Read-only</value></data>
+  <data name="Page.Settings.RoleAuditor" xml:space="preserve"><value>Auditor</value></data>
+  <data name="Page.Settings.CreateUser" xml:space="preserve"><value>Create user</value></data>
+  <data name="Page.Settings.NoUsers" xml:space="preserve"><value>No users</value></data>
+  <data name="Page.Settings.ResetPasswordTitle" xml:space="preserve"><value>Reset password</value></data>
+  <data name="Page.Settings.ResetPassword" xml:space="preserve"><value>Reset password</value></data>
+  <data name="Page.Settings.UpdateRole" xml:space="preserve"><value>Change role</value></data>
+  <data name="Page.Settings.UserEnable" xml:space="preserve"><value>Enable account</value></data>
+  <data name="Page.Settings.UserDisable" xml:space="preserve"><value>Disable account</value></data>
+  <data name="Page.Settings.TokensTitle" xml:space="preserve"><value>API tokens</value></data>
+  <data name="Page.Settings.CreateTokenTitle" xml:space="preserve"><value>Issue token</value></data>
+  <data name="Page.Settings.TokenName" xml:space="preserve"><value>Token name</value></data>
+  <data name="Page.Settings.TokenRole" xml:space="preserve"><value>Token role</value></data>
+  <data name="Page.Settings.TokenExpiresAt" xml:space="preserve"><value>Expires at (optional, ISO-8601)</value></data>
+  <data name="Page.Settings.IssueToken" xml:space="preserve"><value>Issue token</value></data>
+  <data name="Page.Settings.Revoke" xml:space="preserve"><value>Revoke</value></data>
+  <data name="Page.Settings.NoTokens" xml:space="preserve"><value>No API tokens</value></data>
+  <data name="Page.Settings.ApiKey" xml:space="preserve"><value>API token plaintext (shown once)</value></data>
+  <data name="Page.Settings.UserColumn" xml:space="preserve"><value>User</value></data>
+  <data name="Page.Settings.TokenColumn" xml:space="preserve"><value>Token</value></data>
+  <data name="Page.Settings.Prefix" xml:space="preserve"><value>Prefix</value></data>
+  <data name="Status.Normal" xml:space="preserve"><value>Normal</value></data>
+  <data name="Status.Warning" xml:space="preserve"><value>Warning</value></data>
+  <data name="Status.Critical" xml:space="preserve"><value>Critical</value></data>
+  <data name="Status.Recovery" xml:space="preserve"><value>Recovery</value></data>
+  <data name="Status.Offline" xml:space="preserve"><value>Offline</value></data>
+  <data name="Status.Pending" xml:space="preserve"><value>Pending</value></data>
+  <data name="Status.InProgress" xml:space="preserve"><value>In progress</value></data>
+  <data name="Status.Delivered" xml:space="preserve"><value>Delivered</value></data>
+  <data name="Status.RetryWait" xml:space="preserve"><value>Waiting to retry</value></data>
+  <data name="Status.Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="Status.Unknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Status.Cancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="Status.DeadLetter" xml:space="preserve"><value>Dead letter</value></data>
+  <data name="Status.Success" xml:space="preserve"><value>Success</value></data>
+  <data name="Status.Failure" xml:space="preserve"><value>Failure</value></data>
+  <data name="Status.Denied" xml:space="preserve"><value>Denied</value></data>
+  <data name="Status.Persisted" xml:space="preserve"><value>Persisted</value></data>
+  <data name="Status.Quarantined" xml:space="preserve"><value>Quarantined</value></data>
+  <data name="Status.Deleted" xml:space="preserve"><value>Deleted</value></data>
+  <data name="Status.Missing" xml:space="preserve"><value>Missing</value></data>
+  <data name="Status.Routed" xml:space="preserve"><value>Routed</value></data>
+  <data name="Status.NoRoute" xml:space="preserve"><value>No route</value></data>
+  <data name="Status.NotArchived" xml:space="preserve"><value>Not archived</value></data>
+  <data name="Status.Archived" xml:space="preserve"><value>Archived</value></data>
+  <data name="Status.Verified" xml:space="preserve"><value>Verified</value></data>
+  <data name="Status.Restored" xml:space="preserve"><value>Restored</value></data>
+  <data name="Status.Running" xml:space="preserve"><value>Running</value></data>
+  <data name="Status.Completed" xml:space="preserve"><value>Completed</value></data>
+  <data name="Status.DryRun" xml:space="preserve"><value>Dry run</value></data>
+  <data name="Status.VerifiedCleanup" xml:space="preserve"><value>Verified cleanup</value></data>
+  <data name="Status.HighRiskNoArchive" xml:space="preserve"><value>High-risk no-archive cleanup</value></data>
+  <data name="Status.StateChanged" xml:space="preserve"><value>State changed</value></data>
+  <data name="Status.CapacityRejected" xml:space="preserve"><value>Capacity rejected</value></data>
+  <data name="Status.ReceiveAborted" xml:space="preserve"><value>Receive aborted</value></data>
+  <data name="Status.StartupConsistency" xml:space="preserve"><value>Startup consistency</value></data>
+  <data name="Status.CleanupDryRun" xml:space="preserve"><value>Cleanup dry run</value></data>
+  <data name="Status.Local" xml:space="preserve"><value>Local</value></data>
+  <data name="Status.Remote" xml:space="preserve"><value>Remote</value></data>
+  <data name="Status.True" xml:space="preserve"><value>Yes</value></data>
+  <data name="Status.False" xml:space="preserve"><value>No</value></data>
+  <data name="Error.Forbidden" xml:space="preserve"><value>Your role is not allowed to perform this operation.</value></data>
+  <data name="Error.InvalidQuery" xml:space="preserve"><value>Filter or pagination parameters are invalid.</value></data>
+  <data name="Error.NotFound" xml:space="preserve"><value>The requested record was not found.</value></data>
+  <data name="Error.Validation" xml:space="preserve"><value>Validation failed; correct the input and try again.</value></data>
+  <data name="Error.OperationFailed" xml:space="preserve"><value>The operation failed; see details.</value></data>
+  <data name="Error.EchoFailed" xml:space="preserve"><value>C-ECHO check failed.</value></data>
+  <data name="Error.HighRiskConfirmation" xml:space="preserve"><value>High-risk confirmation is required to allow cleanup without archive.</value></data>
+  <data name="Message.Created" xml:space="preserve"><value>Created successfully.</value></data>
+  <data name="Message.Updated" xml:space="preserve"><value>Updated successfully.</value></data>
+  <data name="Message.Deleted" xml:space="preserve"><value>Deleted successfully.</value></data>
+  <data name="Message.EchoSuccess" xml:space="preserve"><value>C-ECHO succeeded; remote node is reachable.</value></data>
+  <data name="Message.PolicyUpdated" xml:space="preserve"><value>Storage protection policy updated.</value></data>
+  <data name="Message.UserCreated" xml:space="preserve"><value>User created.</value></data>
+  <data name="Message.UserUpdated" xml:space="preserve"><value>User updated.</value></data>
+  <data name="Message.UserPasswordReset" xml:space="preserve"><value>Password reset.</value></data>
+  <data name="Message.TokenCreated" xml:space="preserve"><value>API token issued; copy the plaintext now.</value></data>
+  <data name="Message.TokenRevoked" xml:space="preserve"><value>API token revoked.</value></data>
+  <data name="Message.JobRetried" xml:space="preserve"><value>Job queued for retry.</value></data>
+  <data name="Message.JobCancelled" xml:space="preserve"><value>Job cancelled.</value></data>
+  <data name="Message.JobPaused" xml:space="preserve"><value>Job paused.</value></data>
+  <data name="Message.JobResumed" xml:space="preserve"><value>Job resumed.</value></data>
+  <data name="Common.Id" xml:space="preserve"><value>ID</value></data>
+  <data name="Common.Reason" xml:space="preserve"><value>Reason</value></data>
+  <data name="Common.Mode" xml:space="preserve"><value>Mode</value></data>
+  <data name="Common.Capacity" xml:space="preserve"><value>Capacity</value></data>
+  <data name="Common.CandidateCount" xml:space="preserve"><value>Candidates</value></data>
+  <data name="Common.CandidateBytes" xml:space="preserve"><value>Candidate bytes</value></data>
+  <data name="Common.DeletedCount" xml:space="preserve"><value>Deleted</value></data>
+  <data name="Common.FinishedAt" xml:space="preserve"><value>Finished at</value></data>
+  <data name="Common.LastUsedAt" xml:space="preserve"><value>Last used</value></data>
+  <data name="Common.RevokedAt" xml:space="preserve"><value>Revoked at</value></data>
+  <data name="Common.RuleId" xml:space="preserve"><value>Route rule</value></data>
+  <data name="Common.ObjectId" xml:space="preserve"><value>Object ID</value></data>
+  <data name="Common.Checksum" xml:space="preserve"><value>Checksum</value></data>
+  <data name="Status.Active" xml:space="preserve"><value>Active</value></data>
+  <data name="Status.Revoked" xml:space="preserve"><value>Revoked</value></data>
+<data name="Common.Copy" xml:space="preserve"><value>Copy</value></data><data name="Confirm.RevokeToken" xml:space="preserve"><value>Revoke this API token?</value></data><data name="Common.Free" xml:space="preserve"><value>Free</value></data><data name="Common.LocalStorage" xml:space="preserve"><value>Local storage</value></data><data name="Common.JobCount" xml:space="preserve"><value>Jobs</value></data><data name="Common.Paused" xml:space="preserve"><value>Paused</value></data><data name="Common.StatusChanged" xml:space="preserve"><value>Status changed</value></data><data name="Page.Objects.SopClassUid" xml:space="preserve"><value>SOP Class UID</value></data><data name="Page.Storage.CleanupJobsTitle" xml:space="preserve"><value>Cleanup jobs</value></data><data name="Page.Storage.Free" xml:space="preserve"><value>Free space</value></data><data name="Page.Storage.HighRiskConfirm" xml:space="preserve"><value>Confirm high risk</value></data><data name="Page.Storage.LastChecked" xml:space="preserve"><value>Last checked</value></data><data name="Page.Storage.MinFreeEmergency" xml:space="preserve"><value>Min free / emergency reserve</value></data><data name="Page.Storage.NoEvents" xml:space="preserve"><value>No matching storage protection events</value></data><data name="Page.Storage.PollingHint" xml:space="preserve"><value>Refreshes every 30 seconds</value></data><data name="Page.Storage.Reserved" xml:space="preserve"><value>Reserved</value></data><data name="Page.Storage.SpoolUsed" xml:space="preserve"><value>Spool used</value></data><data name="Page.Storage.StateChanged" xml:space="preserve"><value>State changed</value></data><data name="Page.Storage.StateTransition" xml:space="preserve"><value>State transition</value></data><data name="Page.Storage.SyncWindow" xml:space="preserve"><value>Sync window</value></data><data name="Page.Storage.WarningCritical" xml:space="preserve"><value>Warning / critical threshold</value></data></root>

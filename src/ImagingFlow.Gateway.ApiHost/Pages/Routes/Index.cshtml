@@ -1,0 +1,123 @@
+@page
+@model ImagingFlow.Gateway.ApiHost.Pages.Routes.IndexModel
+@{
+    ViewData["Title"] = L["Page.Routes.Title"];
+}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold tracking-tight text-slate-900">@L["Page.Routes.Title"]</h1>
+    <p class="mt-1 text-sm text-slate-600">@L["Page.Routes.Subtitle"]</p>
+</div>
+
+@if (Model.StatusMessage is not null)
+{
+    <div class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800" role="status">@Model.StatusMessage</div>
+}
+
+<section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <form method="get" asp-page="/Routes/Index"
+          class="flex flex-wrap items-end gap-3"
+          hx-get="@Url.Page("/Routes/Index")"
+          hx-target="#routes-results"
+          hx-swap="innerHTML"
+          hx-push-url="true"
+          hx-trigger="submit, change from:select">
+        <div class="min-w-56 flex-1">
+            <label for="routes-q" class="block text-xs font-medium text-slate-600">@L["Common.Conditions"]</label>
+            <input id="routes-q" name="q" value="@Model.Search" placeholder="@L["Page.Routes.FilterPlaceholder"]"
+                   class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+            <label for="routes-enabled" class="block text-xs font-medium text-slate-600">@L["Common.Status"]</label>
+            <select id="routes-enabled" name="enabled" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                <option value="">@L["Page.Routes.EnabledAll"]</option>
+                <option value="enabled" selected="@(string.Equals(Model.EnabledFilter, "enabled", StringComparison.OrdinalIgnoreCase))">@L["Page.Routes.EnabledOnly"]</option>
+                <option value="disabled" selected="@(string.Equals(Model.EnabledFilter, "disabled", StringComparison.OrdinalIgnoreCase))">@L["Page.Routes.DisabledOnly"]</option>
+            </select>
+        </div>
+        <div>
+            <label for="routes-pagesize" class="block text-xs font-medium text-slate-600">@L["Common.PageSize"]</label>
+            <select id="routes-pagesize" name="pageSize" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                @foreach (var size in new[] { 25, 50, 100 })
+                {
+                    <option value="@size" selected="@(Model.Results.PageSize == size)">@size</option>
+                }
+            </select>
+        </div>
+        <input type="hidden" name="sort" value="@Model.Sort" />
+        <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">@L["Common.Apply"]</button>
+        <a asp-page="/Routes/Index" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">@L["Common.Reset"]</a>
+    </form>
+</section>
+
+<div id="routes-results" class="mt-6">
+    @await Html.PartialAsync("_RoutesResults", Model)
+</div>
+
+@if (Model.CanOperate)
+{
+    <section class="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 class="text-base font-semibold text-slate-900">
+            @(Model.EditRule is null ? L["Page.Routes.CreateTitle"] : L["Page.Routes.EditTitle"])
+        </h2>
+        <form method="post"
+              asp-page="/Routes/Index"
+              asp-page-handler="@(Model.EditRule is null ? "Create" : "Update")"
+              class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+            @if (Model.EditRule is not null)
+            {
+                <input type="hidden" name="id" value="@Model.EditRule.Id" />
+            }
+            <input type="hidden" name="q" value="@Model.Search" />
+            <input type="hidden" name="enabled" value="@Model.EnabledFilter" />
+            <input type="hidden" name="pageNumber" value="@Model.Results.Page" />
+            <input type="hidden" name="pageSize" value="@Model.PageSizeToken" />
+            <input type="hidden" name="sort" value="@Model.Sort" />
+            <div>
+                <label for="route-priority" class="block text-xs font-medium text-slate-600">@L["Common.Priority"]</label>
+                <input id="route-priority" name="routePriority" type="number" value="@Model.EditRule?.Priority" required
+                       class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+                <label for="route-enabled" class="block text-xs font-medium text-slate-600">@L["Common.Enabled"]</label>
+                <select id="route-enabled" name="routeEnabled" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <option value="true" selected="@(Model.EditRule?.Enabled != false)">@L["Common.Yes"]</option>
+                    <option value="false" selected="@(Model.EditRule?.Enabled == false)">@L["Common.No"]</option>
+                </select>
+            </div>
+            <div class="md:col-span-2">
+                <label for="route-conditions" class="block text-xs font-medium text-slate-600">@L["Common.Conditions"]</label>
+                <input id="route-conditions" name="routeConditions" value="@Model.EditRule?.Conditions" required
+                       placeholder="@L["Page.Routes.ConditionsHint"]"
+                       class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm" />
+                <p class="mt-1 text-xs text-slate-500">@L["Page.Routes.ConditionsHint"]</p>
+            </div>
+            <div class="md:col-span-2">
+                <span class="block text-xs font-medium text-slate-600">@L["Common.Destinations"]</span>
+                <p class="mt-1 text-xs text-slate-500">@L["Page.Routes.DestinationsHint"]</p>
+                <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    @foreach (var node in Model.DestinationNodes)
+                    {
+                        var isChecked = Model.EditRule?.DestinationIds.Contains(node.Id) == true;
+                        <label class="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                            <input type="checkbox" name="destinationIds" value="@node.Id" checked="@isChecked" />
+                            <span>@node.Name (@node.AeTitle) - @node.Host:@node.Port</span>
+                        </label>
+                    }
+                </div>
+                @if (Model.DestinationNodes.Count == 0)
+                {
+                    <p class="mt-2 text-xs text-slate-500">@L["Common.NoData"]</p>
+                }
+            </div>
+            <div class="flex items-end gap-2 md:col-span-3">
+                <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
+                    @(Model.EditRule is null ? L["Common.Create"] : L["Common.Save"])
+                </button>
+                @if (Model.EditRule is not null)
+                {
+                    <a asp-page="/Routes/Index" asp-all-route-data="@Model.RouteValues(Model.Results.Page)" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">@L["Common.Back"]</a>
+                }
+            </div>
+        </form>
+    </section>
+}

@@ -1,0 +1,80 @@
+@model ImagingFlow.Gateway.ApiHost.Pages.Logs.IndexModel
+@{
+    var results = Model.Results;
+    var totalPages = Math.Max(1, (int)Math.Ceiling(results.Total / (double)results.PageSize));
+}
+@if (Model.ErrorMessage is not null)
+{
+    <div class="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert">
+        <div class="font-medium">@Model.ErrorMessage</div>
+        @if (Model.ErrorDetails.Count > 0)
+        {
+            <ul class="mt-1 list-disc pl-5 text-xs">
+                @foreach (var detail in Model.ErrorDetails)
+                {
+                    <li>@detail</li>
+                }
+            </ul>
+        }
+    </div>
+}
+<section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                <tr>
+                    <th class="px-4 py-3">
+                        <a href="@Model.SortLink("Timestamp")" hx-get="@Model.SortLink("Timestamp")" hx-target="#audit-results" hx-swap="innerHTML" hx-push-url="true" class="hover:text-indigo-700">@L["Common.Timestamp"] @Model.SortIndicator("Timestamp")</a>
+                    </th>
+                    <th class="px-4 py-3">@L["Common.Actor"]</th>
+                    <th class="px-4 py-3">@L["Common.Action"]</th>
+                    <th class="px-4 py-3">@L["Common.Resource"]</th>
+                    <th class="px-4 py-3">@L["Common.Outcome"]</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                @if (results.Items.Count == 0)
+                {
+                    <tr>
+                        <td colspan="5" class="px-4 py-8 text-center text-slate-500">@L["Page.Logs.NoItems"]</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var item in results.Items)
+                    {
+                        <tr class="align-top">
+                            <td class="px-4 py-3 whitespace-nowrap text-xs text-slate-600">@item.Timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)</td>
+                            <td class="px-4 py-3 break-all">@item.Actor</td>
+                            <td class="px-4 py-3">@item.Action</td>
+                            <td class="px-4 py-3 break-all font-mono text-xs">@item.Resource</td>
+                            <td class="px-4 py-3"><span class="rounded-full px-2 py-0.5 text-xs font-medium @Model.StatusBadgeClass(item.Outcome)">@Model.StatusLabel(item.Outcome)</span></td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+        <span>@L["Common.Total"]: @results.Total</span>
+        <div class="flex items-center gap-2">
+            @if (results.Page > 1)
+            {
+                <a asp-page="/Logs/Index" asp-all-route-data="@Model.RouteValues(results.Page - 1)" hx-get="@Url.Page("/Logs/Index", Model.RouteValues(results.Page - 1))" hx-target="#audit-results" hx-swap="innerHTML" hx-push-url="true" class="rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-100">@L["Common.Previous"]</a>
+            }
+            else
+            {
+                <span class="rounded border border-slate-200 bg-slate-100 px-2 py-1 text-slate-400">@L["Common.Previous"]</span>
+            }
+            <span>@L["Common.Page"] @results.Page / @totalPages</span>
+            @if (results.Page < totalPages)
+            {
+                <a asp-page="/Logs/Index" asp-all-route-data="@Model.RouteValues(results.Page + 1)" hx-get="@Url.Page("/Logs/Index", Model.RouteValues(results.Page + 1))" hx-target="#audit-results" hx-swap="innerHTML" hx-push-url="true" class="rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-100">@L["Common.Next"]</a>
+            }
+            else
+            {
+                <span class="rounded border border-slate-200 bg-slate-100 px-2 py-1 text-slate-400">@L["Common.Next"]</span>
+            }
+        </div>
+    </div>
+</section>
