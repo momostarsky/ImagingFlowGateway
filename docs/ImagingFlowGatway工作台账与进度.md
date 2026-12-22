@@ -3,7 +3,7 @@
 **依据文档：** [ImagingFlowGatway技术方案.md](./ImagingFlowGatway技术方案.md)（V2.2）  
 **台账版本：** V1.0（基线）  
 **基线日期：** 2026-12-19  
-**当前状态：** 技术方案 V2.2 已完成；本机开发环境已就绪（.NET 10.0.405、Docker 29.10.2、Compose v5.8.1、DCMTK 3.6.6、dotnet-ef 10.0.16）；M0 已完成（7/7）；M1 已完成（6/6）；M2 已完成（7/7）；M3 已完成（6/6；2026-12-22 在 Docker 29.10.2 环境执行 `bash scripts/test/m3-e2e.sh`，端到端与可靠性用例 26/26 通过并生成 `artifacts/verification/m3-e2e-results.json`；全量集成测试 62/62 通过，覆盖 M2/M3 持久化、API 与 DCMTK 多进程用例）；最新验证：单元测试 1348/1348、Release 构建零警告、格式检查通过、全量集成测试 62/62 通过；源码开发完成度 26/26（M0 7/7 + M1 6/6 + M2 7/7 + M3 6/6）；下一任务 M4-T1  
+**当前状态：** 技术方案 V2.2 已完成；本机开发环境已就绪（.NET 10.0.405、Docker 29.10.2、Compose v5.8.1、DCMTK 3.6.6、dotnet-ef 10.0.16）；M0 已完成（7/7）；M1 已完成（6/6）；M2 已完成（7/7）；M3 已完成（6/6；2026-12-22 在 Docker 29.10.2 环境执行 `bash scripts/test/m3-e2e.sh`，端到端与可靠性用例 26/26 通过并生成 `artifacts/verification/m3-e2e-results.json`）；M4 进行中（M4-T1 已完成：`Auth` 模块、Cookie 会话与 `X-Api-Key` 令牌认证、RBAC 策略与端点授权、审计；单元测试 1439/1439、Release 构建零警告、格式检查通过、全量集成测试 65/65 通过、`m3-e2e.sh` 26/26 回归通过；`Auth` 覆盖率行 98.7%/分支 93.5%）；源码开发完成度 27/31（M0 7/7 + M1 6/6 + M2 7/7 + M3 6/6 + M4 1/5）；下一任务 M4-T2  
 **适用范围：** 开发、测试、代码审查、里程碑验收与客户试用跟踪
 
 ---
@@ -18,14 +18,14 @@
 | M1 DICOM 通信 | 0.1 | 已完成 | 100% | 6 | 6 | M0；已安装 DCMTK | 进入 M2（可靠接收与存储容量保护） |
 | M2 可靠接收与存储容量保护 | 0.2 | 已完成 | 100% | 7 | 7 | M1 | 进入 M3-T1（多进程/DCMTK 集成用例已随全量集成 62/62 通过） |
 | M3 持久化队列与路由转发 | 0.3 | 已完成 | 100% | 6 | 6 | M2 | 进入 M4-T1（m3-e2e 26/26 与全量集成 62/62 已通过） |
-| M4 管理运维与可观测性 | 0.4 | 未开始 | 0% | 5 | 0 | M3 | 认证授权、API、UI、指标与备份恢复 |
+| M4 管理运维与可观测性 | 0.4 | 进行中 | 20% | 5 | 1 | M3 | M4-T1 已完成，进入 M4-T2（API 完整化与 OpenAPI） |
 | M4B 安全增强、TLS、授权边界与诊断包 | 0.4 | 未开始 | 0% | 5 | 0 | M4 | TLS/mTLS、License 边界、脱敏诊断包 |
 | M5 存储生命周期与远程归档（V1.1） | 1.1 | 未开始 | 0% | 7 | 0 | M2、M3、M4、M4B；远端存储测试环境 | StorageSyncWorker 与远端校验 |
 | M6 匿名化与科研数据筛选导出 | 0.5 | 未开始 | 0% | 9 | 0 | M2、M3、M4、M4B | 规则表、脱敏流水线与 Fail-Closed 校验器 |
 | M7 客户试用 | 0.9 | 未开始 | 0% | 4 | 0 | M0–M6 可运行版本 | 兼容性矩阵与故障演练 |
 | M8 V1.0 发布 | 1.0 | 未开始 | 0% | 3 | 0 | M7 缺陷修复与发布准入验收 | 发布候选冻结与最终审查 |
 
-**当前总体进度：** 方案基线 100%；源码与测试 26/26（M0 7/7 + M1 6/6 + M2 7/7 + M3 6/6，4/10 里程碑完成）；当前处于 **M3 已完成阶段**（M3-T1~T6 已完成，下一任务 M4-T1；M3 端到端与可靠性 `m3-e2e.sh` 26/26、全量集成测试 62/62 均已在 Docker 29.10.2 环境通过，M2/M3 依赖 Docker/PostgreSQL 的集成用例已复核）。  
+**当前总体进度：** 方案基线 100%；源码与测试 27/31（M0 7/7 + M1 6/6 + M2 7/7 + M3 6/6 + M4 1/5，4/10 里程碑完成）；当前处于 **M4 进行中阶段**（M4-T1 已完成，下一任务 M4-T2；M4-T1 安全集成用例 3/3 随全量集成测试 65/65 通过，`m3-e2e.sh` 26/26 回归通过）。  
 **开发顺序：** M0 → M1 → M2 → M3 → M4 → M4B → M5 → M6 → M7 → M8。  
 **版本说明：** M5 的功能归属 V1.1，但按技术方案顺序在 M6 前建设；V1.0 发布验收不包含远程归档完整功能，但包含 M2 本地保留策略基础与 M6 科研导出。  
 **计划基线（2026-12-22 依赖审计修订）：** M2–M8 任务计划已同步修订并回写本台账：M6-T4 拆分 T4a（映射加密存储，先于 T3）/T4b（授权/重标识边界，后于 T3）；M6-T6 为独立校验器且含烧录纯规则、M6-T7 仅做放行授权与审计、M6-T5 在 T6/T7 之后编排；M4B 的 SEC-005 验收按“当时已存在能力”关闭，Verified-before-Cleanup 与脱敏 Fail-Closed 在 M5-T5/M6-T6 追加 License 失效回归、M8 汇总；启动扫描归 M2、保留判定归 M2-T7（M5 只执行）；`cleanup_job` 统一使用 `mode`；告警使用独立 `alert_event`；M2-T4 提供卷无关预留抽象；M4-T4 增加 DICOM 监听心跳；合规边界文档唯一来源 M6-T9 → M7-T4 → M8-T2。任务状态与完成度不变。
@@ -243,11 +243,11 @@
 
 **目标版本：** 0.4  
 **前置依赖：** M3  
-**状态：** 未开始
+**状态：** 进行中（M4-T1 已完成；下一任务 M4-T2）
 
 | 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
 |---|---|---|---|---|---|
-| M4-T1 | API 认证、角色权限（管理员/只读/审计等）与审计事件 | `Management.Api`、`Auth` 模块；认证授权策略；审计记录 | SEC-001~003；未认证拒绝、只读不能写、关键操作可审计；日志不含 PHI/秘密；SEC-001 在认证开启配置下验证，测试脚手架统一注入令牌（不全局关闭认证） | 认证/授权矩阵、角色越权、审计字段、密码/令牌处理、Cookie 属性单测 | 未开始 |
+| M4-T1 | API 认证、角色权限（管理员/只读/审计等）与审计事件 | `Management.Api`、`Auth` 模块；认证授权策略；审计记录 | SEC-001~003；未认证拒绝、只读不能写、关键操作可审计；日志不含 PHI/秘密；SEC-001 在认证开启配置下验证，测试脚手架统一注入令牌（不全局关闭认证） | 认证/授权矩阵、角色越权、审计字段、密码/令牌处理、Cookie 属性单测 | 已完成（[验证记录](./verification/m4-t1-auth.md)） |
 | M4-T2 | 节点、路由、对象、任务、存储 API 完整化（在 M2/M3 既有路由映射上扩展，禁止重复 `MapGet`）；OpenAPI 文档与统一错误响应 | 完整管理 API；OpenAPI 文档；错误响应规范 | API 契约测试通过；输入校验与错误码一致；UI/API 数据一致 | API 参数校验、错误码映射、分页/过滤/查询转换单测 | 未开始 |
 | M4-T3 | Admin UI（Razor Pages + HTMX + Alpine.js + Tailwind CSS，Cookie 认证，无 npm 构建链）：Dashboard、Nodes、Routing、Transfers、Objects、Storage & Archive、Logs & Audit、Settings（建立 `Pages/Storage/*` 父页面与导航；归档/清理子页面由 M5-T7 扩展）；界面国际化（中文/英文/西班牙语，默认跟随浏览器语言并可切换持久化） | `Admin.UI` 页面（`_Layout.cshtml`、Razor Pages、HTMX/Alpine.js 静态资源、预编译 Tailwind CSS）；i18n 资源文件（zh-CN/en/es） | UI 与数据库状态一致；关键路径可操作；`dotnet build` 零警告；三种语言切换与文案完整性检查通过 | Razor PageModel/ViewModel 逻辑、i18n 资源键完整性与语言切换逻辑单测 | 未开始 |
 | M4-T4 | 指标（队列、成功率、延迟、磁盘容量与趋势、预留）、健康检查与告警（独立 `alert_event`；存储 Critical 只读消费 M2 `storage_protection_event`，不重复写入）；DICOM 监听状态由 WorkerHost 心跳写入 `system_setting`（`worker.dicom_listener`）；结构化日志完善 | `Observability` 模块；健康检查/指标端点；`alert_event` 告警事件；监听心跳服务 | 指标可查询且与任务/磁盘数据一致；健康检查反映 DB/Spool/监听心跳状态（超时/非 listening 降级）；告警触发验证且无重复写入 | 指标计算器、健康状态聚合、监听心跳超时/非 listening 降级、标签/基数限制、告警去重、日志关联单测 | 未开始 |
@@ -415,5 +415,7 @@
 | 2026-12-22 | M3-T6 端到端与可靠性测试报告 | 未开始 → 已完成（Docker E2E 待 CI） | `tests/IntegrationTests/EndToEnd/MultiTargetPartialFailureIntegrationTests.cs`（双目标部分失败 + INT-001 对象一致性）、`docs/routing-operations.md`、`scripts/test/m3-e2e.sh`、`docs/verification/m3-t6-e2e-reliability.md`、`artifacts/verification/m3-local-verification.json`、`README.md`、`docs/dicom-support-matrix.md`、`docs/M3里程碑开发任务计划.md`、本文件 1.1/4.4/6 | Release 构建零警告、`dotnet format --verify-no-changes` 通过、单元测试 1336/1336 通过（文档一致性用例通过）、不依赖 Docker 集成测试 21/21 通过（含 `NoFalseSuccessTests` NO_ROUTE 失败返回成功且落库回归）、`bash scripts/test/m3-e2e.sh --help`/`--compile-only` 通过；新增多目标部分失败端到端用例（A 目标 Delivered、B 目标重试至 DeadLetter，任务独立、路由快照哈希一致、审计齐全且 INT-001 数据集/UID/Transfer Syntax/大小/SHA-256 一致）已编译通过；因当时环境无 Docker 权限，依赖 Testcontainers/DCMTK 的端到端与可靠性用例待 CI 执行 `bash scripts/test/m3-e2e.sh` 产出 `artifacts/verification/m3-e2e-results.json`；M3 6/6 完成，总进度 26/26；下一任务 M4-T1 |
 
 | 2026-12-22 | M3 Docker E2E 与全量集成复核 | Docker E2E 待 CI → 已执行通过 | `tests/IntegrationTests/EndToEnd/RoutingIntegrationTests.cs`、`MultiTargetPartialFailureIntegrationTests.cs`、`StorageProtocolIntegrationTests.cs`、`tests/IntegrationTests/Api/*`、`tests/IntegrationTests/Persistence/*`、`src/.../Api/JobApiMapper.cs`、`ObjectApiMapper.cs`、`RouteRuleService.cs`、`ApiHost/Program.cs`、`artifacts/verification/m3-e2e-results.json`、`artifacts/verification/m3-local-verification.json`、`docs/verification/m3-t6-e2e-reliability.md` | Release 构建 0 警告、`dotnet format --verify-no-changes` 通过、单元测试 1348/1348 通过（新增 12：API 查询参数解析与路由条件规范化）、`bash scripts/test/m3-e2e.sh` 26/26 通过（Docker 29.10.2、DCMTK 3.6.6，exitCode=0，产出 m3-e2e-results.json）、全量集成测试 62/62 通过；修复：Route002 AE Title 超 16 字符、INT-001 File Meta 重建导致源/spool 差 8 字节的断言口径、非整数分页参数空 400 改为 JSON 错误、路由条件 GET jsonb 空格规范化、timestamptz 微秒精度与共享测试库过滤、迁移数量断言更新为 4、Critical 拒绝用例匹配 DCMTK `OutOfResources` 输出；覆盖率整体 91.2%/87.8%，Api 94.6%/95.5%、Routing 97.4%/95.4% 等通过（历史缺口未扩大）；M3 证据闭环，下一任务 M4-T1 |
+
+| 2026-12-22 | M4-T1 认证、角色权限与审计 | 未开始 → 已完成 | `Core/Configuration/AuthOptions.cs`、`AuthOptionsValidator.cs`、`Core/Contracts/AuthContracts.cs`、`Auth/*`（密码哈希、用户/令牌服务、Cookie/API Key 认证、策略、审计、登录页渲染）、`Persistence/Entities/AppUser.cs`、`ApiToken.cs`、`AuthEntityConfigurations.cs`、`AuthStore.cs`、迁移 `20261222104456_AddAuthPersistence`、`ApiHost/AuthApiContracts.cs`/`Program.cs`、`tests/UnitTests/Auth/*`、`AuthStoreTests.cs`、`BindAuthOptions` 用例、`tests/IntegrationTests/Api/AuthApiIntegrationTests.cs`、既有 API/E2E 认证适配、覆盖率门禁 `Auth`、`docs/logging-and-error-codes.md`、`docs/ci.md`、`docs/verification/m4-t1-auth.md`、`artifacts/verification/m4-t1-auth.json` | Release 构建零警告、`dotnet format --verify-no-changes` 通过、单元测试 1439/1439 通过（新增 91：Auth 模块 84、AuthStore 3、BindAuthOptions 4）、全量集成测试 65/65 通过（新增 3：会话/RBAC/锁定/审计、API Key 令牌生命周期、引导管理员幂等且审计；既有 62 个 API/E2E/协议用例统一真实登录后全部通过）、`bash scripts/test/m3-e2e.sh` 26/26 回归通过、Auth 覆盖率行 98.7%/分支 93.5% 通过且 Persistence 提升至 82.1%/78.0%、Infrastructure 90.2%/93.3%（历史缺口未扩大）；SEC-001~003 通过；下一任务 M4-T2 |
 
 **后续更新模板：** 每次完成任务后在本表追加记录，并在 1.1 看板中更新完成度；里程碑完成时必须同步更新状态、Git tag、测试报告与验收证据链接。

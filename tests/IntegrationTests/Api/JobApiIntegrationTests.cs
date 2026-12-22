@@ -207,15 +207,15 @@ public sealed class JobApiIntegrationTests(PostgresContainerFixture fixture)
                 .AsNoTracking()
                 .Where(audit => audit.Resource == $"transfer_job:{seed.PendingJobId:D}")
                 .ToListAsync();
-            Assert.Equal(2, audits.Count(audit => audit.Action == TransferJobOperationAuditActions.Paused && audit.Actor == "API"));
-            Assert.Single(audits, audit => audit.Action == TransferJobOperationAuditActions.Resumed && audit.Actor == "API");
-            Assert.Single(audits, audit => audit.Action == TransferJobAuditActions.Cancelled && audit.Actor == "API");
+            Assert.Equal(2, audits.Count(audit => audit.Action == TransferJobOperationAuditActions.Paused && audit.Actor == AuthIntegrationHelper.AdminUserName));
+            Assert.Single(audits, audit => audit.Action == TransferJobOperationAuditActions.Resumed && audit.Actor == AuthIntegrationHelper.AdminUserName);
+            Assert.Single(audits, audit => audit.Action == TransferJobAuditActions.Cancelled && audit.Actor == AuthIntegrationHelper.AdminUserName);
 
             var retryAudits = await verification.AuditEvents
                 .AsNoTracking()
                 .Where(audit => audit.Resource == $"transfer_job:{seed.FailedJobId:D}")
                 .ToListAsync();
-            Assert.Single(retryAudits, audit => audit.Action == TransferJobAuditActions.Retried && audit.Actor == "API");
+            Assert.Single(retryAudits, audit => audit.Action == TransferJobAuditActions.Retried && audit.Actor == AuthIntegrationHelper.AdminUserName);
 
             var failedJob = await verification.TransferJobs
                 .AsNoTracking()
@@ -267,13 +267,16 @@ public sealed class JobApiIntegrationTests(PostgresContainerFixture fixture)
             ["Gateway__InstanceName"] = "ImagingFlow Gateway Job API Test",
             ["Gateway__EnvironmentName"] = "Test",
         };
+        AuthIntegrationHelper.AddAuthEnvironment(
+            environment,
+            AuthIntegrationHelper.CreateDataRoot("job-api"));
         var process = BackgroundProcess.Start(
             "dotnet",
             [apiDll],
             Path.GetDirectoryName(apiDll),
             environment);
         await ProcessHelpers.WaitForHttpHealthAsync(listenUrl, TimeSpan.FromSeconds(30));
-        var client = new HttpClient { BaseAddress = new Uri(listenUrl) };
+        var client = await AuthIntegrationHelper.LoginAsync(listenUrl);
         return (process, client);
     }
 

@@ -47,7 +47,7 @@
 | 范围 | 行覆盖率 | 分支覆盖率 |
 |---|---:|---:|
 | 总体（排除生成代码后） | ≥ 80% | ≥ 80% |
-| 核心/安全相关包（`Core`、`Infrastructure`、`Dicom`、`Storage`、`Research`、`Routing`、`Jobs`、`Security`、`Licensing`、`Lifecycle`、`Persistence`） | ≥ 90% | ≥ 90% |
+| 核心/安全相关包（`Core`、`Infrastructure`、`Dicom`、`Storage`、`Research`、`Routing`、`Jobs`、`Security`、`Licensing`、`Lifecycle`、`Auth`、`Persistence`） | ≥ 90% | ≥ 90% |
 | 其他业务模块包 | ≥ 80% | 不单独设门槛（计入总体） |
 
 排除项（生成代码，不计入覆盖率）：

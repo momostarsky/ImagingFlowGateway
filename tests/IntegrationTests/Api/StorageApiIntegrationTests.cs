@@ -612,6 +612,7 @@ public sealed class StorageApiIntegrationTests(PostgresContainerFixture fixture)
             ["Gateway__EnvironmentName"] = "Test",
             ["Gateway__DataRootPath"] = dataRoot,
         };
+        AuthIntegrationHelper.AddAuthEnvironment(environment, dataRoot);
         if (retentionDays.HasValue)
         {
             environment["Storage__RetentionDays"] = retentionDays.Value.ToString(CultureInfo.InvariantCulture);
@@ -623,7 +624,7 @@ public sealed class StorageApiIntegrationTests(PostgresContainerFixture fixture)
             Path.GetDirectoryName(apiDll),
             environment);
         await ProcessHelpers.WaitForHttpHealthAsync(listenUrl, TimeSpan.FromSeconds(30));
-        return (process, new HttpClient { BaseAddress = new Uri(listenUrl) });
+        return (process, await AuthIntegrationHelper.LoginAsync(listenUrl));
     }
 
     private GatewayDbContext CreateContext()

@@ -132,7 +132,7 @@ public sealed class StorageProtocolIntegrationTests(PostgresContainerFixture fix
             await ProcessHelpers.WaitForDicomEchoAsync(gatewayPort, "IMAGINGFLOW", TimeSpan.FromSeconds(30));
             await using var api = StartApi(dataRoot, listenUrl, storageEnvironment);
             await ProcessHelpers.WaitForHttpHealthAsync(listenUrl, TimeSpan.FromSeconds(30));
-            using var client = new HttpClient { BaseAddress = new Uri(listenUrl) };
+            using var client = await AuthIntegrationHelper.LoginAsync(listenUrl);
 
             var storescu = await ProcessHelpers.RunAsync(
                 "storescu",
@@ -265,6 +265,7 @@ public sealed class StorageProtocolIntegrationTests(PostgresContainerFixture fix
             ["Gateway__EnvironmentName"] = "Test",
             ["Gateway__DataRootPath"] = dataRoot,
         };
+        AuthIntegrationHelper.AddAuthEnvironment(environment, dataRoot);
         foreach (var pair in storageEnvironment)
         {
             environment[pair.Key] = pair.Value;

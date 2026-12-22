@@ -281,13 +281,16 @@ public sealed class RouteApiIntegrationTests(PostgresContainerFixture fixture)
             ["Gateway__InstanceName"] = "ImagingFlow Gateway Route API Test",
             ["Gateway__EnvironmentName"] = "Test",
         };
+        AuthIntegrationHelper.AddAuthEnvironment(
+            environment,
+            AuthIntegrationHelper.CreateDataRoot("route-api"));
         var process = BackgroundProcess.Start(
             "dotnet",
             [apiDll],
             Path.GetDirectoryName(apiDll),
             environment);
         await ProcessHelpers.WaitForHttpHealthAsync(listenUrl, TimeSpan.FromSeconds(30));
-        var client = new HttpClient { BaseAddress = new Uri(listenUrl) };
+        var client = await AuthIntegrationHelper.LoginAsync(listenUrl);
         return (process, client);
     }
 

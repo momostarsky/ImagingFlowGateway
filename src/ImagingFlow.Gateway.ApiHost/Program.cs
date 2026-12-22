@@ -1,7 +1,9 @@
 using ImagingFlow.Gateway.Api;
 using ImagingFlow.Gateway.ApiHost;
+using ImagingFlow.Gateway.Auth;
 using ImagingFlow.Gateway.Core.Configuration;
 using ImagingFlow.Gateway.Core.Contracts;
+using ImagingFlow.Gateway.Core.Domain;
 using ImagingFlow.Gateway.Core.Hosting;
 using ImagingFlow.Gateway.Dicom;
 using ImagingFlow.Gateway.Infrastructure.Hosting;
@@ -11,6 +13,8 @@ using ImagingFlow.Gateway.Nodes;
 using ImagingFlow.Gateway.Persistence;
 using ImagingFlow.Gateway.Routing;
 using ImagingFlow.Gateway.Storage;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -19,6 +23,7 @@ var descriptor = GatewayHostConfiguration.CreateHostDescriptor(GatewayHostRole.A
 var databaseOptions = GatewayHostConfiguration.BindDatabaseOptions(builder.Configuration);
 var storageOptions = GatewayHostConfiguration.BindStorageOptions(builder.Configuration);
 var dicomOptions = GatewayHostConfiguration.BindDicomOptions(builder.Configuration);
+var authOptions = GatewayHostConfiguration.BindAuthOptions(builder.Configuration);
 if (descriptor.ListenUrl is not null)
 {
     builder.WebHost.UseUrls(descriptor.ListenUrl.ToString());
@@ -29,6 +34,7 @@ builder.Services.AddSingleton(descriptor.Options);
 builder.Services.AddSingleton(databaseOptions);
 builder.Services.AddSingleton(dicomOptions);
 builder.Services.AddSingleton(storageOptions);
+builder.Services.AddSingleton(authOptions);
 
 builder.Services.AddDbContextFactory<GatewayDbContext>(
     options => options.UseGatewayPostgres(databaseOptions.ConnectionString));
@@ -38,6 +44,10 @@ builder.Services.AddSingleton<IStorageVolumeStore>(services => services.GetRequi
 builder.Services.AddSingleton<IStorageProtectionEventQueryStore, StorageProtectionEventStore>();
 builder.Services.AddSingleton<IStorageProtectionEventWriter, StorageProtectionEventWriter>();
 builder.Services.AddSingleton<IAuditEventWriter, AuditEventWriter>();
+builder.Services.AddSingleton<IAuthStore, AuthStore>();
+builder.Services.AddSingleton<AuditAuthWriter>();
+builder.Services.AddSingleton<UserService>();
+builder.Services.AddSingleton<TokenService>();
 builder.Services.AddSingleton<IStoragePolicyStore, StoragePolicyStore>();
 builder.Services.AddSingleton<ICleanupFactProvider, CleanupFactStore>();
 builder.Services.AddSingleton<CleanupJobStore>();
@@ -58,6 +68,16 @@ builder.Services.AddSingleton<IRouteRuleRepository>(services => services.GetRequ
 builder.Services.AddSingleton<IRouteRuleService, RouteRuleService>();
 builder.Services.AddSingleton<IDicomObjectQueryService, DicomObjectQueryStore>();
 
+var useHttps = descriptor.ListenUrl?.Scheme == Uri.UriSchemeHttps;
+var keysDirectory = Path.GetFullPath(
+    Path.Combine(descriptor.Options.DataRootPath, authOptions.KeyRingRelativePath));
+Directory.CreateDirectory(keysDirectory);
+builder.Services.AddDataProtection()
+    .SetApplicationName("ImagingFlow.Gateway")
+    .PersistKeysToFileSystem(new DirectoryInfo(keysDirectory));
+builder.Services.AddGatewayAuthentication(authOptions, useHttps);
+builder.Services.AddGatewayAuthorization();
+
 var app = builder.Build();
 
 var listenUrl = descriptor.ListenUrl?.ToString() ?? string.Empty;
@@ -67,6 +87,14 @@ ApiHostLog.Starting(
     descriptor.Options.InstanceName,
     listenUrl);
 
+if (await app.Services.GetRequiredService<UserService>().BootstrapAdminAsync())
+{
+    ApiHostLog.BootstrapAdminCreated(app.Logger);
+}
+
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapGet("/", () => Results.Ok(new
 {
     service = descriptor.ServiceName,
@@ -75,6 +103,228 @@ app.MapGet("/", () => Results.Ok(new
 }));
 app.MapGet("/health/live", () => Results.Ok(new { status = "ok", service = descriptor.ServiceName }));
 app.MapGet("/health/ready", () => Results.Ok(new { status = "ready", service = descriptor.ServiceName }));
+
+app.MapGet("/login", () => Results.Text(
+    AuthPageRenderer.RenderLogin(),
+    "text/html; charset=utf-8")).AllowAnonymous();
+
+app.MapPost("/login", async (
+    HttpContext httpContext,
+    UserService userService,
+    CancellationToken cancellationToken) =>
+{
+    if (!httpContext.Request.HasFormContentType)
+    {
+        return Results.Text(
+            AuthPageRenderer.RenderLogin("请求格式无效。"),
+            "text/html; charset=utf-8",
+            statusCode: StatusCodes.Status400BadRequest);
+    }
+
+    var form = await httpContext.Request.ReadFormAsync(cancellationToken);
+    var result = await userService.AuthenticateAsync(
+        form["username"].ToString(),
+        form["password"].ToString(),
+        cancellationToken);
+
+    if (!result.Succeeded || result.User is null)
+    {
+        return Results.Text(
+            AuthPageRenderer.RenderLogin("用户名或密码错误，或账户已被禁用/锁定。"),
+            "text/html; charset=utf-8",
+            statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    var principal = SessionAuthentication.CreateUserPrincipal(result.User);
+    await httpContext.SignInAsync(
+        AuthenticationSchemes.Cookies,
+        principal,
+        new AuthenticationProperties { IsPersistent = false });
+    return Results.Redirect("/");
+}).AllowAnonymous();
+
+app.MapPost("/logout", async (
+    HttpContext httpContext,
+    AuditAuthWriter auditWriter,
+    CancellationToken cancellationToken) =>
+{
+    var userName = httpContext.User.Identity?.IsAuthenticated == true
+        ? httpContext.User.Identity.Name
+        : null;
+    await auditWriter.WriteAsync(
+        userName ?? "anonymous",
+        AuthAuditActions.Logout,
+        $"user:{userName ?? "unknown"}",
+        AuditOutcome.Success,
+        cancellationToken);
+    await httpContext.SignOutAsync(AuthenticationSchemes.Cookies);
+    return Results.Redirect("/login");
+}).RequireAuthorization(GatewayPolicies.Reader);
+
+app.MapGet("/api/v1/auth/me", (HttpContext httpContext) =>
+{
+    var identity = httpContext.User.Identity;
+    var mustChangePassword = string.Equals(
+        httpContext.User.FindFirst(ClaimTypes.MustChangePassword)?.Value,
+        "true",
+        StringComparison.OrdinalIgnoreCase);
+
+    return Results.Ok(new
+    {
+        userName = identity?.Name ?? string.Empty,
+        role = httpContext.User.FindFirst(ClaimTypes.Role)?.Value ?? string.Empty,
+        authenticationMethod = identity?.AuthenticationType ?? string.Empty,
+        tokenId = httpContext.User.FindFirst(ClaimTypes.TokenId)?.Value,
+        mustChangePassword,
+    });
+}).RequireAuthorization(GatewayPolicies.Reader);
+
+app.MapGet("/api/v1/auth/users", async (
+    UserService userService,
+    CancellationToken cancellationToken) =>
+{
+    var users = await userService.ListUsersAsync(cancellationToken);
+    return Results.Ok(users.Select(ToUserResponse).ToArray());
+}).RequireAuthorization(GatewayPolicies.Admin);
+
+app.MapPost("/api/v1/auth/users", async (
+    CreateUserRequest request,
+    HttpContext httpContext,
+    UserService userService,
+    CancellationToken cancellationToken) =>
+{
+    var result = await userService.CreateUserAsync(
+        ResolveActor(httpContext),
+        request.UserName,
+        request.Password,
+        request.Role,
+        request.MustChangePassword ?? true,
+        cancellationToken);
+
+    return result.Status == UserOperationStatus.Success
+        ? Results.Created(
+            $"/api/v1/auth/users/{Uri.EscapeDataString(result.User!.UserName)}",
+            ToUserResponse(result.User))
+        : ToUserError(result);
+}).RequireAuthorization(GatewayPolicies.Admin);
+
+app.MapPost("/api/v1/auth/users/{userName}/role", async (
+    string userName,
+    SetUserRoleRequest request,
+    HttpContext httpContext,
+    UserService userService,
+    CancellationToken cancellationToken) =>
+{
+    var result = await userService.SetRoleAsync(
+        ResolveActor(httpContext),
+        userName,
+        request.Role,
+        cancellationToken);
+
+    return result.Status == UserOperationStatus.Success
+        ? Results.Ok(ToUserResponse(result.User!))
+        : ToUserError(result);
+}).RequireAuthorization(GatewayPolicies.Admin);
+
+app.MapPost("/api/v1/auth/users/{userName}/enabled", async (
+    string userName,
+    SetUserEnabledRequest request,
+    HttpContext httpContext,
+    UserService userService,
+    CancellationToken cancellationToken) =>
+{
+    var result = await userService.SetEnabledAsync(
+        ResolveActor(httpContext),
+        userName,
+        request.Enabled,
+        cancellationToken);
+
+    return result.Status == UserOperationStatus.Success
+        ? Results.Ok(ToUserResponse(result.User!))
+        : ToUserError(result);
+}).RequireAuthorization(GatewayPolicies.Admin);
+
+app.MapPost("/api/v1/auth/users/{userName}/password", async (
+    string userName,
+    ResetUserPasswordRequest request,
+    HttpContext httpContext,
+    UserService userService,
+    CancellationToken cancellationToken) =>
+{
+    var result = await userService.ResetPasswordAsync(
+        ResolveActor(httpContext),
+        userName,
+        request.Password,
+        request.MustChangePassword ?? true,
+        cancellationToken);
+
+    return result.Status == UserOperationStatus.Success
+        ? Results.Ok(ToUserResponse(result.User!))
+        : ToUserError(result);
+}).RequireAuthorization(GatewayPolicies.Admin);
+
+app.MapGet("/api/v1/auth/tokens", async (
+    TokenService tokenService,
+    CancellationToken cancellationToken) =>
+{
+    var tokens = await tokenService.ListTokensAsync(cancellationToken);
+    return Results.Ok(tokens.Select(ToTokenResponse).ToArray());
+}).RequireAuthorization(GatewayPolicies.Admin);
+
+app.MapPost("/api/v1/auth/tokens", async (
+    CreateApiTokenRequest request,
+    HttpContext httpContext,
+    TokenService tokenService,
+    CancellationToken cancellationToken) =>
+{
+    var result = await tokenService.CreateTokenAsync(
+        ResolveActor(httpContext),
+        request.Name,
+        request.Role,
+        request.ExpiresAt,
+        cancellationToken);
+
+    return result.Status == TokenOperationStatus.Success
+        ? Results.Created(
+            $"/api/v1/auth/tokens/{result.Token!.Id}",
+            new IssuedAuthTokenResponse(
+                result.Token.Id,
+                result.Token.Name,
+                result.Token.Prefix,
+                result.Token.Role,
+                result.RawToken!,
+                result.Token.ExpiresAt,
+                result.Token.CreatedAt))
+        : Results.BadRequest(new ApiErrorResponse(
+            AuthApiErrorCodes.ValidationFailed,
+            result.ErrorMessage ?? "Token request is invalid.",
+            []));
+}).RequireAuthorization(GatewayPolicies.Admin);
+
+app.MapDelete("/api/v1/auth/tokens/{id:guid}", async (
+    Guid id,
+    HttpContext httpContext,
+    TokenService tokenService,
+    CancellationToken cancellationToken) =>
+{
+    var result = await tokenService.RevokeTokenAsync(
+        ResolveActor(httpContext),
+        id,
+        cancellationToken);
+
+    return result.Status switch
+    {
+        TokenOperationStatus.Success => Results.NoContent(),
+        TokenOperationStatus.NotFound => Results.NotFound(new ApiErrorResponse(
+            AuthApiErrorCodes.TokenNotFound,
+            result.ErrorMessage ?? "Token was not found.",
+            [])),
+        _ => Results.BadRequest(new ApiErrorResponse(
+            AuthApiErrorCodes.ValidationFailed,
+            result.ErrorMessage ?? "Token request is invalid.",
+            [])),
+    };
+}).RequireAuthorization(GatewayPolicies.Admin);
 
 app.MapGet("/api/v1/storage/status", async (
     IStorageVolumeStore volumeStore,
@@ -94,7 +344,7 @@ app.MapGet("/api/v1/storage/status", async (
 
     var latestRejection = await eventStore.GetLatestRejectionAsync(cancellationToken);
     return Results.Ok(StorageApiMapper.ToStatusResponse(snapshot, options, latestRejection));
-});
+}).RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapGet("/api/v1/storage/events", async (
     DateTimeOffset? from,
@@ -114,7 +364,7 @@ app.MapGet("/api/v1/storage/events", async (
 
     var events = await eventStore.QueryAsync(query, cancellationToken);
     return Results.Ok(events.Select(StorageApiMapper.ToEventResponse).ToArray());
-});
+}).RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapGet("/api/v1/storage/policies", async (
     IStoragePolicyStore policyStore,
@@ -122,7 +372,7 @@ app.MapGet("/api/v1/storage/policies", async (
 {
     var policy = await policyStore.GetOrCreateAsync(cancellationToken);
     return Results.Ok(StorageApiMapper.ToPolicyResponse(policy));
-});
+}).RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapPut("/api/v1/storage/policies", async (
     StoragePolicyWriteRequest request,
@@ -143,7 +393,7 @@ app.MapPut("/api/v1/storage/policies", async (
             result.ErrorMessage ?? "Storage policy is invalid.",
             [])),
     };
-});
+}).RequireAuthorization(GatewayPolicies.Operator);
 
 app.MapGet("/api/v1/cleanup/jobs", async (
     int? limit,
@@ -160,7 +410,7 @@ app.MapGet("/api/v1/cleanup/jobs", async (
 
     var jobs = await jobRepository.ListRecentAsync(parsedLimit, cancellationToken);
     return Results.Ok(jobs.Select(CleanupApiMapper.ToJobResponse).ToArray());
-});
+}).RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapPost("/api/v1/cleanup/dry-run", async (
     CleanupDryRunService service,
@@ -168,13 +418,13 @@ app.MapPost("/api/v1/cleanup/dry-run", async (
 {
     var result = await service.RunAsync(cancellationToken);
     return Results.Ok(CleanupApiMapper.ToDryRunResponse(result));
-});
+}).RequireAuthorization(GatewayPolicies.Operator);
 
 app.MapGet("/api/v1/nodes", async (INodeRegistry registry, CancellationToken cancellationToken) =>
 {
     var nodes = await registry.ListAsync(cancellationToken);
     return Results.Ok(nodes.Select(NodeApiMapper.ToResponse).ToArray());
-});
+}).RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapGet("/api/v1/nodes/{id:guid}", async (Guid id, INodeRegistry registry, CancellationToken cancellationToken) =>
 {
@@ -182,7 +432,7 @@ app.MapGet("/api/v1/nodes/{id:guid}", async (Guid id, INodeRegistry registry, Ca
     return node is null
         ? Results.NotFound(new ApiErrorResponse(NodeApiErrorCodes.NodeNotFound, "The DICOM node was not found.", []))
         : Results.Ok(NodeApiMapper.ToResponse(node));
-});
+}).RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapPost("/api/v1/nodes", async (
     NodeWriteRequest request,
@@ -202,7 +452,7 @@ app.MapPost("/api/v1/nodes", async (
         NodeOperationStatus.Conflict => Results.Conflict(NodeApiMapper.ToError(result)),
         _ => Results.BadRequest(NodeApiMapper.ToError(result)),
     };
-});
+}).RequireAuthorization(GatewayPolicies.Operator);
 
 app.MapPatch("/api/v1/nodes/{id:guid}", async (
     Guid id,
@@ -224,7 +474,7 @@ app.MapPatch("/api/v1/nodes/{id:guid}", async (
         NodeOperationStatus.Conflict => Results.Conflict(NodeApiMapper.ToError(result)),
         _ => Results.BadRequest(NodeApiMapper.ToError(result)),
     };
-});
+}).RequireAuthorization(GatewayPolicies.Operator);
 
 app.MapDelete("/api/v1/nodes/{id:guid}", async (Guid id, INodeRegistry registry, CancellationToken cancellationToken) =>
 {
@@ -232,7 +482,7 @@ app.MapDelete("/api/v1/nodes/{id:guid}", async (Guid id, INodeRegistry registry,
     return deleted
         ? Results.NoContent()
         : Results.NotFound(new ApiErrorResponse(NodeApiErrorCodes.NodeNotFound, "The DICOM node was not found.", []));
-});
+}).RequireAuthorization(GatewayPolicies.Operator);
 
 app.MapPost("/api/v1/nodes/{id:guid}/echo", async (
     Guid id,
@@ -261,13 +511,13 @@ app.MapPost("/api/v1/nodes/{id:guid}/echo", async (
                 result.ErrorMessage ?? "The C-ECHO request failed.",
                 []),
             statusCode: StatusCodes.Status502BadGateway);
-});
+}).RequireAuthorization(GatewayPolicies.Operator);
 
 app.MapGet("/api/v1/routes", async (IRouteRuleService routeService, CancellationToken cancellationToken) =>
 {
     var rules = await routeService.ListAsync(cancellationToken);
     return Results.Ok(rules.Select(RouteApiMapper.ToResponse).ToArray());
-});
+}).RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapGet("/api/v1/routes/{id:guid}", async (
     Guid id,
@@ -278,7 +528,7 @@ app.MapGet("/api/v1/routes/{id:guid}", async (
     return rule is null
         ? Results.NotFound(new ApiErrorResponse(RouteApiErrorCodes.RouteNotFound, "The route rule was not found.", []))
         : Results.Ok(RouteApiMapper.ToResponse(rule));
-});
+}).RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapPost("/api/v1/routes", async (
     RouteWriteRequest request,
@@ -302,7 +552,7 @@ app.MapPost("/api/v1/routes", async (
         RouteRuleOperationStatus.Conflict => Results.Conflict(RouteApiMapper.ToError(result)),
         _ => Results.BadRequest(RouteApiMapper.ToError(result)),
     };
-});
+}).RequireAuthorization(GatewayPolicies.Operator);
 
 app.MapPatch("/api/v1/routes/{id:guid}", async (
     Guid id,
@@ -326,7 +576,7 @@ app.MapPatch("/api/v1/routes/{id:guid}", async (
         RouteRuleOperationStatus.Conflict => Results.Conflict(RouteApiMapper.ToError(result)),
         _ => Results.BadRequest(RouteApiMapper.ToError(result)),
     };
-});
+}).RequireAuthorization(GatewayPolicies.Operator);
 
 app.MapDelete("/api/v1/routes/{id:guid}", async (
     Guid id,
@@ -337,7 +587,7 @@ app.MapDelete("/api/v1/routes/{id:guid}", async (
     return deleted
         ? Results.NoContent()
         : Results.NotFound(new ApiErrorResponse(RouteApiErrorCodes.RouteNotFound, "The route rule was not found.", []));
-});
+}).RequireAuthorization(GatewayPolicies.Operator);
 
 app.MapGet("/api/v1/objects", async (
     string? routingStatus,
@@ -356,7 +606,7 @@ app.MapGet("/api/v1/objects", async (
 
     var result = await queryService.QueryAsync(query!, cancellationToken);
     return Results.Ok(ObjectApiMapper.ToListResponse(result, query!.Limit, query.Offset));
-});
+}).RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapGet("/api/v1/objects/{id:guid}", async (
     Guid id,
@@ -370,7 +620,7 @@ app.MapGet("/api/v1/objects/{id:guid}", async (
             $"DICOM object '{id:D}' was not found.",
             []))
         : Results.Ok(ObjectApiMapper.ToSummaryResponse(summary));
-});
+}).RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapGet("/api/v1/jobs", async (
     string? status,
@@ -391,7 +641,7 @@ app.MapGet("/api/v1/jobs", async (
 
     var result = await queryService.ListAsync(query!, cancellationToken);
     return Results.Ok(JobApiMapper.ToListResponse(result, query!.Limit, query.Offset));
-});
+}).RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapGet("/api/v1/jobs/{id:guid}", async (
     Guid id,
@@ -405,7 +655,7 @@ app.MapGet("/api/v1/jobs/{id:guid}", async (
             $"Transfer job '{id:D}' was not found.",
             []))
         : Results.Ok(JobApiMapper.ToDetailsResponse(details));
-});
+}).RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapPost("/api/v1/jobs/{id:guid}/retry", async (
     Guid id,
@@ -415,7 +665,7 @@ app.MapPost("/api/v1/jobs/{id:guid}/retry", async (
     ToJobOperationHttpResult(await operations.RetryAsync(
         id,
         JobApiMapper.ResolveActor(httpContext.User),
-        cancellationToken)));
+        cancellationToken))).RequireAuthorization(GatewayPolicies.Operator);
 
 app.MapPost("/api/v1/jobs/{id:guid}/cancel", async (
     Guid id,
@@ -425,7 +675,7 @@ app.MapPost("/api/v1/jobs/{id:guid}/cancel", async (
     ToJobOperationHttpResult(await operations.CancelAsync(
         id,
         JobApiMapper.ResolveActor(httpContext.User),
-        cancellationToken)));
+        cancellationToken))).RequireAuthorization(GatewayPolicies.Operator);
 
 app.MapPost("/api/v1/jobs/{id:guid}/pause", async (
     Guid id,
@@ -435,7 +685,7 @@ app.MapPost("/api/v1/jobs/{id:guid}/pause", async (
     ToJobOperationHttpResult(await operations.PauseAsync(
         id,
         JobApiMapper.ResolveActor(httpContext.User),
-        cancellationToken)));
+        cancellationToken))).RequireAuthorization(GatewayPolicies.Operator);
 
 app.MapPost("/api/v1/jobs/{id:guid}/resume", async (
     Guid id,
@@ -445,7 +695,7 @@ app.MapPost("/api/v1/jobs/{id:guid}/resume", async (
     ToJobOperationHttpResult(await operations.ResumeAsync(
         id,
         JobApiMapper.ResolveActor(httpContext.User),
-        cancellationToken)));
+        cancellationToken))).RequireAuthorization(GatewayPolicies.Operator);
 
 app.Run();
 
@@ -459,3 +709,46 @@ static IResult ToJobOperationHttpResult(TransferJobOperationResult result) => re
         statusCode: StatusCodes.Status409Conflict),
     _ => Results.BadRequest(JobApiMapper.ToError(result)),
 };
+
+static AuthUserResponse ToUserResponse(AppUserRecord user) => new(
+    user.Id,
+    user.UserName,
+    user.Role,
+    user.Enabled,
+    user.MustChangePassword,
+    user.FailedLoginAttempts,
+    user.LockedUntil,
+    user.LastLoginAt,
+    user.CreatedAt);
+
+static AuthTokenResponse ToTokenResponse(ApiTokenRecord token) => new(
+    token.Id,
+    token.Name,
+    token.Prefix,
+    token.Role,
+    token.ExpiresAt,
+    token.CreatedAt,
+    token.LastUsedAt,
+    token.IsRevoked,
+    token.RevokedAt);
+
+static IResult ToUserError(UserOperationResult result) => result.Status switch
+{
+    UserOperationStatus.Conflict => Results.Conflict(new ApiErrorResponse(
+        AuthApiErrorCodes.UserExists,
+        result.ErrorMessage ?? "User already exists.",
+        [])),
+    UserOperationStatus.NotFound => Results.NotFound(new ApiErrorResponse(
+        AuthApiErrorCodes.UserNotFound,
+        result.ErrorMessage ?? "User was not found.",
+        [])),
+    _ => Results.BadRequest(new ApiErrorResponse(
+        AuthApiErrorCodes.ValidationFailed,
+        result.ErrorMessage ?? "User request is invalid.",
+        [])),
+};
+
+static string ResolveActor(HttpContext httpContext)
+{
+    return httpContext.User.Identity?.Name ?? "anonymous";
+}

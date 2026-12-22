@@ -44,6 +44,9 @@ public sealed class NodeApiIntegrationTests(PostgresContainerFixture fixture)
             ["Gateway__InstanceName"] = "ImagingFlow Gateway API Test",
             ["Gateway__EnvironmentName"] = "Test",
         };
+        AuthIntegrationHelper.AddAuthEnvironment(
+            environment,
+            AuthIntegrationHelper.CreateDataRoot("node-api"));
 
         await using var api = BackgroundProcess.Start(
             "dotnet",
@@ -52,7 +55,7 @@ public sealed class NodeApiIntegrationTests(PostgresContainerFixture fixture)
             environment);
         await WaitForHealthAsync(listenUrl, TimeSpan.FromSeconds(30));
 
-        using var client = new HttpClient { BaseAddress = new Uri(listenUrl) };
+        using var client = await AuthIntegrationHelper.LoginAsync(listenUrl);
 
         // Invalid AE title, port and host are rejected with 400 and no persistence.
         var invalidResponse = await client.PostAsJsonAsync(

@@ -51,6 +51,7 @@ public sealed class CoverageGateOptions
         "ImagingFlow.Gateway.Security",
         "ImagingFlow.Gateway.Licensing",
         "ImagingFlow.Gateway.Lifecycle",
+        "ImagingFlow.Gateway.Auth",
         "ImagingFlow.Gateway.Persistence",
     ];
 

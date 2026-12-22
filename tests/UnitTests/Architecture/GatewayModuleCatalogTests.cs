@@ -10,6 +10,7 @@ public sealed class GatewayModuleCatalogTests
     private static readonly string[] ExpectedModuleNames =
     [
         "Api",
+        "Auth",
         "Delivery",
         "Diagnostics",
         "Dicom",

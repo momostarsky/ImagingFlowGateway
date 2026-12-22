@@ -60,6 +60,23 @@ public static class GatewayHostConfiguration
         return options;
     }
 
+    public static AuthOptions BindAuthOptions(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var options = new AuthOptions();
+        configuration.GetSection(AuthOptions.SectionName).Bind(options);
+
+        var errors = AuthOptionsValidator.Validate(options);
+        if (errors.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Invalid Auth configuration: {string.Join(" ", errors)}");
+        }
+
+        return options;
+    }
+
     public static StorageOptions BindStorageOptions(IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);

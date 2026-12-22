@@ -47,8 +47,8 @@ public sealed class JobOperationsE2eIntegrationTests(PostgresContainerFixture fi
             await ProcessHelpers.WaitForDicomEchoAsync(destinationPort, "DEST_SCP", TimeSpan.FromSeconds(15));
 
             worker = await StartWorkerAsync(dataRoot, gatewayPort);
-            api = await StartApiAsync(listenUrl);
-            using var http = new HttpClient { BaseAddress = new Uri(listenUrl) };
+            api = await StartApiAsync(listenUrl, dataRoot);
+            using var http = await AuthIntegrationHelper.LoginAsync(listenUrl);
 
             // 已暂停任务在 Worker 运行期间不被领取。
             await Task.Delay(TimeSpan.FromSeconds(3));
@@ -97,7 +97,7 @@ public sealed class JobOperationsE2eIntegrationTests(PostgresContainerFixture fi
                     .AsNoTracking()
                     .Where(audit => audit.Resource == $"transfer_job:{seed.DeadLetterJobId:D}")
                     .ToListAsync();
-                Assert.Contains(audits, audit => audit.Action == TransferJobAuditActions.Retried && audit.Actor == "API");
+                Assert.Contains(audits, audit => audit.Action == TransferJobAuditActions.Retried && audit.Actor == AuthIntegrationHelper.AdminUserName);
                 Assert.Contains(audits, audit => audit.Action == TransferJobAuditActions.Delivered);
             }
 
@@ -130,7 +130,7 @@ public sealed class JobOperationsE2eIntegrationTests(PostgresContainerFixture fi
                     .AsNoTracking()
                     .Where(audit => audit.Resource == $"transfer_job:{seed.PausedJobId:D}")
                     .ToListAsync();
-                Assert.Contains(audits, audit => audit.Action == TransferJobOperationAuditActions.Resumed && audit.Actor == "API");
+                Assert.Contains(audits, audit => audit.Action == TransferJobOperationAuditActions.Resumed && audit.Actor == AuthIntegrationHelper.AdminUserName);
                 Assert.Contains(audits, audit => audit.Action == TransferJobAuditActions.Delivered);
             }
 
@@ -315,7 +315,7 @@ public sealed class JobOperationsE2eIntegrationTests(PostgresContainerFixture fi
         return process;
     }
 
-    private async Task<BackgroundProcess> StartApiAsync(string listenUrl)
+    private async Task<BackgroundProcess> StartApiAsync(string listenUrl, string dataRoot)
     {
         var apiDll = ProcessHelpers.ResolveHostDll("ImagingFlow.Gateway.ApiHost");
         var environment = new Dictionary<string, string?>
@@ -325,6 +325,7 @@ public sealed class JobOperationsE2eIntegrationTests(PostgresContainerFixture fi
             ["Gateway__InstanceName"] = "ImagingFlow Gateway Job Operations E2E API",
             ["Gateway__EnvironmentName"] = "Test",
         };
+        AuthIntegrationHelper.AddAuthEnvironment(environment, dataRoot);
         var process = BackgroundProcess.Start(
             "dotnet",
             [apiDll],

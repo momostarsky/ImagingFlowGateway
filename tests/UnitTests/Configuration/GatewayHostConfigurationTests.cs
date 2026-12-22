@@ -324,6 +324,66 @@ public sealed class GatewayHostConfigurationTests
             () => GatewayHostConfiguration.CreateHostDescriptor((GatewayHostRole)999, configuration));
     }
 
+    [Fact]
+    public void BindAuthOptions_UsesDefaults_WhenSectionMissing()
+    {
+        var configuration = BuildConfiguration();
+
+        var options = GatewayHostConfiguration.BindAuthOptions(configuration);
+
+        Assert.Equal(8, options.SessionHours);
+        Assert.Equal("imagingflow.session", options.CookieName);
+        Assert.Equal("keys", options.KeyRingRelativePath);
+        Assert.Equal(5, options.LockoutMaxAttempts);
+        Assert.Equal(15, options.LockoutMinutes);
+        Assert.Null(options.BootstrapAdminUser);
+    }
+
+    [Fact]
+    public void BindAuthOptions_BindsConfiguredValues()
+    {
+        var configuration = BuildConfiguration(
+            ("Auth:BootstrapAdminUser", "admin"),
+            ("Auth:BootstrapAdminPasswordHash", "PBKDF2$SHA256$10000$c2FsdA==$aGFzaA=="),
+            ("Auth:SessionHours", "12"),
+            ("Auth:CookieName", "custom.session"),
+            ("Auth:KeyRingRelativePath", "custom-keys"),
+            ("Auth:LockoutMaxAttempts", "3"),
+            ("Auth:LockoutMinutes", "30"));
+
+        var options = GatewayHostConfiguration.BindAuthOptions(configuration);
+
+        Assert.Equal("admin", options.BootstrapAdminUser);
+        Assert.Equal("PBKDF2$SHA256$10000$c2FsdA==$aGFzaA==", options.BootstrapAdminPasswordHash);
+        Assert.Equal(12, options.SessionHours);
+        Assert.Equal("custom.session", options.CookieName);
+        Assert.Equal("custom-keys", options.KeyRingRelativePath);
+        Assert.Equal(3, options.LockoutMaxAttempts);
+        Assert.Equal(30, options.LockoutMinutes);
+    }
+
+    [Fact]
+    public void BindAuthOptions_Throws_WhenConfigurationInvalid()
+    {
+        var configuration = BuildConfiguration(
+            ("Auth:SessionHours", "0"),
+            ("Auth:BootstrapAdminUser", "admin"));
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => GatewayHostConfiguration.BindAuthOptions(configuration));
+
+        Assert.Contains("Auth:SessionHours", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("BootstrapAdminUser", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("BootstrapAdminPasswordHash", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BindAuthOptions_ThrowsForNullConfiguration()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => GatewayHostConfiguration.BindAuthOptions(null!));
+    }
+
     private static IConfiguration BuildConfiguration(params (string Key, string Value)[] values)
     {
         var pairs = values.Select(pair => new KeyValuePair<string, string?>(pair.Key, pair.Value));

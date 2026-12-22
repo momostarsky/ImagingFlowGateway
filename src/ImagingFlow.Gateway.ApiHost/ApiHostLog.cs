@@ -12,4 +12,9 @@ internal static partial class ApiHostLog
         string serviceName,
         string instanceName,
         string listenUrl);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "首次启动已创建引导管理员账户，请在首次登录后立即修改密码。")]
+    public static partial void BootstrapAdminCreated(ILogger logger);
 }

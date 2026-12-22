@@ -162,6 +162,9 @@ public sealed class CEchoIntegrationTests(PostgresContainerFixture fixture)
                 ["Dicom__AeTitle"] = "IMAGINGFLOW",
                 ["Dicom__DeliveryRequestTimeoutSeconds"] = "2",
             };
+            AuthIntegrationHelper.AddAuthEnvironment(
+                environment,
+                AuthIntegrationHelper.CreateDataRoot("echo-api"));
             await using var api = BackgroundProcess.Start(
                 "dotnet",
                 [apiDll],
@@ -169,7 +172,7 @@ public sealed class CEchoIntegrationTests(PostgresContainerFixture fixture)
                 environment);
             await WaitForHealthAsync(listenUrl, TimeSpan.FromSeconds(30));
 
-            using var client = new HttpClient { BaseAddress = new Uri(listenUrl) };
+            using var client = await AuthIntegrationHelper.LoginAsync(listenUrl);
 
             var reachableId = await CreateNodeAsync(client, "DCMTK Destination", "DEST_SCP", "127.0.0.1", destinationPort);
             var refusingId = await CreateNodeAsync(client, "Refusing Peer", "REFUSE_SCP", "127.0.0.1", rejectPort);

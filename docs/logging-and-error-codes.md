@@ -267,6 +267,31 @@ C-ECHO 超时复用 `Dicom:DeliveryRequestTimeoutSeconds`（连接、Association
 
 错误响应统一为 `ApiErrorResponse`（`errorCode`/`errorMessage`/`errors`）。
 
+### 2.3.6 认证、用户与令牌 API（M4-T1）
+
+认证与用户端点（`/login`、`/logout`、`/api/v1/auth/*`）：
+
+| 端点 | 授权 | 语义 |
+|---|---|---|
+| `GET /login` | 匿名 | 返回登录页面 HTML（含 `username`/`password` 表单） |
+| `POST /login` | 匿名 | 表单认证；成功写会话 Cookie（`HttpOnly`、`SameSite=Strict`、HTTPS 时 `Secure`）并 302 重定向 `/`；失败（含禁用/锁定）返回 401；写入 `auth.login` 审计（`Success`/`Failure`） |
+| `POST /logout` | Reader | 写 `auth.logout` 审计、清除会话 Cookie 并 302 重定向 `/login` |
+| `GET /api/v1/auth/me` | Reader | 返回当前用户名、角色、认证方式（`Cookies`/`ApiKey`）、令牌 ID（API Key 时）与 `mustChangePassword` |
+| `GET /api/v1/auth/users` | Admin | 返回用户列表（不含密码哈希） |
+| `POST /api/v1/auth/users` | Admin | 创建用户，成功 201；重复 409 `AUTH_USER_EXISTS`；非法参数 400 `AUTH_VALIDATION_FAILED`；审计 `auth.user.create` |
+| `POST /api/v1/auth/users/{userName}/role` | Admin | 修改角色；审计 `auth.user.role_change` |
+| `POST /api/v1/auth/users/{userName}/enabled` | Admin | 启用/禁用用户；审计 `auth.user.enabled_change` |
+| `POST /api/v1/auth/users/{userName}/password` | Admin | 重置密码并解除锁定；审计 `auth.user.password_reset` |
+| `GET /api/v1/auth/tokens` | Admin | 返回令牌元数据列表（不含哈希、盐与原始令牌） |
+| `POST /api/v1/auth/tokens` | Admin | 创建令牌，成功 201 且仅此响应返回一次原始令牌 `ifg_<prefix8>_<secret64hex>`；校验失败 400 `AUTH_VALIDATION_FAILED`；审计 `auth.token.create` |
+| `DELETE /api/v1/auth/tokens/{id}` | Admin | 吊销令牌，成功或幂等 204；不存在 404 `AUTH_TOKEN_NOT_FOUND`；审计 `auth.token.revoke` |
+
+- 认证方式：会话 Cookie（默认名 `imagingflow.session`）或 `X-Api-Key` 请求头携带原始令牌；令牌库仅保存盐与 `SHA256(salt || secret)` 摘要。
+- 未认证请求访问受保护端点返回 401（API Key 失败附带 `WWW-Authenticate: ApiKey`）；已认证但策略不满足返回 403 并写 `auth.authorization.denied` 审计（`Outcome=Denied`）。
+- 角色与策略：`admin` 满足全部策略；`operator` 满足 Operator/Reader；`readonly` 满足 Reader；`auditor` 满足 Reader/Auditor（Auditor 策略允许 `admin`/`auditor`）。读端点要求 Reader，写/操作端点要求 Operator，用户与令牌管理要求 Admin。
+- 密码哈希格式 `PBKDF2$SHA256$iterations$saltB64$hashB64`（默认 210000 次，可配置 10000–1000000）；连续失败达到 `Auth:LockoutMaxAttempts`（默认 5）后锁定 `Auth:LockoutMinutes`（默认 15）分钟，登录失败/锁定/禁用统一返回 401 并写 `auth.login` Failure 审计。
+- 引导管理员：仅当用户表为空且配置 `Auth:BootstrapAdminUser`/`Auth:BootstrapAdminPasswordHash` 时创建，默认 `MustChangePassword=true`，审计 `auth.bootstrap`（Actor=`system`）且后续启动不重复创建。
+
 ### 2.4 DICOM 状态码映射
 
 接收侧（`GatewayCStoreScp`）将失败分类映射为 C-STORE 响应状态：
@@ -339,6 +364,16 @@ Association 协商阶段（`DicomAssociationNegotiator`）：
 | `TRANSFER_JOB_TRANSITIONED` | 其他合法状态迁移兜底审计动作 | 调用主体 | `transfer_job:{JobId}` |
 | `PERMISSIVE_PARSING_USED` | 宽容解析模式实际接受受限 Calling AE 的补充 Transfer Syntax | Calling AE Title | `association:{CallingAe}` 或 `dicom_object:{SopInstanceUid}` |
 | `STORAGE_POLICY_CHANGED` | `PUT /api/v1/storage/policies` 校验通过并持久化策略 | `API` | `storage_policy:{PolicyId}` |
+| `auth.login` | 登录成功或失败（禁用/锁定按失败记录） | 登录用户名（缺失为 `anonymous`） | `user:{userName}` |
+| `auth.logout` | 登出 | 当前主体名（缺失为 `anonymous`） | `user:{userName}` |
+| `auth.bootstrap` | 首次启动创建引导管理员 | `system` | `user:{userName}` |
+| `auth.user.create` | 创建用户 | 操作者主体名（缺失为 `anonymous`） | `user:{userName}` |
+| `auth.user.role_change` | 修改用户角色 | 操作者主体名 | `user:{userName}` |
+| `auth.user.enabled_change` | 启用/禁用用户 | 操作者主体名 | `user:{userName}` |
+| `auth.user.password_reset` | 重置用户密码并解除锁定 | 操作者主体名 | `user:{userName}` |
+| `auth.token.create` | 创建 API 令牌 | 操作者主体名 | `api_token:{TokenId}` |
+| `auth.token.revoke` | 吊销 API 令牌 | 操作者主体名 | `api_token:{TokenId}` |
+| `auth.authorization.denied` | 已认证主体访问策略拒绝（403） | 当前主体名（缺失为 `anonymous`） | `{Method} {Path}`（`Outcome=Denied`） |
 
 审计事件字段：`Actor`、`Action`、`Resource`、`Timestamp`、`Outcome`（`Success`/`Failure`）。恢复、清理、策略变更、同步目标变更等存储管理操作必须审计（后续里程碑实现）。
 

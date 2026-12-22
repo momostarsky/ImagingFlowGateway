@@ -24,6 +24,7 @@ public sealed class ModuleDependencyRulesTests
         "Security",
         "Licensing",
         "Diagnostics",
+        "Auth",
     ];
 
     public static TheoryData<string> DomainModuleNames => new(DomainModules);

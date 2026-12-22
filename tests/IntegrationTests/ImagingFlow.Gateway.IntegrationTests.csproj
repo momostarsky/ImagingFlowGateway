@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Core/ImagingFlow.Gateway.Core.csproj" />
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Infrastructure/ImagingFlow.Gateway.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Auth/ImagingFlow.Gateway.Auth.csproj" />
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Persistence/ImagingFlow.Gateway.Persistence.csproj" />
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Dicom/ImagingFlow.Gateway.Dicom.csproj" />
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Storage/ImagingFlow.Gateway.Storage.csproj" />

@@ -8,6 +8,8 @@ public sealed class GatewayDbContextModelTests
 {
     private static readonly string[] ExpectedTables =
     [
+        "api_token",
+        "app_user",
         "archive_attempt",
         "archive_copy",
         "archive_job",
@@ -58,7 +60,9 @@ public sealed class GatewayDbContextModelTests
     {
         using var context = CreateContext();
 
-        Assert.Equal(20, context.Model.GetEntityTypes().Count());
+        Assert.Equal(22, context.Model.GetEntityTypes().Count());
+        Assert.NotNull(context.AppUsers);
+        Assert.NotNull(context.ApiTokens);
         Assert.NotNull(context.DicomNodes);
         Assert.NotNull(context.RouteRules);
         Assert.NotNull(context.DicomObjects);
