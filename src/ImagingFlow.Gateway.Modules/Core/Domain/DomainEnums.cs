@@ -97,6 +97,22 @@ public enum CleanupJobStatus
     Cancelled,
 }
 
+public enum CleanupJobMode
+{
+    DryRun,
+    VerifiedCleanup,
+    HighRiskNoArchive,
+}
+
+public enum StorageProtectionEventType
+{
+    StateChanged,
+    CapacityRejected,
+    ReceiveAborted,
+    StartupConsistency,
+    CleanupDryRun,
+}
+
 public enum ExportJobStatus
 {
     Pending,

@@ -1,4 +1,5 @@
 using ImagingFlow.Gateway.Core.Contracts;
+using ImagingFlow.Gateway.Core.Domain;
 
 namespace ImagingFlow.Gateway.Storage;
 
@@ -11,15 +12,21 @@ public sealed class SpoolStartupScanner : ISpoolStartupScanner
     private readonly SpoolLayout _layout;
     private readonly ISpoolStorage _spoolStorage;
     private readonly ISpoolObjectIndex? _objectIndex;
+    private readonly ISpoolConsistencyStore? _consistencyStore;
+    private readonly IStorageProtectionEventWriter? _eventWriter;
 
     public SpoolStartupScanner(
         SpoolLayout layout,
         ISpoolStorage spoolStorage,
-        ISpoolObjectIndex? objectIndex = null)
+        ISpoolObjectIndex? objectIndex = null,
+        ISpoolConsistencyStore? consistencyStore = null,
+        IStorageProtectionEventWriter? eventWriter = null)
     {
         _layout = layout ?? throw new ArgumentNullException(nameof(layout));
         _spoolStorage = spoolStorage ?? throw new ArgumentNullException(nameof(spoolStorage));
         _objectIndex = objectIndex;
+        _consistencyStore = consistencyStore ?? objectIndex as ISpoolConsistencyStore;
+        _eventWriter = eventWriter;
     }
 
     public async Task<SpoolScanReport> ScanAsync(CancellationToken cancellationToken)
@@ -73,8 +80,14 @@ public sealed class SpoolStartupScanner : ISpoolStartupScanner
             }
         }
 
+        var scannedAt = DateTimeOffset.UtcNow;
+        if (_consistencyStore is not null && missing.Count > 0)
+        {
+            await _consistencyStore.MarkMissingAsync(missing, scannedAt, cancellationToken).ConfigureAwait(false);
+        }
+
         return new SpoolScanReport(
-            DateTimeOffset.UtcNow,
+            scannedAt,
             _layout.SpoolPath,
             quarantined,
             missing,
@@ -106,6 +119,26 @@ public sealed class SpoolStartupScanner : ISpoolStartupScanner
             quarantineFile ?? string.Empty,
             reason,
             sizeBytes));
+
+        if (_eventWriter is not null)
+        {
+            await _eventWriter.WriteAsync(
+                new StorageProtectionEventEntry(
+                    VolumeId: null,
+                    EventType: StorageProtectionEventType.StartupConsistency,
+                    FromStatus: null,
+                    ToStatus: null,
+                    ReasonCode: reason,
+                    ReasonMessage: $"Quarantined file during startup scan: {file}",
+                    CapacityBytes: 0,
+                    FreeBytes: 0,
+                    ReservedBytes: 0,
+                    ThresholdPercent: null,
+                    ThresholdBytes: null,
+                    SopInstanceUid: null,
+                    OccurredAt: DateTimeOffset.UtcNow),
+                cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private static string[] EnumerateFilesSafe(string directory)

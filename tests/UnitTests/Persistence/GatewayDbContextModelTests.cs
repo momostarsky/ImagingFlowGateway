@@ -23,6 +23,7 @@ public sealed class GatewayDbContextModelTests
         "route_rule",
         "storage_object",
         "storage_policy",
+        "storage_protection_event",
         "storage_volume",
         "system_setting",
         "transfer_attempt",
@@ -57,7 +58,7 @@ public sealed class GatewayDbContextModelTests
     {
         using var context = CreateContext();
 
-        Assert.Equal(19, context.Model.GetEntityTypes().Count());
+        Assert.Equal(20, context.Model.GetEntityTypes().Count());
         Assert.NotNull(context.DicomNodes);
         Assert.NotNull(context.RouteRules);
         Assert.NotNull(context.DicomObjects);
@@ -67,6 +68,7 @@ public sealed class GatewayDbContextModelTests
         Assert.NotNull(context.SystemSettings);
         Assert.NotNull(context.StorageVolumes);
         Assert.NotNull(context.StorageObjects);
+        Assert.NotNull(context.StorageProtectionEvents);
         Assert.NotNull(context.ArchiveJobs);
         Assert.NotNull(context.ArchiveAttempts);
         Assert.NotNull(context.ArchiveCopies);
@@ -91,6 +93,9 @@ public sealed class GatewayDbContextModelTests
     [InlineData("storage_volume", "kind", "character varying(16)")]
     [InlineData("storage_object", "local_storage_status", "character varying(16)")]
     [InlineData("storage_object", "archive_status", "character varying(16)")]
+    [InlineData("cleanup_job", "mode", "character varying(32)")]
+    [InlineData("storage_protection_event", "event_type", "character varying(32)")]
+    [InlineData("storage_protection_event", "occurred_at", "timestamp with time zone")]
     [InlineData("archive_job", "status", "character varying(16)")]
     [InlineData("archive_attempt", "result", "character varying(16)")]
     [InlineData("archive_copy", "status", "character varying(16)")]
@@ -127,6 +132,8 @@ public sealed class GatewayDbContextModelTests
     [InlineData("archive_attempt", "result")]
     [InlineData("archive_copy", "status")]
     [InlineData("cleanup_job", "status")]
+    [InlineData("cleanup_job", "mode")]
+    [InlineData("storage_protection_event", "event_type")]
     [InlineData("deidentification_profile", "profile_type")]
     [InlineData("export_job", "status")]
     [InlineData("export_item", "status")]

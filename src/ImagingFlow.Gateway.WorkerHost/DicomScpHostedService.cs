@@ -3,6 +3,7 @@ using FellowOakDicom.Network;
 using ImagingFlow.Gateway.Core.Configuration;
 using ImagingFlow.Gateway.Core.Contracts;
 using ImagingFlow.Gateway.Dicom;
+using ImagingFlow.Gateway.Ingestion;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -18,19 +19,22 @@ public sealed partial class DicomScpHostedService : BackgroundService
     private readonly ICStoreIngestionService _ingestionService;
     private readonly ISpoolStorage _spoolStorage;
     private readonly IAuditEventWriter _auditEventWriter;
+    private readonly IIngestionValidator _ingestionValidator;
 
     public DicomScpHostedService(
         ILogger<DicomScpHostedService> logger,
         DicomOptions options,
         ICStoreIngestionService ingestionService,
         ISpoolStorage spoolStorage,
-        IAuditEventWriter auditEventWriter)
+        IAuditEventWriter auditEventWriter,
+        IIngestionValidator ingestionValidator)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _ingestionService = ingestionService ?? throw new ArgumentNullException(nameof(ingestionService));
         _spoolStorage = spoolStorage ?? throw new ArgumentNullException(nameof(spoolStorage));
         _auditEventWriter = auditEventWriter ?? throw new ArgumentNullException(nameof(auditEventWriter));
+        _ingestionValidator = ingestionValidator ?? throw new ArgumentNullException(nameof(ingestionValidator));
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -46,7 +50,8 @@ public sealed partial class DicomScpHostedService : BackgroundService
             _ingestionService,
             _spoolStorage,
             _options,
-            auditEventWriter: _auditEventWriter)
+            auditEventWriter: _auditEventWriter,
+            ingestionValidator: _ingestionValidator)
         {
             ServiceScope = scope,
         };

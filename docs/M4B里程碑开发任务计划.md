@@ -1,0 +1,193 @@
+# M4B 里程碑开发任务计划（安全增强、TLS、授权边界与诊断包）
+
+**依据文档：** [ImagingFlowGatway技术方案.md](./ImagingFlowGatway技术方案.md)（8.1 最低安全要求、9.2 用例、10 M4B）；[ImagingFlowGatway工作台账与进度.md](./ImagingFlowGatway工作台账与进度.md)（4.6 M4B 任务表）
+**目标版本：** 0.4
+**前置依赖：** M4 完成（认证、API、界面、指标、部署）
+**执行方式：** 计划审核通过后按 T1–T4 并行/顺序实施（T2 可与 T1 并行），T5 收尾；每任务一次提交并更新“6. 进度记录”；M4B 完成后同步台账。本里程碑不改变 M2 容量保护与 M6 脱敏的 Fail-Closed 语义。
+
+---
+
+## 1. 目标与验收
+
+| 用例 | 期望 |
+|---|---|
+| TLS-001 | 合法证书成功；不匹配/过期拒绝并告警；轮换后热加载生效且不跳过验证 |
+| SEC-004 | 诊断包不含 PHI、原始 UID、令牌、私钥与连接凭据；扫描命中即阻断 |
+| SEC-005 | License 过期/无效时容量保护、持久化成功语义、审计与 C-ECHO/C-STORE、保留 dry-run 仍生效（M4B 关闭范围）；Verified-before-Cleanup 断言在 M5-T5 追加回归，脱敏 Fail-Closed 校验断言在 M6-T6 追加回归，M8-T2 汇总完整 SEC-005 证据 |
+
+**验收边界（避免跨里程碑验收死锁）：** M5、M6 均以 M4B 完成为前置，因此 M4B 完成/打 tag 只要求验证当时已存在的核心能力；尚未交付的 Verified-before-Cleanup（M5-T5）与脱敏 Fail-Closed 校验（M6-T6）不在 M4B 验收中前置要求，而是作为 License 失效场景断言下沉到对应任务，由 M8-T2 汇总完整证据。
+
+**核心约束：** License 只控制商业功能开关，绝不门控核心临床安全能力；TLS 验证不得提供“跳过校验”开关；自签名/指纹白名单仅限受控环境并告警。
+
+---
+
+## 2. 现状基线
+
+| 能力 | 现状 | 缺口 |
+|---|---|---|
+| DICOM TLS | `GatewayCStoreScpServer` / `DicomStoreScu` 均为明文 | TLS 配置、证书校验、mTLS、轮换热加载 |
+| 管理 HTTPS | 仅 HTTP（`Api:ListenUrl` 支持 https scheme 但无证书配置） | Kestrel HTTPS 证书配置与校验 |
+| License | `Licensing` 空模块 | Ed25519 验签、状态机、功能边界矩阵 |
+| 诊断包 | `Diagnostics` 空模块 | 打包、脱敏扫描、阻断导出 |
+| 安全基线 | `SECURITY.md`、Dependabot 已启用 | 自动化漏洞扫描门禁、安全清单、依赖许可证清单 |
+
+---
+
+## 3. 设计决策
+
+### 3.1 DICOM TLS（`Security.Tls`）
+
+- 入站：`DicomServerDependencies` 注入 `ITlsAcceptor`，按 `Security:Tls:Enabled` 生效；`SslProtocols` 限定 TLS 1.2/1.3；可选 `RequireClientCertificate`（mTLS）并校验证书链。
+- 出站：节点级配置 `dicom_node.use_tls`（迁移新增）+ 受信 CA；`DicomStoreScu` 按节点启用 TLS 与证书校验。
+- 信任配置：`TrustedCaPath`（PEM）、`AllowedThumbprints`（受控白名单，命中时 `WARNING` 日志与告警事件）、`RevocationCheck` 可选；**不提供** `SkipValidation`。
+- 轮换：证书/CA 文件 `FileSystemWatcher` + 周期校验（默认 60s），加载失败保留旧证书并告警，绝不降级为不校验。
+- 审计/事件：TLS 握手失败、证书不匹配/过期、白名单命中、轮换成功均写事件与结构化日志（不含私钥与完整证书内容）。
+
+### 3.2 管理 HTTPS
+
+- `Api:ListenUrl` 支持 `https://`；新增 `Security:Https:CertificatePath`、`CertificatePassword`（来自环境变量/Secret）、`RequireHttps`、`HstsEnabled`。
+- 证书缺失/密码错误/过期导致启动失败（fail-fast）；`RequireHttps` 时 HTTP 请求 307 跳转并设置 HSTS。
+- 默认不监听 `0.0.0.0`（沿用 `127.0.0.1` 默认），公网暴露需显式配置并在文档标注风险。
+
+### 3.3 License（Ed25519 离线）
+
+- License 文件：`{ payload, signature }`；`payload` 含 `license_id`、`customer`、`issued_at`、`expires_at`、`features[]`、`max_nodes`、`max_instances`；签名使用内置公钥（`Licensing/EmbeddedPublicKey.cs`）验证，私钥不进入仓库。
+- 状态：`Missing`/`Valid`/`Expired`/`Invalid`（签名错误、篡改、格式非法），API `GET /api/v1/license` 返回状态与受限功能列表（不返回原始 payload 敏感字段）。
+- 功能边界矩阵（写入文档与单测）：受控功能 = 批量导出并发度、界面品牌与 SLA 相关特性等商业功能；**不受控** = 容量保护、持久化成功语义、Verified-before-Cleanup、脱敏 Fail-Closed 校验、审计、C-ECHO/C-STORE、任务恢复。
+- 到期处理：宽限期内保持商业功能只读告警；超期仅关闭商业功能并持续告警，核心能力不变（SEC-005 单测断言）。
+- 验证切分：M4B-T3 单测/集成覆盖当时已存在的核心能力（容量保护、持久化成功语义、审计、C-ECHO/C-STORE、保留 dry-run）；Verified-before-Cleanup 与脱敏 Fail-Closed 的 License 失效场景在 M5-T5、M6-T6 计划用例中追加，M8-T2 汇总完整 SEC-005 证据。
+
+### 3.4 脱敏诊断包（`Diagnostics`）
+
+- 内容白名单：版本与构建信息、配置结构（键名 + 是否设置 + 非敏感值枚举）、迁移版本、健康检查结果、错误码统计、脱敏日志摘要（仅错误码/计数/时间窗）、存储与队列聚合指标、License 状态。
+- 禁止内容：患者姓名/ID、AccessionNumber、完整 DICOM 值、原始 UID（仅保留哈希前缀或计数）、令牌、私钥、连接字符串、绝对路径中的用户名。
+- 扫描器：导出前对包内每个文件执行正则 + 结构化扫描（PHI 模式、UID 模式、令牌/私钥特征、连接字符串）；命中即阻断导出并返回命中类别与文件（不回显原始值），写审计。
+- 生成：`GET /api/v1/diagnostics/bundle`（`admin` 授权），临时目录构建 → SHA-256 清单 → 流式下载后清理。
+
+### 3.5 安全基线与依赖扫描
+
+- CI 增加：`dotnet list package --vulnerable --include-transitive`、`dotnet list package --deprecated`、依赖许可证清单生成（`docs/dependency-licenses.md`）。
+- 安全清单 `docs/security-checklist.md`：认证、最小权限、端口暴露、日志脱敏、TLS、备份密钥、容器用户（非 root）、只读根文件系统检查项。
+- 高危漏洞策略：CI 发现高危即失败；无法立即修复需登记处置记录与期限（`docs/security-risks.md`）。
+
+---
+
+## 4. 任务分解
+
+### 4.1 M4B-T1 DICOM TLS 与证书轮换
+
+| 文件 | 改动 |
+|---|---|
+| `Security/Tls/TlsOptions.cs`、`TlsOptionsValidator.cs`（新） | TLS 配置与校验（协议版本、mTLS、信任源、轮换周期） |
+| `Security/Tls/CertificateProvider.cs`、`CertificateValidator.cs`、`TlsAcceptorFactory.cs`（新） | 证书加载/校验/轮换、受控白名单 |
+| `Dicom/GatewayCStoreScpServer.cs`、`WorkerHost/DicomScpHostedService.cs` | 注入 `ITlsAcceptor` |
+| `Dicom/DicomStoreScu.cs`、`Core/Contracts/NodeContracts.cs`、`Persistence/Entities/DicomNode.cs`、迁移 | 节点级 `use_tls` 与出站证书校验 |
+| `tests/UnitTests/Security/Tls/*` | 见下 |
+
+**单元测试：** 配置校验（非法协议/缺失证书/白名单格式）、证书过期/不匹配拒绝、轮换加载状态（成功/失败保留旧证书）、禁止跳过校验（配置项不存在断言）、白名单命中告警。
+**集成测试：** DCMTK `storescu +tls` 双向成功；错误 CA/过期证书被拒绝且无入库；证书轮换后新连接生效、旧连接不受影响（TLS-001）。
+**验证记录：** `docs/verification/m4b-t1-tls.md`（含 DCMTK TLS 命令与日志）。
+
+### 4.2 M4B-T2 管理 HTTPS 与证书管理
+
+| 文件 | 改动 |
+|---|---|
+| `Security/Https/HttpsOptions.cs`、`HttpsConfiguration.cs`（新） | 证书绑定、`RequireHttps`、HSTS |
+| `ApiHost/Program.cs` | Kestrel HTTPS 配置与启动校验 |
+| `docs/deployment.md`、`docs/security.md` | HTTPS 部署与证书运维说明 |
+
+**单元测试：** 非法/缺失证书启动失败、`RequireHttps` 跳转与 HSTS 头、HTTP 默认仅本机。
+**集成测试：** HTTPS 端点可用；HTTP → HTTPS 跳转；证书错误时启动失败并给出可读错误。
+**验证记录：** `docs/verification/m4b-t2-https.md`。
+
+### 4.3 M4B-T3 Ed25519 License 验签与授权边界
+
+| 文件 | 改动 |
+|---|---|
+| `Licensing/LicenseDocument.cs`、`LicenseVerifier.cs`、`LicenseState.cs`（新） | 载荷解析、Ed25519 验签、状态判定、宽限期 |
+| `Licensing/LicenseService.cs`、`FeatureGate.cs`（新） | 状态缓存、功能开关（白名单式，默认全部核心能力开启） |
+| `Licensing/EmbeddedPublicKey.cs`、`Api/LicenseApiModels.cs`、`ApiHost/Program.cs` | 公钥、`GET /api/v1/license` |
+| `docs/licensing.md`（新） | 离线激活、边界矩阵、到期处理 |
+
+**单元测试：** 合法签名通过、篡改/错误签名/格式非法拒绝、过期与宽限期边界、功能开关矩阵（核心能力不受 License 影响，SEC-005）、状态展示不含敏感字段。
+**集成测试：** 过期/无效 License 下执行容量拒绝、C-STORE 持久化、C-ECHO、保留 dry-run 仍生效；Verified-before-Cleanup 与脱敏 Fail-Closed 场景分别在 M5-T5、M6-T6 追加同条件回归（M8-T2 汇总完整 SEC-005 证据）。
+**验证记录：** `docs/verification/m4b-t3-license.md`。
+
+### 4.4 M4B-T4 脱敏诊断包与 PHI/秘密扫描
+
+| 文件 | 改动 |
+|---|---|
+| `Diagnostics/BundleBuilder.cs`、`BundleContentPolicy.cs`（新） | 白名单内容收集、清单与哈希 |
+| `Diagnostics/SensitiveDataScanner.cs`、`SensitivePatterns.cs`（新） | PHI/UID/令牌/私钥/连接字符串模式扫描 |
+| `Diagnostics/LogSummaryExporter.cs`（新） | 仅错误码/计数/时间窗摘要 |
+| `Api/DiagnosticsApiModels.cs`、`ApiHost/Program.cs` | `GET /api/v1/diagnostics/bundle`（`admin`） |
+| `docs/diagnostics.md`（新） | 内容清单与扫描规则说明 |
+
+**单元测试：** 白名单外内容被剔除、每类敏感模式命中即阻断且不回显原值、清单哈希、日志摘要不含原始消息、扫描仅对白名单外/命中项报告类别。
+**集成测试：** 含 PHI 的合成日志/配置环境下导出被阻断并写审计；正常环境导出成功且包内逐文件扫描通过（SEC-004）。
+**验证记录：** `docs/verification/m4b-t4-diagnostics.md`。
+
+### 4.5 M4B-T5 安全基线与依赖漏洞扫描
+
+| 文件 | 改动 |
+|---|---|
+| `.github/workflows/ci.yml` | 漏洞/弃用/许可证扫描 Job 与门禁 |
+| `scripts/ci/check-vulnerabilities.sh`、`scripts/ci/generate-licenses.sh`（新） | 扫描脚本 |
+| `docs/security-checklist.md`、`docs/security-risks.md`、`docs/dependency-licenses.md`（新） | 清单与处置记录 |
+
+**单元测试：** 清单文件解析/策略校验脚本测试（如解析 `dotnet list package` 输出）、CI 配置断言（Job 存在性与门禁）。
+**集成测试：** CI Job 实际运行并产出报告（无高危漏洞或登记处置）。
+**验证记录：** `docs/verification/m4b-t5-security-baseline.md`。
+
+---
+
+## 5. 执行顺序
+
+```mermaid
+flowchart LR
+    T1["T1 DICOM TLS"] --> T5["T5 安全基线与扫描"]
+    T2["T2 管理 HTTPS"] --> T5
+    T3["T3 License 边界"] --> T5
+    T4["T4 诊断包脱敏"] --> T5
+```
+
+Task 门禁同前；TLS 与 HTTPS 需 DCMTK TLS 与 `openssl s_client` 证据；T4 需含 PHI 合成样本的阻断证据。
+
+---
+
+## 6. 进度记录
+
+| 任务 | 状态 | 完成日期 | 单测 | 集成 | 证据 | 备注 |
+|---|---|---|---|---|---|---|
+| M4B-T1 DICOM TLS 与轮换 | 未开始 | — | — | — | — | 依赖 M4 |
+| M4B-T2 管理 HTTPS | 未开始 | — | — | — | — | 无强制任务依赖（可与 T1 并行；证书加载器可复用 T1 通用组件） |
+| M4B-T3 License 验签与边界 | 未开始 | — | — | — | — | 依赖 M4 |
+| M4B-T4 脱敏诊断包 | 未开始 | — | — | — | — | 依赖 M4 |
+| M4B-T5 安全基线与漏洞扫描 | 未开始 | — | — | — | — | 最后执行 |
+
+---
+
+## 7. 交付物与台账同步
+
+**代码：** `Security.Tls`、`Licensing`、`Diagnostics`、节点 TLS 字段迁移、CI 安全扫描。
+**文档：** `docs/licensing.md`、`docs/diagnostics.md`、`docs/security-checklist.md`、`docs/security-risks.md`、`docs/dependency-licenses.md`，更新 `security.md`/`deployment.md`/`README.md`。
+**台账同步：** 1.1 看板 M4B → 已完成、4.6 任务状态、6 进度记录 5 行；tag `v0.4-m4b`。
+
+---
+
+## 8. 风险与待确认项
+
+| 风险 | 应对 |
+|---|---|
+| TLS 引入导致既有 DCMTK 集成测试失败 | TLS 默认关闭；测试显式启用；CI 增加 TLS 与明文两套 Job |
+| 证书轮换热加载引发连接抖动 | 轮换仅影响新连接，旧连接自然结束；失败保留旧证书 |
+| License 被误解为安全边界 | 文档与代码双重声明“非强安全边界”，核心能力不门控 |
+| 诊断包扫描误报阻塞支持流程 | 扫描规则可配置但默认严格；命中返回类别与处置建议，不含原值 |
+
+**待确认：**
+
+| 编号 | 决策 | 推荐 |
+|---|---|---|
+| Q1 | 出站 TLS 是否 M4B 全量支持（按节点配置） | 支持按节点开关，默认关闭 |
+| Q2 | 诊断包是否包含脱敏前的指标明细 | 只含聚合指标与错误码统计 |
+| Q3 | License 宽限期时长 | 30 天，可通过 License 载荷覆盖 |

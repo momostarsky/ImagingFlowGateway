@@ -46,6 +46,7 @@ public sealed class GatewayMigrationTests(PostgresContainerFixture fixture)
         "route_rule",
         "storage_object",
         "storage_policy",
+        "storage_protection_event",
         "storage_volume",
         "system_setting",
         "transfer_attempt",
@@ -102,7 +103,8 @@ public sealed class GatewayMigrationTests(PostgresContainerFixture fixture)
         var secondApplied = (await context.Database.GetAppliedMigrationsAsync()).ToArray();
 
         Assert.Equal(firstApplied, secondApplied);
-        Assert.Single(secondApplied);
+        Assert.Equal(2, secondApplied.Length);
+        Assert.Contains(secondApplied, id => id.EndsWith("_AddStorageProtectionSchema", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -119,12 +121,20 @@ public sealed class GatewayMigrationTests(PostgresContainerFixture fixture)
         await using var context = CreateContext();
 
         var migrationsAssembly = context.GetService<IMigrationsAssembly>();
-        var migrationId = context.Database.GetMigrations().Single();
-        var migration = migrationsAssembly.CreateMigration(
-            migrationsAssembly.Migrations[migrationId],
-            context.Database.ProviderName!);
+        var migrationIds = context.Database.GetMigrations().ToArray();
+        Assert.Contains(migrationIds, id => id.EndsWith("_InitialCreate", StringComparison.Ordinal));
+        Assert.Contains(migrationIds, id => id.EndsWith("_AddStorageProtectionSchema", StringComparison.Ordinal));
 
-        var destructiveOperations = migration.UpOperations
+        var allUpOperations = new List<MigrationOperation>();
+        foreach (var migrationId in migrationIds)
+        {
+            var migration = migrationsAssembly.CreateMigration(
+                migrationsAssembly.Migrations[migrationId],
+                context.Database.ProviderName!);
+            allUpOperations.AddRange(migration.UpOperations);
+        }
+
+        var destructiveOperations = allUpOperations
             .Where(operation => operation is DropTableOperation
                 or DropColumnOperation
                 or DropIndexOperation
@@ -133,7 +143,7 @@ public sealed class GatewayMigrationTests(PostgresContainerFixture fixture)
             .ToArray();
 
         Assert.Empty(destructiveOperations);
-        Assert.Contains(migration.UpOperations, operation => operation is CreateTableOperation);
+        Assert.Contains(allUpOperations, operation => operation is CreateTableOperation);
     }
 
     [Fact]

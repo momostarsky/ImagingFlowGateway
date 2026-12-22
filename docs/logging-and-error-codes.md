@@ -89,6 +89,21 @@
 | `INVALID_DICOM_FILE` | Dicom | 文件不是合法 DICOM 文件（SCU 发送前校验） | 否 | 返回失败，不发起 Association |
 | `UNSUPPORTED_SOP_CLASS` | Dicom | SOP Class 不在支持矩阵内（SCU 发送前校验 / SCP 接收校验） | 否 | 返回失败；SCP 返回 `SOPClassNotSupported`（`0122`） |
 | `UNSUPPORTED_TRANSFER_SYNTAX` | Dicom | Transfer Syntax 不在支持矩阵内（SCU 发送前校验 / SCP 接收校验） | 否 | 返回失败；SCP 返回 `StorageCannotUnderstand`（`C000`） |
+| `EMPTY_FILE` | Ingestion | 接收到的临时文件为空（0 字节） | 否 | 删除临时文件，返回 `ProcessingFailure`（`0110`） |
+| `MAX_OBJECT_SIZE_EXCEEDED` | Ingestion | 对象大小超过 `Dicom:MaxObjectSizeBytes` | 否 | 删除临时文件，返回 `StorageStorageOutOfResources`（`A700`） |
+| `INVALID_UID` | Ingestion | 数据集 UID 语法非法 | 否 | 删除临时文件，返回 `ProcessingFailure`（`0110`） |
+| `SOP_INSTANCE_UID_MISMATCH` | Ingestion | `MediaStorageSOPInstanceUID` 与数据集 `SOPInstanceUID` 不一致 | 否 | 删除临时文件，返回 `ProcessingFailure`（`0110`） |
+| `OBJECT_FILE_READ_FAILED` | Ingestion | 读取临时文件失败（IO/权限） | 否 | 删除临时文件，返回 `ProcessingFailure`（`0110`） |
+
+### 2.2.1 存储保护事件（`storage_protection_event.event_type`）
+
+| 事件类型 | 说明 |
+|---|---|
+| `StateChanged` | 容量保护状态机迁移（Normal/Warning/Critical/Recovery） |
+| `CapacityRejected` | 接收被容量/预留拒绝（`reason_code` 记录具体原因） |
+| `ReceiveAborted` | 接收中途触及应急预留被中止 |
+| `StartupConsistency` | 启动扫描一致性结果（缺失对象 `MISSING_OBJECT_FILE`、隔离的残留/孤儿文件等） |
+| `CleanupDryRun` | 保留策略 dry-run 评估记录 |
 
 ### 2.3 投递（Delivery / Dicom SCU）
 

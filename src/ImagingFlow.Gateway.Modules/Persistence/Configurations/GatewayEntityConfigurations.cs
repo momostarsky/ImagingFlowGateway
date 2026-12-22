@@ -139,7 +139,40 @@ internal sealed class StorageVolumeConfiguration : IEntityTypeConfiguration<Stor
         builder.Property(volume => volume.FreeBytes).HasColumnName("free_bytes");
         builder.Property(volume => volume.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(16).IsRequired();
         builder.Property(volume => volume.LastCheckedAt).HasColumnName("last_checked_at");
+        builder.Property(volume => volume.SpoolUsedBytes).HasColumnName("spool_used_bytes");
+        builder.Property(volume => volume.ReservedBytes).HasColumnName("reserved_bytes");
+        builder.Property(volume => volume.StateChangedAt).HasColumnName("state_changed_at");
         builder.HasIndex(volume => volume.Path).IsUnique();
+    }
+}
+
+internal sealed class StorageProtectionEventConfiguration : IEntityTypeConfiguration<StorageProtectionEvent>
+{
+    public const int MaxReasonCodeLength = 64;
+    public const int MaxReasonMessageLength = 1024;
+
+    public void Configure(EntityTypeBuilder<StorageProtectionEvent> builder)
+    {
+        builder.ToTable("storage_protection_event");
+        builder.HasKey(item => item.Id);
+        builder.Property(item => item.Id).HasColumnName("id");
+        builder.Property(item => item.VolumeId).HasColumnName("volume_id");
+        builder.Property(item => item.EventType).HasColumnName("event_type").HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(item => item.FromStatus).HasColumnName("from_status").HasConversion<string>().HasMaxLength(16);
+        builder.Property(item => item.ToStatus).HasColumnName("to_status").HasConversion<string>().HasMaxLength(16);
+        builder.Property(item => item.ReasonCode).HasColumnName("reason_code").HasMaxLength(MaxReasonCodeLength);
+        builder.Property(item => item.ReasonMessage).HasColumnName("reason_message").HasMaxLength(MaxReasonMessageLength);
+        builder.Property(item => item.CapacityBytes).HasColumnName("capacity_bytes");
+        builder.Property(item => item.FreeBytes).HasColumnName("free_bytes");
+        builder.Property(item => item.ReservedBytes).HasColumnName("reserved_bytes");
+        builder.Property(item => item.ThresholdPercent).HasColumnName("threshold_percent");
+        builder.Property(item => item.ThresholdBytes).HasColumnName("threshold_bytes");
+        builder.Property(item => item.SopInstanceUid).HasColumnName("sop_instance_uid").HasMaxLength(64);
+        builder.Property(item => item.OccurredAt).HasColumnName("occurred_at");
+        builder.HasIndex(item => item.EventType);
+        builder.HasIndex(item => item.OccurredAt);
+        builder.HasIndex(item => item.VolumeId);
+        builder.HasOne<StorageVolume>().WithMany().HasForeignKey(item => item.VolumeId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -230,6 +263,9 @@ internal sealed class CleanupJobConfiguration : IEntityTypeConfiguration<Cleanup
         builder.Property(job => job.FinishedAt).HasColumnName("finished_at");
         builder.Property(job => job.DeletedCount).HasColumnName("deleted_count");
         builder.Property(job => job.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(job => job.Mode).HasColumnName("mode").HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(job => job.CandidateCount).HasColumnName("candidate_count");
+        builder.Property(job => job.CandidateBytes).HasColumnName("candidate_bytes");
         builder.HasIndex(job => job.Status);
     }
 }

@@ -1,3 +1,5 @@
+using ImagingFlow.Gateway.Core.Domain;
+
 namespace ImagingFlow.Gateway.Core.Contracts;
 
 public sealed record SpoolQuarantinedFile(
@@ -35,4 +37,34 @@ public interface ISpoolObjectIndex
 public interface ISpoolStartupScanner
 {
     Task<SpoolScanReport> ScanAsync(CancellationToken cancellationToken);
+}
+
+public sealed record StorageProtectionEventEntry(
+    Guid? VolumeId,
+    StorageProtectionEventType EventType,
+    StorageVolumeStatus? FromStatus,
+    StorageVolumeStatus? ToStatus,
+    string? ReasonCode,
+    string? ReasonMessage,
+    long CapacityBytes,
+    long FreeBytes,
+    long ReservedBytes,
+    double? ThresholdPercent,
+    long? ThresholdBytes,
+    string? SopInstanceUid,
+    DateTimeOffset OccurredAt);
+
+public interface IStorageProtectionEventWriter
+{
+    Task WriteAsync(StorageProtectionEventEntry entry, CancellationToken cancellationToken);
+}
+
+public sealed record SpoolMissingObjectResult(Guid ObjectId, string? SopInstanceUid);
+
+public interface ISpoolConsistencyStore
+{
+    Task<IReadOnlyList<SpoolMissingObjectResult>> MarkMissingAsync(
+        IReadOnlyList<string> relativePaths,
+        DateTimeOffset detectedAt,
+        CancellationToken cancellationToken);
 }

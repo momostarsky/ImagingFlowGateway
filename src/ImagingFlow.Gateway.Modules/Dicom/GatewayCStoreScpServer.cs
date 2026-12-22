@@ -2,6 +2,7 @@ using System.Text;
 using FellowOakDicom.Network;
 using ImagingFlow.Gateway.Core.Configuration;
 using ImagingFlow.Gateway.Core.Contracts;
+using ImagingFlow.Gateway.Ingestion;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ImagingFlow.Gateway.Dicom;
@@ -16,6 +17,7 @@ public sealed class GatewayCStoreScpServer : DicomServer<GatewayCStoreScp>
     private readonly DicomOptions _options;
     private readonly DicomResourceLimiter _resourceLimiter;
     private readonly IAuditEventWriter? _auditEventWriter;
+    private readonly IIngestionValidator _ingestionValidator;
 
     public GatewayCStoreScpServer(
         DicomServerDependencies dependencies,
@@ -23,7 +25,8 @@ public sealed class GatewayCStoreScpServer : DicomServer<GatewayCStoreScp>
         ISpoolStorage spoolStorage,
         DicomOptions options,
         DicomResourceLimiter? resourceLimiter = null,
-        IAuditEventWriter? auditEventWriter = null)
+        IAuditEventWriter? auditEventWriter = null,
+        IIngestionValidator? ingestionValidator = null)
         : base(dependencies)
     {
         ArgumentNullException.ThrowIfNull(ingestionService);
@@ -35,6 +38,7 @@ public sealed class GatewayCStoreScpServer : DicomServer<GatewayCStoreScp>
         _options = options;
         _resourceLimiter = resourceLimiter ?? new DicomResourceLimiter(options.MaxConcurrentStores);
         _auditEventWriter = auditEventWriter;
+        _ingestionValidator = ingestionValidator ?? new DicomIngestionValidator(options);
     }
 
     protected override GatewayCStoreScp CreateScp(INetworkStream stream)
@@ -49,6 +53,7 @@ public sealed class GatewayCStoreScpServer : DicomServer<GatewayCStoreScp>
             _spoolStorage,
             _options,
             _resourceLimiter,
-            _auditEventWriter);
+            _auditEventWriter,
+            _ingestionValidator);
     }
 }

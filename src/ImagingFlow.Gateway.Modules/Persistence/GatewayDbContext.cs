@@ -23,6 +23,8 @@ public sealed class GatewayDbContext(DbContextOptions<GatewayDbContext> options)
 
     public DbSet<StorageObject> StorageObjects => Set<StorageObject>();
 
+    public DbSet<StorageProtectionEvent> StorageProtectionEvents => Set<StorageProtectionEvent>();
+
     public DbSet<ArchiveJob> ArchiveJobs => Set<ArchiveJob>();
 
     public DbSet<ArchiveAttempt> ArchiveAttempts => Set<ArchiveAttempt>();

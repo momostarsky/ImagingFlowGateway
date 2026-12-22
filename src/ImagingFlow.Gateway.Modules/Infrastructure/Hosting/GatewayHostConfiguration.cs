@@ -60,6 +60,23 @@ public static class GatewayHostConfiguration
         return options;
     }
 
+    public static StorageOptions BindStorageOptions(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var options = new StorageOptions();
+        configuration.GetSection(StorageOptions.SectionName).Bind(options);
+
+        var errors = StorageOptionsValidator.Validate(options);
+        if (errors.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Invalid Storage configuration: {string.Join(" ", errors)}");
+        }
+
+        return options;
+    }
+
     public static GatewayHostDescriptor CreateHostDescriptor(
         GatewayHostRole role,
         IConfiguration configuration)

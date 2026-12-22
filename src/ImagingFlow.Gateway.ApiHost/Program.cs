@@ -13,6 +13,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 var descriptor = GatewayHostConfiguration.CreateHostDescriptor(GatewayHostRole.Api, builder.Configuration);
 var databaseOptions = GatewayHostConfiguration.BindDatabaseOptions(builder.Configuration);
+var storageOptions = GatewayHostConfiguration.BindStorageOptions(builder.Configuration);
 var dicomOptions = GatewayHostConfiguration.BindDicomOptions(builder.Configuration);
 if (descriptor.ListenUrl is not null)
 {
@@ -23,6 +24,7 @@ builder.Services.AddSingleton(descriptor);
 builder.Services.AddSingleton(descriptor.Options);
 builder.Services.AddSingleton(databaseOptions);
 builder.Services.AddSingleton(dicomOptions);
+builder.Services.AddSingleton(storageOptions);
 
 builder.Services.AddDbContextFactory<GatewayDbContext>(
     options => options.UseGatewayPostgres(databaseOptions.ConnectionString));

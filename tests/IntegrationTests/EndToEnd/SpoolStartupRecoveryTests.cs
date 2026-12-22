@@ -80,6 +80,15 @@ public sealed class SpoolStartupRecoveryTests(PostgresContainerFixture fixture)
             Assert.Contains("IncomingResidue=1", output, StringComparison.Ordinal);
             Assert.Contains("OrphanObjects=1", output, StringComparison.Ordinal);
             Assert.Contains("MissingObjects=1", output, StringComparison.Ordinal);
+
+            await using var verification = CreateContext();
+            var missingStorage = await verification.StorageObjects.SingleAsync(item => item.ObjectId == missingObjectId);
+            Assert.Equal(LocalStorageStatus.Missing, missingStorage.LocalStorageStatus);
+            var consistencyEvents = await verification.StorageProtectionEvents
+                .Where(item => item.EventType == StorageProtectionEventType.StartupConsistency)
+                .ToListAsync();
+            Assert.Contains(consistencyEvents, item => item.ReasonCode == "MISSING_OBJECT_FILE");
+            Assert.Contains(consistencyEvents, item => item.ReasonCode == "ORPHAN_OBJECT_FILE");
         }
         finally
         {

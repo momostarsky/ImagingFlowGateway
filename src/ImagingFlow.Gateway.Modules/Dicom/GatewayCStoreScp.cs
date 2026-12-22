@@ -1,9 +1,9 @@
-using System.Security.Cryptography;
 using System.Text;
 using FellowOakDicom;
 using FellowOakDicom.Network;
 using ImagingFlow.Gateway.Core.Configuration;
 using ImagingFlow.Gateway.Core.Contracts;
+using ImagingFlow.Gateway.Ingestion;
 using Microsoft.Extensions.Logging;
 
 namespace ImagingFlow.Gateway.Dicom;
@@ -19,6 +19,7 @@ public sealed partial class GatewayCStoreScp : DicomService, IDicomServiceProvid
     private readonly DicomResourceLimiter _resourceLimiter;
     private readonly DicomCompatibilityPolicy _compatibilityPolicy;
     private readonly IAuditEventWriter? _auditEventWriter;
+    private readonly IIngestionValidator _ingestionValidator;
     private readonly string _correlationId = Guid.NewGuid().ToString("N");
     private string? _callingAe;
 
@@ -31,7 +32,8 @@ public sealed partial class GatewayCStoreScp : DicomService, IDicomServiceProvid
         ISpoolStorage spoolStorage,
         DicomOptions options,
         DicomResourceLimiter? resourceLimiter = null,
-        IAuditEventWriter? auditEventWriter = null)
+        IAuditEventWriter? auditEventWriter = null,
+        IIngestionValidator? ingestionValidator = null)
         : base(stream, fallbackEncoding, logger, dependencies)
     {
         ArgumentNullException.ThrowIfNull(ingestionService);
@@ -44,6 +46,7 @@ public sealed partial class GatewayCStoreScp : DicomService, IDicomServiceProvid
         _resourceLimiter = resourceLimiter ?? new DicomResourceLimiter(options.MaxConcurrentStores);
         _compatibilityPolicy = new DicomCompatibilityPolicy(options.Compatibility);
         _auditEventWriter = auditEventWriter;
+        _ingestionValidator = ingestionValidator ?? new DicomIngestionValidator(options);
     }
 
     public async Task OnReceiveAssociationRequestAsync(DicomAssociation association)
@@ -156,25 +159,11 @@ public sealed partial class GatewayCStoreScp : DicomService, IDicomServiceProvid
                 return Failure(request, DicomStatus.ProcessingFailure, "Received DICOM file is not available on disk.");
             }
 
-            var sizeBytes = new FileInfo(tempFilePath).Length;
-            if (sizeBytes <= 0)
-            {
-                TryDeleteTempFile(tempFilePath);
-                return Failure(request, DicomStatus.ProcessingFailure, "Received DICOM file is empty.");
-            }
-
-            if (sizeBytes > _options.MaxObjectSizeBytes)
-            {
-                TryDeleteTempFile(tempFilePath);
-                return Failure(
-                    request,
-                    DicomStatus.StorageStorageOutOfResources,
-                    $"Received object size {sizeBytes} exceeds the configured maximum of {_options.MaxObjectSizeBytes} bytes.");
-            }
-
             var callerAe = ResolveCallerAe(file);
-            var validation = DicomObjectValidator.ValidateFile(file, _compatibilityPolicy, callerAe);
-            if (!validation.Success)
+            var validation = await _ingestionValidator
+                .ValidateFileAsync(tempFilePath, callerAe, CancellationToken.None)
+                .ConfigureAwait(false);
+            if (!validation.Success || validation.ValidatedObject is null)
             {
                 TryDeleteTempFile(tempFilePath);
                 return Failure(
@@ -183,10 +172,9 @@ public sealed partial class GatewayCStoreScp : DicomService, IDicomServiceProvid
                     validation.ErrorMessage);
             }
 
-            var metadata = DicomMetadataExtractor.Extract(file, Association);
-            var permissiveSyntaxUsed = !DicomTransferSyntaxSupport.IsSupportedTransferSyntax(metadata.TransferSyntaxUid)
-                && _compatibilityPolicy.IsPermissiveTransferSyntaxAllowed(metadata.TransferSyntaxUid, callerAe);
-            if (permissiveSyntaxUsed)
+            var validated = validation.ValidatedObject;
+            var metadata = validated.Metadata;
+            if (validated.PermissiveSyntaxUsed)
             {
                 var audited = await TryAuditPermissiveParsingAsync(
                     callerAe,
@@ -205,15 +193,13 @@ public sealed partial class GatewayCStoreScp : DicomService, IDicomServiceProvid
                 LogPermissiveParsingAccepted(Logger, _correlationId, callerAe);
             }
 
-            var sha256 = ComputeSha256(tempFilePath);
-
             var result = await _ingestionService.IngestAsync(
-                new CStoreIngestionRequest(tempFilePath, metadata, sizeBytes, sha256),
+                new CStoreIngestionRequest(tempFilePath, metadata, validated.SizeBytes, validated.Sha256),
                 CancellationToken.None).ConfigureAwait(false);
 
             if (result.Success)
             {
-                LogCStoreAccepted(Logger, _correlationId, metadata.SopInstanceUid, sizeBytes, result.JobCount);
+                LogCStoreAccepted(Logger, _correlationId, metadata.SopInstanceUid, validated.SizeBytes, result.JobCount);
                 return new DicomCStoreResponse(request, DicomStatus.Success);
             }
 
@@ -302,14 +288,9 @@ public sealed partial class GatewayCStoreScp : DicomService, IDicomServiceProvid
         {
             DicomObjectValidator.UnsupportedSopClassErrorCode => DicomStatus.SOPClassNotSupported,
             DicomObjectValidator.UnsupportedTransferSyntaxErrorCode => DicomStatus.StorageCannotUnderstand,
+            DicomIngestionValidator.MaxObjectSizeExceededErrorCode => DicomStatus.StorageStorageOutOfResources,
             _ => DicomStatus.ProcessingFailure,
         };
-
-    private static string ComputeSha256(string filePath)
-    {
-        using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
-        return Convert.ToHexString(SHA256.HashData(stream));
-    }
 
     private static void TryDeleteTempFile(string path)
     {

@@ -19,4 +19,10 @@ public sealed class StorageVolume
     public StorageVolumeStatus Status { get; set; } = StorageVolumeStatus.Normal;
 
     public DateTimeOffset? LastCheckedAt { get; set; }
+
+    public long SpoolUsedBytes { get; set; }
+
+    public long ReservedBytes { get; set; }
+
+    public DateTimeOffset? StateChangedAt { get; set; }
 }

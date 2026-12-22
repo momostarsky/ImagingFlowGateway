@@ -12,15 +12,18 @@ public sealed class CStoreIngestionService : ICStoreIngestionService
     private readonly ISpoolStorage _spoolStorage;
     private readonly IRoutingEngine _routingEngine;
     private readonly ICStorePersistence _persistence;
+    private readonly IIngestionValidator _validator;
 
     public CStoreIngestionService(
         ISpoolStorage spoolStorage,
         IRoutingEngine routingEngine,
-        ICStorePersistence persistence)
+        ICStorePersistence persistence,
+        IIngestionValidator? validator = null)
     {
         _spoolStorage = spoolStorage ?? throw new ArgumentNullException(nameof(spoolStorage));
         _routingEngine = routingEngine ?? throw new ArgumentNullException(nameof(routingEngine));
         _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
+        _validator = validator ?? new RequestOnlyIngestionValidator();
     }
 
     public async Task<CStoreIngestionResult> IngestAsync(
@@ -29,11 +32,14 @@ public sealed class CStoreIngestionService : ICStoreIngestionService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var validationError = Validate(request);
-        if (validationError is not null)
+        var validation = _validator.ValidateRequest(request);
+        if (!validation.Success)
         {
-            await QuarantineAsync(request.TempFilePath, validationError, cancellationToken).ConfigureAwait(false);
-            return CStoreIngestionResult.Failed(CStoreFailureKind.Validation, "VALIDATION_FAILED", validationError);
+            await QuarantineAsync(request.TempFilePath, validation.ErrorMessage, cancellationToken).ConfigureAwait(false);
+            return CStoreIngestionResult.Failed(
+                CStoreFailureKind.Validation,
+                "VALIDATION_FAILED",
+                validation.ErrorMessage);
         }
 
         var objectId = Guid.NewGuid();
@@ -92,51 +98,6 @@ public sealed class CStoreIngestionService : ICStoreIngestionService
         }
 
         return CStoreIngestionResult.Succeeded(persisted.ObjectId ?? objectId, persisted.JobCount);
-    }
-
-    private static string? Validate(CStoreIngestionRequest request)
-    {
-        if (string.IsNullOrWhiteSpace(request.TempFilePath))
-        {
-            return "Temp file path is required.";
-        }
-
-        if (request.SizeBytes <= 0)
-        {
-            return "Object size must be greater than zero.";
-        }
-
-        if (string.IsNullOrWhiteSpace(request.Sha256))
-        {
-            return "SHA-256 checksum is required.";
-        }
-
-        if (!DicomUidRules.IsValid(request.Metadata.SopInstanceUid))
-        {
-            return $"Invalid SOP Instance UID: '{request.Metadata.SopInstanceUid}'.";
-        }
-
-        if (!DicomUidRules.IsValid(request.Metadata.SopClassUid))
-        {
-            return $"Invalid SOP Class UID: '{request.Metadata.SopClassUid}'.";
-        }
-
-        if (!DicomUidRules.IsValid(request.Metadata.StudyInstanceUid))
-        {
-            return $"Invalid Study Instance UID: '{request.Metadata.StudyInstanceUid}'.";
-        }
-
-        if (!DicomUidRules.IsValid(request.Metadata.SeriesInstanceUid))
-        {
-            return $"Invalid Series Instance UID: '{request.Metadata.SeriesInstanceUid}'.";
-        }
-
-        if (!DicomUidRules.IsValid(request.Metadata.TransferSyntaxUid))
-        {
-            return $"Invalid Transfer Syntax UID: '{request.Metadata.TransferSyntaxUid}'.";
-        }
-
-        return null;
     }
 
     private async Task QuarantineAsync(string path, string reason, CancellationToken cancellationToken)
