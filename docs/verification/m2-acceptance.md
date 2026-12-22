@@ -43,9 +43,10 @@
 | Release 构建 | `dotnet build ImagingFlowGateway.sln -c Release` | `Build succeeded.`（0 warning，TreatWarningsAsErrors 开启） |
 | 代码格式 | `dotnet format ImagingFlowGateway.sln --no-restore` + `--verify-no-changes` | 通过 |
 | 单元测试 | `dotnet test tests/UnitTests/ImagingFlow.Gateway.UnitTests.csproj -c Release` | `Passed: 923, Failed: 0`（含架构依赖规则、文档一致性、T2–T7 新增测试） |
-| 脚本语法 | `bash -n scripts/test/m2-capacity-rejection.sh` | 通过；本机 `storescu`（DCMTK）可用 |
-| 集成测试（PostgreSQL/Testcontainers/DCMTK） | — | **未执行**：当前执行环境无法访问 Docker（`/var/run/docker.sock` 无权限）且无可用 PostgreSQL；T2 已编写迁移/持久化/启动恢复集成测试，其余多进程验收待有 Docker 环境执行 |
-| DCMTK 拒绝闭环 | `scripts/test/m2-capacity-rejection.sh` | **未执行**：依赖 PostgreSQL 与 WorkerHost；需在具备环境执行并归档 `artifacts/verification/m2-capacity-rejection.json` |
+| 脚本语法 | `bash -n scripts/test/m2-capacity-rejection.sh` | 通过；脚本已补充 Spool `temp`/`incoming` 残留文件计数校验并写入结果 JSON；本机 DCMTK `storescu/echoscu/storescp v3.6.6` 可用 |
+| 真实磁盘预留集成 | `dotnet test tests/IntegrationTests/ImagingFlow.Gateway.IntegrationTests.csproj -c Release --filter FullyQualifiedName~StorageRealDiskBudgetTests` | `Passed: 2, Failed: 0`：真实 `DriveInfo` 预算下并发预留、写中途耗尽清理临时文件与释放预留；无需 Docker/PostgreSQL |
+| 集成测试（PostgreSQL/Testcontainers/DCMTK） | `dotnet test tests/IntegrationTests/ImagingFlow.Gateway.IntegrationTests.csproj -c Release --filter FullyQualifiedName!~StorageRealDiskBudgetTests` | **未执行（依赖 Docker/PostgreSQL）**：已编写 5 个 M2 新增多进程用例（API 状态/事件/策略/dry-run 3 个、WorkerHost Warning/Critical+DCMTK 2 个），编译通过；当前环境 `/var/run/docker.sock` 拒绝访问（进程缺少 `docker` 组且容器内无法 `sg`/`newgrp`）且无本地 PostgreSQL |
+| DCMTK 拒绝闭环 | `scripts/test/m2-capacity-rejection.sh` | **未执行**：依赖 PostgreSQL 与 WorkerHost；需在具备环境执行并归档 `artifacts/verification/m2-capacity-rejection.json`；等价 WorkerHost+storescu 用例已加入 `StorageProtocolIntegrationTests` |
 
 说明：全量单元测试运行中偶发 fo-dicom 并发初始化相关抖动（单测单独执行与复跑通过）；最终全量复跑 `923/923` 通过。建议 CI 串行或重试关键互操作用例。
 
@@ -66,5 +67,14 @@
    - `dotnet test tests/IntegrationTests/ImagingFlow.Gateway.IntegrationTests.csproj -c Release`（迁移幂等、持久化、启动恢复、节点/ECHO/C-STORE 等现有集成测试）；
    - `scripts/test/m2-capacity-rejection.sh` 保存拒绝 JSON 与日志；
    - 补充 M2-T3/T4/T6/T7 多进程集成验证（REC-004、STO-001/002/005/007、LIFE-001/002/005、策略/事件 API、dry-run 不改文件）。
-2. 按已确认的版本控制约定提交 T3–T7 改动并打 tag `v0.2-m2`（当前执行环境禁止未经明确批准的 Git 提交/tag，未执行；T2 已提交）。
-3. 完成后在 CI 门禁（`scripts/ci/check-coverage.sh`、文档检查）确认覆盖率与质量门禁，再进入 M3-T1。
+2. 按已确认的版本控制约定提交 T3–T7 改动并打 tag `v0.2-m2`：M2-T3～T7 与 M3-T1 已随 commit `e269e4b` 提交；tag `v0.2-m2` 尚未创建（待明确要求）。
+3. 完成后在 CI 门禁（`scripts/ci/check-coverage.sh`、文档检查）确认覆盖率与质量门禁，再进入 M3 后续任务。
+
+## 6. 集成项复核补充（2026-12-22）
+
+| 项 | 结果 |
+|---|---|
+| 环境检查 | `docker` CLI 存在，但当前用户进程会话未包含 `docker` 组（`/etc/group` 有 `docker:x:999:dhz`，容器内 `sg docker` 报无法设置组）；`/var/run/docker.sock` 为 `root:docker 660` 不可访问；无本地 PostgreSQL 二进制或 5432 监听；DCMTK `storescu/echoscu/storescp v3.6.6` 可用 |
+| 新增集成用例 | `tests/IntegrationTests/Api/StorageApiIntegrationTests.cs`（状态/事件查询与最新拒绝摘要、策略默认/校验/审计、清理 dry-run 与高风险只标记不删除）；`tests/IntegrationTests/EndToEnd/StorageProtocolIntegrationTests.cs`（WorkerHost Warning 正常接收并落盘、Critical 强制 `0xA700` 拒绝+事件+无残留+`last_checked_at` 推进）；`tests/IntegrationTests/EndToEnd/StorageRealDiskBudgetTests.cs`（真实磁盘预算并发预留、写中途耗尽清理与释放） |
+| 本地已执行 | `StorageRealDiskBudgetTests`：2/2 通过；全量单元测试 1000/1000 通过；Release 全量构建 0 warning/0 error；`dotnet format --verify-no-changes` 通过；`bash -n scripts/test/m2-capacity-rejection.sh` 通过 |
+| 待具备环境执行 | 5 个依赖 PostgreSQL/Testcontainers/DCMTK 的 M2 新增多进程用例与 `m2-capacity-rejection.sh` 实跑，证据归档到 `artifacts/verification/` |

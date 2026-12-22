@@ -27,6 +27,61 @@ internal static class ProcessHelpers
         throw new InvalidOperationException("Could not locate the repository root (ImagingFlowGateway.sln).");
     }
 
+    public static string ResolveHostDll(string projectName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(projectName);
+
+        var repoRoot = FindRepoRoot();
+        var configuration = GetBuildConfiguration();
+        var dll = Path.Combine(
+            repoRoot,
+            "src",
+            projectName,
+            "bin",
+            configuration,
+            "net10.0",
+            $"{projectName}.dll");
+        if (!File.Exists(dll))
+        {
+            throw new FileNotFoundException($"Host assembly not found at '{dll}'.", dll);
+        }
+
+        return dll;
+    }
+
+    public static async Task WaitForHttpHealthAsync(
+        string listenUrl,
+        TimeSpan timeout,
+        CancellationToken cancellationToken = default)
+    {
+        using var client = new HttpClient { BaseAddress = new Uri(listenUrl) };
+        var deadline = DateTime.UtcNow + timeout;
+        Exception? lastError = null;
+        while (DateTime.UtcNow < deadline)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                var response = await client.GetAsync("/health/live", cancellationToken).ConfigureAwait(false);
+                if (response.IsSuccessStatusCode)
+                {
+                    return;
+                }
+
+                lastError = new InvalidOperationException(
+                    $"Health endpoint returned {(int)response.StatusCode}.");
+            }
+            catch (HttpRequestException exception)
+            {
+                lastError = exception;
+            }
+
+            await Task.Delay(200, cancellationToken).ConfigureAwait(false);
+        }
+
+        throw new TimeoutException($"API host did not become healthy within {timeout}.", lastError);
+    }
+
     public static string GetBuildConfiguration()
     {
         var baseDirectory = new DirectoryInfo(

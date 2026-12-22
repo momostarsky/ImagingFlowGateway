@@ -28,9 +28,11 @@
 - `Storage/FileSystemDiskCapacityProbeTests`：DriveInfo 可用采样与 Spool 递归字节统计（含嵌套目录）、目录不存在返回 0、空路径不可用。
 - `Api/StorageApiMapperTests`：字段与阈值映射、`receptionAllowed` 仅 Normal/Warning 且要求已采样、零容量与未采样处理。
 
-### 集成测试（编写中/待 CI）
+### 集成测试（已编写，待 Docker/PostgreSQL 环境执行）
 
-REC-004 / STO-002 的 API 可查与 `last_checked_at` 推进依赖 WorkerHost + PostgreSQL + ApiHost 多进程环境；本执行环境无法访问 Docker（Testcontainers 不可用），相关验证需在具备 Docker 的 CI/开发机执行，并补充 `storage_volume` 快照与 `/api/v1/storage/status` 响应证据。
+- `tests/IntegrationTests/Api/StorageApiIntegrationTests.cs`：播种 `storage_volume` 快照与事件后验证 `/api/v1/storage/status` 字段/阈值/`lastRejection`、`/api/v1/storage/events` 筛选与分页上限。
+- `tests/IntegrationTests/EndToEnd/StorageProtocolIntegrationTests.cs`：WorkerHost 强制 Critical 时 `/api/v1/storage/status` 可见且 `lastCheckedAt` 跨监控周期推进（REC-004），Warning 场景正常接收并落盘（STO-002）。
+- 本执行环境仍无法访问 Docker（Testcontainers 不可用）且无本地 PostgreSQL，上述多进程用例已编译通过待 CI/开发机执行。
 
 ## 偏差与说明
 

@@ -24,6 +24,7 @@
 
 ### 集成 / DCMTK（待具备环境执行）
 
-- `scripts/test/m2-capacity-rejection.sh` 语法检查通过（`bash -n`），本机存在 `/usr/bin/storescu`；但当前执行环境无 Docker 且无可用 PostgreSQL，无法启动 WorkerHost 完成真实 `storescu` 拒绝闭环（STO-001/STO-002）。
+- `scripts/test/m2-capacity-rejection.sh` 语法检查通过（`bash -n`），并已补充 Spool `temp`/`incoming` 残留计数校验（写入结果 JSON）；本机 DCMTK `storescu v3.6.6` 可用；当前执行环境 Docker 不可访问且无可用 PostgreSQL，无法启动 WorkerHost 完成真实 `storescu` 拒绝闭环（STO-001/STO-002）。
+- 等价多进程用例已加入 `tests/IntegrationTests/EndToEnd/StorageProtocolIntegrationTests.cs`（`WorkerHost_CriticalStatus_RejectsCStoreWithA700_AndRecordsRejection`、`WorkerHost_WarningStatus_AcceptsStoreAndPersistsObject`），编译通过待具备 Docker/PostgreSQL/DCMTK 环境执行。
 - 需在具备 PostgreSQL 的 CI/开发机执行：构建 Release → 运行脚本 → 保存 `artifacts/verification/m2-capacity-rejection.json` 与 `docs/verification/` 证据；并补充 DB 无对象/存储/任务记录、Spool 无临时文件、Warning 正常接收、超 `MaxObjectSizeBytes` 与关联中止发送端行为验证。
 - `docs/verification/m1-t3-cstore.md` 中“容量/存储 → 0xA700”的旧描述由本任务按 M2 3.4 表细化：容量/保护/上限保持 `0xA700`，落盘/DB 失败改为 `0x0110`。

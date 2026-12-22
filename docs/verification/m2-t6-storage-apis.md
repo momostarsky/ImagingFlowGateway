@@ -31,10 +31,10 @@
 
 ## 待环境验证（集成）
 
-以下依赖 PostgreSQL + WorkerHost/ApiHost 多进程，当前环境无 Docker 无法执行：
+以下依赖 PostgreSQL + WorkerHost/ApiHost 多进程，当前环境无 Docker 无法执行；已编写并编译通过：
 
-- 构造 Critical → 调整 `MinimumFreeSpaceBytes` 恢复，验证 STO-005 滞回与事件序列；
-- `/api/v1/storage/events` 查询状态变化与拒绝事件（原因、阈值、时间戳）；
-- 策略 GET/PUT 读写往返并持久化；STO-007 拒绝事件可查。
+- `tests/IntegrationTests/Api/StorageApiIntegrationTests.cs`：`/api/v1/storage/status` 快照/阈值/最近拒绝摘要、`/api/v1/storage/events` 时间/类型/分页与非法参数、`GET/PUT /api/v1/storage/policies` 默认播种/高风险确认/校验/持久化与审计；
+- `tests/IntegrationTests/EndToEnd/StorageProtocolIntegrationTests.cs`：WorkerHost Critical 状态 API 可查、`lastCheckedAt` 前进、拒绝事件查询；
+- STO-005 跨进程 Critical→Recovery 滞回仍受 WorkerHost 不支持运行时调整阈值限制，由单元测试状态机/监控服务与进程重启快照验证覆盖，后续如需运行期调参再补充配置热更新能力。
 
-需在具备 PostgreSQL/Docker 的 CI 或开发机补充 `tests/IntegrationTests` 证据并归档到 `docs/verification/`。
+需在具备 PostgreSQL/Docker 的 CI 或开发机执行上述用例并归档到 `docs/verification/`。

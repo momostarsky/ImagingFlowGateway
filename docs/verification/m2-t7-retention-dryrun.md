@@ -29,7 +29,8 @@
 
 ## 待环境验证（集成）
 
-以下依赖 PostgreSQL 的集成场景当前环境无 Docker 无法执行，需在 CI/开发机补充：
+以下依赖 PostgreSQL 的集成场景当前环境无 Docker 无法执行，已编写并编译通过（`tests/IntegrationTests/Api/StorageApiIntegrationTests.cs`）：
 
-- 播种多状态对象（已转发+过期+已验证副本 / 未转发 / 未过期 / 未归档）执行 `POST /api/v1/cleanup/dry-run`：候选数/字节正确、`cleanup_job` 与 `CleanupDryRun` 事件可查、磁盘文件与 `storage_object` 状态不变且 `deleted_count=0`；
-- `storage_policy` 策略缺失时默认值播种与持久化验证。
+- `CleanupDryRunApi_EvaluatesRetentionWithoutDeletingFiles`：播种 4 类对象（到期+已投递+已验证副本 / 未完成转发 / 未到期 / 未归档）执行 `POST /api/v1/cleanup/dry-run`，断言候选数/字节、`deleted_count=0`、`cleanup_job` 与 `CleanupDryRun` 事件可查、磁盘文件与 `storage_object` 状态不变；再开启高风险策略二次 dry-run 断言高风险对象仅标记 `HighRiskCandidate` 且仍不删除；
+- `StoragePoliciesApi_SeedsDefaultsValidatesAndAuditsUpdates`：`storage_policy` 缺失时默认值播种、更新持久化与审计；
+- 需在具备 PostgreSQL/Docker 的 CI 或开发机执行并归档证据。

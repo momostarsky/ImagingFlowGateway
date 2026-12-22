@@ -32,4 +32,5 @@
 - 请求级准入在 `OnCStoreRequestAsync` 开始时执行，`SopInstanceUid` 此时传入 null（事件中的 `sop_instance_uid` 可为空）；后续 T5 可结合 DICOM 字段补充。
 - 接收期保护通过 `GatewayCStoreScpServer` 的网络流包装工厂接入；Dicom 模块不引用 Storage，组合根完成装配。
 - `CapacityGuardNetworkStream` 类型名保留计划预期名称，按 CA1711 添加了局部抑制说明。
-- 集成测试（真实 WorkerHost + PostgreSQL + DCMTK 拒绝/恢复）受当前环境 Docker 不可用限制，待有 Docker 的 CI/开发机执行。
+- 真实磁盘集成：`tests/IntegrationTests/EndToEnd/StorageRealDiskBudgetTests.cs`（真实 `FileSystemDiskCapacityProbe` + `SpoolStorage`）已在本机执行 2/2 通过：并发预留受预算约束且不超限、写中途预留耗尽抛 `CAPACITY_EXHAUSTED`、临时文件清理并释放预留。
+- 多进程集成：`tests/IntegrationTests/EndToEnd/StorageProtocolIntegrationTests.cs`（WorkerHost Warning 正常接收、Critical `0xA700` 拒绝）已编写并编译通过，受当前环境 Docker/PostgreSQL 不可用限制待 CI/开发机执行。

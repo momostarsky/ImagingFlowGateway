@@ -165,6 +165,16 @@ if grep -Eq 'Status: (Success|0x0000)' "$storescu_log"; then
     success_seen=true
 fi
 
+count_spool_files() {
+    if [[ -d "$1" ]]; then
+        find "$1" -type f | wc -l | tr -d ' '
+    else
+        printf '0'
+    fi
+}
+spool_temp_files="$(count_spool_files "$data_root/spool/temp")"
+spool_incoming_files="$(count_spool_files "$data_root/spool/incoming")"
+
 passed=true
 if [[ "$storescu_exit" -eq 0 || "$status_found" != "true" || "$success_seen" == "true" ]]; then
     passed=false
@@ -172,12 +182,15 @@ fi
 if [[ "${GATEWAY_START_WORKER:-1}" == "1" ]] && ! grep -q 'STORAGE_PROTECTION_CRITICAL' "$worker_log"; then
     passed=false
 fi
+if [[ "$spool_temp_files" -ne 0 || "$spool_incoming_files" -ne 0 ]]; then
+    passed=false
+fi
 
-python3 - "$result_json" "$storescu_version" "$calling_ae" "$ae_title" "$host" "$port" "$storescu_exit" "$status_found" "$success_seen" "$passed" "$storescu_log" <<'PY'
+python3 - "$result_json" "$storescu_version" "$calling_ae" "$ae_title" "$host" "$port" "$storescu_exit" "$status_found" "$success_seen" "$passed" "$spool_temp_files" "$spool_incoming_files" "$storescu_log" <<'PY'
 import json
 import sys
 
-result_path, version, calling_ae, ae_title, host, port, exit_code, status_found, success_seen, passed, log_path = sys.argv[1:]
+result_path, version, calling_ae, ae_title, host, port, exit_code, status_found, success_seen, passed, spool_temp_files, spool_incoming_files, log_path = sys.argv[1:]
 with open(log_path, "r", encoding="utf-8", errors="replace") as handle:
     tail = handle.read().splitlines()[-20:]
 
@@ -190,6 +203,8 @@ payload = {
     "storescuExitCode": int(exit_code),
     "statusA700Detected": status_found == "true",
     "successStatusSeen": success_seen == "true",
+    "spoolTempFileCount": int(spool_temp_files),
+    "spoolIncomingFileCount": int(spool_incoming_files),
     "passed": passed == "true",
     "storescuOutputTail": tail,
 }
@@ -199,7 +214,7 @@ with open(result_path, "w", encoding="utf-8") as handle:
 PY
 
 if [[ "$passed" != "true" ]]; then
-    echo "Capacity rejection verification failed (exit=$storescu_exit statusA700=$status_found successSeen=$success_seen)." >&2
+    echo "Capacity rejection verification failed (exit=$storescu_exit statusA700=$status_found successSeen=$success_seen spoolTemp=$spool_temp_files spoolIncoming=$spool_incoming_files)." >&2
     echo "storescu output: $storescu_log" >&2
     tail -n 40 "$storescu_log" >&2 || true
     exit 1
