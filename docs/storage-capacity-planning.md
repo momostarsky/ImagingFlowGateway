@@ -83,12 +83,12 @@ curl -s -X PUT http://127.0.0.1:5080/api/v1/storage/policies \
 # 执行清理评估（不删除文件）
 curl -s -X POST http://127.0.0.1:5080/api/v1/cleanup/dry-run
 
-# 查看历史 dry-run 记录（默认 50，最大 200）
-curl -s 'http://127.0.0.1:5080/api/v1/cleanup/jobs?limit=20'
+# 查看历史 dry-run 记录（默认 page=1、pageSize=50，最大 200）
+curl -s 'http://127.0.0.1:5080/api/v1/cleanup/jobs?page=1&pageSize=20'
 
 # 查看状态与最近拒绝原因、事件
 curl -s http://127.0.0.1:5080/api/v1/storage/status
-curl -s 'http://127.0.0.1:5080/api/v1/storage/events?eventType=CleanupDryRun&limit=20'
+curl -s 'http://127.0.0.1:5080/api/v1/storage/events?eventType=CleanupDryRun&page=1&pageSize=20'
 ```
 
 dry-run 响应包含 `mode=DryRun`、`status=Completed`、`candidateCount`、`candidateBytes`、`deletedCount=0`、`highRiskCandidateCount` 与候选列表（对象 ID、SOP Instance UID、字节数、`decision`、`reasonCode`）。执行后必须核对 Spool 文件与 `storage_object` 状态未变化，再进行后续 M5 清理能力评估。

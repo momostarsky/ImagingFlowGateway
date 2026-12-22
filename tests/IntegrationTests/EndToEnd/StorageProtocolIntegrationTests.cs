@@ -180,13 +180,13 @@ public sealed class StorageProtocolIntegrationTests(PostgresContainerFixture fix
             var advanced = await WaitForCheckedAtAdvanceAsync(client, initialCheckedAt, TimeSpan.FromSeconds(10));
             Assert.True(advanced, "Storage status lastCheckedAt did not advance across monitor intervals.");
 
-            var rejectedEvents = await client.GetFromJsonAsync<StorageEventDto[]>(
+            var rejectedEvents = await client.GetFromJsonAsync<JsonElement>(
                 "/api/v1/storage/events?eventType=CapacityRejected",
                 JsonOptions);
-            Assert.NotNull(rejectedEvents);
+            Assert.True(rejectedEvents.TryGetProperty("items", out var rejectedItems));
             Assert.Contains(
-                rejectedEvents!,
-                item => item.ReasonCode == "STORAGE_PROTECTION_CRITICAL");
+                rejectedItems.EnumerateArray(),
+                item => item.GetProperty("reasonCode").GetString() == "STORAGE_PROTECTION_CRITICAL");
         }
         finally
         {

@@ -26,6 +26,29 @@ public sealed record CleanupJobRecord(
     DateTimeOffset? StartedAt,
     DateTimeOffset? FinishedAt);
 
+public static class CleanupJobQueryLimits
+{
+    public const int DefaultListLimit = 50;
+    public const int MaxListLimit = 200;
+}
+
+public enum CleanupJobSortField
+{
+    StartedAt,
+    Id,
+    Status,
+}
+
+public sealed record CleanupJobQuery(
+    int Limit,
+    int Offset,
+    CleanupJobSortField SortField = CleanupJobSortField.StartedAt,
+    bool SortDescending = true);
+
+public sealed record CleanupJobQueryResult(
+    IReadOnlyList<CleanupJobRecord> Items,
+    int Total);
+
 public interface ICleanupJobRepository
 {
     Task<CleanupJobRecord> CreateDryRunAsync(
@@ -35,6 +58,8 @@ public interface ICleanupJobRepository
         CancellationToken cancellationToken);
 
     Task<IReadOnlyList<CleanupJobRecord>> ListRecentAsync(int limit, CancellationToken cancellationToken);
+
+    Task<CleanupJobQueryResult> QueryAsync(CleanupJobQuery query, CancellationToken cancellationToken);
 }
 
 public enum RetentionDecisionKind

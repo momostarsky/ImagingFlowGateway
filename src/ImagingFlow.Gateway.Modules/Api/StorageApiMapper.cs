@@ -1,3 +1,4 @@
+using System.Globalization;
 using ImagingFlow.Gateway.Core.Configuration;
 using ImagingFlow.Gateway.Core.Contracts;
 using ImagingFlow.Gateway.Core.Domain;
@@ -73,22 +74,35 @@ public static class StorageApiMapper
             entry.OccurredAt);
     }
 
+    public static PagedResponse<StorageProtectionEventResponse> ToPagedResponse(
+        StorageProtectionEventQueryResult result,
+        StorageProtectionEventQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(query);
+
+        return ApiResults.PagedFromOffset(
+            result.Items.Select(ToEventResponse).ToArray(),
+            query.Limit,
+            query.Offset,
+            result.Total);
+    }
+
     public static bool TryParseEventQuery(
-        DateTimeOffset? from,
-        DateTimeOffset? to,
+        string? from,
+        string? to,
         string? eventType,
-        int? limit,
-        out StorageProtectionEventQuery query,
+        string? page,
+        string? pageSize,
+        string? sort,
+        out StorageProtectionEventQuery? query,
         out List<string> errors)
     {
         errors = [];
-        var requestedLimit = limit ?? StorageEventQueryLimits.DefaultLimit;
-        if (requestedLimit <= 0)
-        {
-            errors.Add("limit must be greater than 0.");
-        }
+        var parsedFrom = ParseDate(from, "from", errors);
+        var parsedTo = ParseDate(to, "to", errors);
 
-        if (from.HasValue && to.HasValue && from.Value > to.Value)
+        if (parsedFrom.HasValue && parsedTo.HasValue && parsedFrom.Value > parsedTo.Value)
         {
             errors.Add("from must not be later than to.");
         }
@@ -96,9 +110,11 @@ public static class StorageApiMapper
         StorageProtectionEventType? parsedType = null;
         if (!string.IsNullOrWhiteSpace(eventType))
         {
-            if (Enum.TryParse<StorageProtectionEventType>(eventType.Trim(), ignoreCase: true, out var type))
+            var trimmed = eventType.Trim();
+            if (Enum.GetValues<StorageProtectionEventType>()
+                .Any(type => string.Equals(type.ToString(), trimmed, StringComparison.OrdinalIgnoreCase)))
             {
-                parsedType = type;
+                parsedType = Enum.Parse<StorageProtectionEventType>(trimmed, ignoreCase: true);
             }
             else
             {
@@ -106,11 +122,54 @@ public static class StorageApiMapper
             }
         }
 
-        var clampedLimit = requestedLimit <= 0
-            ? StorageEventQueryLimits.DefaultLimit
-            : Math.Min(requestedLimit, StorageEventQueryLimits.MaxLimit);
-        query = new StorageProtectionEventQuery(from, to, parsedType, clampedLimit);
-        return errors.Count == 0;
+        var valid = Pagination.TryParse(page, pageSize, errors, out var parsedPage, out var parsedPageSize);
+        if (!Pagination.TryParseSort(
+            sort,
+            StorageProtectionEventSortField.OccurredAt,
+            defaultDescending: true,
+            out var sortField,
+            out var sortDescending,
+            out var sortError))
+        {
+            errors.Add(sortError!);
+        }
+
+        if (errors.Count > 0)
+        {
+            valid = false;
+        }
+
+        query = valid
+            ? new StorageProtectionEventQuery(
+                parsedFrom,
+                parsedTo,
+                parsedType,
+                parsedPageSize,
+                (parsedPage - 1) * parsedPageSize,
+                sortField,
+                sortDescending)
+            : null;
+        return valid;
+    }
+
+    private static DateTimeOffset? ParseDate(string? value, string name, List<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        if (DateTimeOffset.TryParse(
+            value.Trim(),
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+            out var parsed))
+        {
+            return parsed;
+        }
+
+        errors.Add($"{name} must be an ISO-8601 date-time.");
+        return null;
     }
 
     public static StoragePolicySnapshot ToPolicySnapshot(StoragePolicyWriteRequest request)

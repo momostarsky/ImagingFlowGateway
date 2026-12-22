@@ -9,7 +9,7 @@ public sealed class ObjectApiMapperTests
     [Fact]
     public void TryParseListQuery_UsesDefaults_WhenParametersOmitted()
     {
-        var parsed = ObjectApiMapper.TryParseListQuery(null, (int?)null, (int?)null, out var query, out var errors);
+        var parsed = ObjectApiMapper.TryParseListQuery(null, null, null, null, out var query, out var errors);
 
         Assert.True(parsed);
         Assert.Empty(errors);
@@ -17,28 +17,49 @@ public sealed class ObjectApiMapperTests
         Assert.Null(query!.RoutingStatus);
         Assert.Equal(ObjectApiMapper.DefaultListLimit, query.Limit);
         Assert.Equal(0, query.Offset);
+        Assert.Equal(DicomObjectSortField.ReceivedAt, query.SortField);
+        Assert.True(query.SortDescending);
     }
 
     [Fact]
-    public void TryParseListQuery_ParsesRoutingStatusCaseInsensitively()
+    public void TryParseListQuery_ParsesRoutingStatusAndPagination()
     {
-        var parsed = ObjectApiMapper.TryParseListQuery(" noroute ", 10, 5, out var query, out var errors);
+        var parsed = ObjectApiMapper.TryParseListQuery(" noroute ", "2", "10", null, out var query, out var errors);
 
         Assert.True(parsed);
         Assert.Empty(errors);
         Assert.Equal(RoutingStatus.NoRoute, query!.RoutingStatus);
         Assert.Equal(10, query.Limit);
-        Assert.Equal(5, query.Offset);
+        Assert.Equal(10, query.Offset);
+    }
+
+    [Fact]
+    public void TryParseListQuery_ParsesSortFieldAndDirection()
+    {
+        var parsed = ObjectApiMapper.TryParseListQuery(null, null, null, "sizeBytes:asc", out var query, out var errors);
+
+        Assert.True(parsed);
+        Assert.Empty(errors);
+        Assert.Equal(DicomObjectSortField.SizeBytes, query!.SortField);
+        Assert.False(query.SortDescending);
     }
 
     [Theory]
-    [InlineData("unknown", null, null)]
-    [InlineData(null, 0, null)]
-    [InlineData(null, 201, null)]
-    [InlineData(null, null, -1)]
-    public void TryParseListQuery_RejectsInvalidInput(string? routingStatus, int? limit, int? offset)
+    [InlineData("unknown", null, null, null)]
+    [InlineData(null, "0", null, null)]
+    [InlineData(null, null, "0", null)]
+    [InlineData(null, null, "201", null)]
+    [InlineData(null, null, "abc", null)]
+    [InlineData(null, null, null, "unknown")]
+    [InlineData(null, null, null, "receivedAt:sideways")]
+    [InlineData(null, null, null, "receivedAt:asc:extra")]
+    public void TryParseListQuery_RejectsInvalidInput(
+        string? routingStatus,
+        string? page,
+        string? pageSize,
+        string? sort)
     {
-        var parsed = ObjectApiMapper.TryParseListQuery(routingStatus, limit, offset, out var query, out var errors);
+        var parsed = ObjectApiMapper.TryParseListQuery(routingStatus, page, pageSize, sort, out var query, out var errors);
 
         Assert.False(parsed);
         Assert.Null(query);
@@ -46,55 +67,37 @@ public sealed class ObjectApiMapperTests
     }
 
     [Fact]
-    public void TryParseListQuery_StringOverload_ParsesPaginationAndDefaults()
-    {
-        var parsed = ObjectApiMapper.TryParseListQuery(" noroute ", "10", "5", out var query, out var errors);
-
-        Assert.True(parsed);
-        Assert.Empty(errors);
-        Assert.Equal(RoutingStatus.NoRoute, query!.RoutingStatus);
-        Assert.Equal(10, query.Limit);
-        Assert.Equal(5, query.Offset);
-
-        var defaults = ObjectApiMapper.TryParseListQuery(null, " ", null, out var defaultQuery, out var defaultErrors);
-        Assert.True(defaults);
-        Assert.Empty(defaultErrors);
-        Assert.Equal(ObjectApiMapper.DefaultListLimit, defaultQuery!.Limit);
-        Assert.Equal(0, defaultQuery.Offset);
-    }
-
-    [Theory]
-    [InlineData("abc", null)]
-    [InlineData(null, "abc")]
-    [InlineData("0", null)]
-    [InlineData("201", null)]
-    [InlineData(null, "-1")]
-    public void TryParseListQuery_StringOverload_RejectsInvalidPagination(string? limit, string? offset)
-    {
-        var parsed = ObjectApiMapper.TryParseListQuery(null, limit, offset, out var query, out var errors);
-
-        Assert.False(parsed);
-        Assert.Null(query);
-        Assert.NotEmpty(errors);
-    }
-
-    [Fact]
-    public void ToListResponse_MapsItemsAndPagingMetadata()
+    public void ToPagedResponse_MapsItemsAndPagingMetadata()
     {
         var summary = CreateSummary();
         var result = new DicomObjectQueryResult([summary], 7);
+        var query = new DicomObjectQuery(null, 10, 20);
 
-        var response = ObjectApiMapper.ToListResponse(result, 10, 5);
+        var response = ObjectApiMapper.ToPagedResponse(result, query);
 
         Assert.Equal(7, response.Total);
-        Assert.Equal(10, response.Limit);
-        Assert.Equal(5, response.Offset);
+        Assert.Equal(3, response.Page);
+        Assert.Equal(10, response.PageSize);
         var item = Assert.Single(response.Items);
         Assert.Equal(summary.Id, item.Id);
         Assert.Equal("Routed", item.RoutingStatus);
         Assert.Equal("Persisted", item.LocalStorageStatus);
         Assert.Equal("NotArchived", item.ArchiveStatus);
-        Assert.Throws<ArgumentNullException>(() => ObjectApiMapper.ToListResponse(null!, 10, 0));
+        Assert.Throws<ArgumentNullException>(() => ObjectApiMapper.ToPagedResponse(null!, query));
+        Assert.Throws<ArgumentNullException>(() => ObjectApiMapper.ToPagedResponse(result, null!));
+    }
+
+    [Fact]
+    public void ToPagedResponse_MapsEmptyResult()
+    {
+        var query = new DicomObjectQuery(null, ObjectApiMapper.DefaultListLimit, 0);
+
+        var response = ObjectApiMapper.ToPagedResponse(new DicomObjectQueryResult([], 0), query);
+
+        Assert.Equal(0, response.Total);
+        Assert.Equal(1, response.Page);
+        Assert.Equal(ObjectApiMapper.DefaultListLimit, response.PageSize);
+        Assert.Empty(response.Items);
     }
 
     [Fact]

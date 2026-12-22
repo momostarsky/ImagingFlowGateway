@@ -12,6 +12,15 @@ public static class RouteApiErrorCodes
 }
 
 /// <summary>
+/// Sort fields supported by the route rule list endpoint.
+/// </summary>
+public enum RouteSortField
+{
+    Priority,
+    Id,
+}
+
+/// <summary>
 /// JSON payload accepted by the routing rule create and update endpoints.
 /// </summary>
 public sealed record RouteWriteRequest(

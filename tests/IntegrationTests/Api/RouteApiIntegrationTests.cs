@@ -75,9 +75,13 @@ public sealed class RouteApiIntegrationTests(PostgresContainerFixture fixture)
         await AssertErrorAsync(negativePriority, HttpStatusCode.BadRequest, "VALIDATION_FAILED");
 
         var listBeforeUpdate = await ReadJsonAsync(await http.GetAsync("/api/v1/routes"));
-        Assert.Equal(2, listBeforeUpdate.GetArrayLength());
-        Assert.Equal(ruleAId, listBeforeUpdate[0].GetProperty("id").GetGuid());
-        Assert.Equal(ruleBId, listBeforeUpdate[1].GetProperty("id").GetGuid());
+        Assert.Equal(1, listBeforeUpdate.GetProperty("page").GetInt32());
+        Assert.Equal(50, listBeforeUpdate.GetProperty("pageSize").GetInt32());
+        Assert.Equal(2, listBeforeUpdate.GetProperty("total").GetInt32());
+        var routeItems = listBeforeUpdate.GetProperty("items");
+        Assert.Equal(2, routeItems.GetArrayLength());
+        Assert.Equal(ruleAId, routeItems[0].GetProperty("id").GetGuid());
+        Assert.Equal(ruleBId, routeItems[1].GetProperty("id").GetGuid());
 
         var patchConflict = await SendJsonAsync(
             http,
@@ -135,12 +139,12 @@ public sealed class RouteApiIntegrationTests(PostgresContainerFixture fixture)
         var now = DateTimeOffset.UtcNow;
         await SeedObjectsAsync(routedObjectId, noRouteObjectId, routedRuleId, now);
 
-        var routedQuery = await http.GetAsync("/api/v1/objects?routingStatus=Routed&limit=10&offset=0");
+        var routedQuery = await http.GetAsync("/api/v1/objects?routingStatus=Routed&page=1&pageSize=10");
         Assert.Equal(HttpStatusCode.OK, routedQuery.StatusCode);
         var routed = await ReadJsonAsync(routedQuery);
         Assert.Equal(1, routed.GetProperty("total").GetInt32());
-        Assert.Equal(10, routed.GetProperty("limit").GetInt32());
-        Assert.Equal(0, routed.GetProperty("offset").GetInt32());
+        Assert.Equal(1, routed.GetProperty("page").GetInt32());
+        Assert.Equal(10, routed.GetProperty("pageSize").GetInt32());
         var routedItem = routed.GetProperty("items")[0];
         Assert.Equal(routedObjectId, routedItem.GetProperty("id").GetGuid());
         Assert.Equal("Routed", routedItem.GetProperty("routingStatus").GetString());
@@ -164,8 +168,10 @@ public sealed class RouteApiIntegrationTests(PostgresContainerFixture fixture)
         Assert.Equal(JsonValueKind.Null, noRouteItem.GetProperty("routeRuleId").ValueKind);
         Assert.Equal(0, noRouteItem.GetProperty("jobCount").GetInt32());
 
-        var emptyPage = await ReadJsonAsync(await http.GetAsync("/api/v1/objects?routingStatus=NoRoute&limit=1&offset=1"));
+        var emptyPage = await ReadJsonAsync(await http.GetAsync("/api/v1/objects?routingStatus=NoRoute&page=2&pageSize=1"));
         Assert.Equal(1, emptyPage.GetProperty("total").GetInt32());
+        Assert.Equal(2, emptyPage.GetProperty("page").GetInt32());
+        Assert.Equal(1, emptyPage.GetProperty("pageSize").GetInt32());
         Assert.Equal(0, emptyPage.GetProperty("items").GetArrayLength());
 
         var allObjects = await ReadJsonAsync(await http.GetAsync("/api/v1/objects"));
@@ -187,7 +193,7 @@ public sealed class RouteApiIntegrationTests(PostgresContainerFixture fixture)
             HttpStatusCode.BadRequest,
             "OBJECT_QUERY_INVALID");
         await AssertErrorAsync(
-            await http.GetAsync("/api/v1/objects?limit=0"),
+            await http.GetAsync("/api/v1/objects?pageSize=0"),
             HttpStatusCode.BadRequest,
             "OBJECT_QUERY_INVALID");
     }
@@ -331,8 +337,8 @@ public sealed class RouteApiIntegrationTests(PostgresContainerFixture fixture)
         Assert.True(expectedStatus == response.StatusCode, $"Expected {(int)expectedStatus}, got {(int)response.StatusCode}: {text}");
         using var document = JsonDocument.Parse(text);
         var root = document.RootElement;
-        Assert.Equal(expectedErrorCode, root.GetProperty("errorCode").GetString());
-        Assert.True(root.TryGetProperty("errorMessage", out _));
-        Assert.Equal(JsonValueKind.Array, root.GetProperty("errors").ValueKind);
+        Assert.Equal(expectedErrorCode, root.GetProperty("code").GetString());
+        Assert.True(root.TryGetProperty("message", out _));
+        Assert.Equal(JsonValueKind.Array, root.GetProperty("details").ValueKind);
     }
 }

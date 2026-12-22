@@ -97,6 +97,53 @@ public sealed class CleanupJobStore : ICleanupJobRepository
         return jobs.Select(ToRecord).ToArray();
     }
 
+    public async Task<CleanupJobQueryResult> QueryAsync(
+        CleanupJobQuery query,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        if (query.Limit is < 1 or > CleanupJobQueryLimits.MaxListLimit)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(query),
+                query.Limit,
+                $"Limit must be between 1 and {CleanupJobQueryLimits.MaxListLimit}.");
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegative(query.Offset);
+
+        await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var jobs = context.CleanupJobs.AsNoTracking().AsQueryable();
+        var totalCount = await jobs.CountAsync(cancellationToken).ConfigureAwait(false);
+        var ordered = (query.SortField, query.SortDescending) switch
+        {
+            (CleanupJobSortField.Id, true) => jobs
+                .OrderByDescending(job => job.Id)
+                .ThenByDescending(job => job.StartedAt),
+            (CleanupJobSortField.Id, false) => jobs
+                .OrderBy(job => job.Id)
+                .ThenBy(job => job.StartedAt),
+            (CleanupJobSortField.Status, true) => jobs
+                .OrderByDescending(job => job.Status)
+                .ThenByDescending(job => job.Id),
+            (CleanupJobSortField.Status, false) => jobs
+                .OrderBy(job => job.Status)
+                .ThenBy(job => job.Id),
+            (_, true) => jobs
+                .OrderByDescending(job => job.StartedAt)
+                .ThenByDescending(job => job.Id),
+            _ => jobs
+                .OrderBy(job => job.StartedAt)
+                .ThenBy(job => job.Id),
+        };
+        var rows = await ordered
+            .Skip(query.Offset)
+            .Take(query.Limit)
+            .ToArrayAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return new CleanupJobQueryResult(rows.Select(ToRecord).ToArray(), totalCount);
+    }
+
     private static CleanupJobRecord ToRecord(CleanupJob job)
         => new(
             job.Id,

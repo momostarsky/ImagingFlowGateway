@@ -131,21 +131,31 @@ public sealed class StorageApiMapperTests
     }
 
     [Theory]
-    [InlineData(null, null, null, null, 50)]
-    [InlineData(null, null, null, 10, 10)]
-    [InlineData(null, null, null, 500, 200)]
-    public void TryParseEventQuery_AppliesDefaultsAndMaxLimit(
-        DateTimeOffset? from,
-        DateTimeOffset? to,
-        string? eventType,
-        int? limit,
+    [InlineData(null, null, null, null, null, 50)]
+    [InlineData(null, null, null, "1", "10", 10)]
+    [InlineData(null, null, "occurredAt:asc", "2", "25", 25)]
+    public void TryParseEventQuery_AppliesDefaults(
+        string? from,
+        string? to,
+        string? sort,
+        string? page,
+        string? pageSize,
         int expectedLimit)
     {
-        var parsed = StorageApiMapper.TryParseEventQuery(from, to, eventType, limit, out var query, out var errors);
+        var parsed = StorageApiMapper.TryParseEventQuery(
+            from,
+            to,
+            null,
+            page,
+            pageSize,
+            sort,
+            out var query,
+            out var errors);
 
         Assert.True(parsed);
         Assert.Empty(errors);
-        Assert.Equal(expectedLimit, query.Limit);
+        Assert.Equal(expectedLimit, query!.Limit);
+        Assert.Equal(((int.TryParse(page, out var p) ? p : 1) - 1) * expectedLimit, query.Offset);
     }
 
     [Fact]
@@ -155,13 +165,15 @@ public sealed class StorageApiMapperTests
             null,
             null,
             "capacityrejected",
-            20,
+            null,
+            null,
+            null,
             out var query,
             out var errors);
 
         Assert.True(parsed);
         Assert.Empty(errors);
-        Assert.Equal(StorageProtectionEventType.CapacityRejected, query.EventType);
+        Assert.Equal(StorageProtectionEventType.CapacityRejected, query!.EventType);
     }
 
     [Fact]
@@ -169,15 +181,99 @@ public sealed class StorageApiMapperTests
     {
         var from = DateTimeOffset.UtcNow;
         var parsed = StorageApiMapper.TryParseEventQuery(
-            from,
-            from.AddMinutes(-1),
+            from.ToString("O"),
+            from.AddMinutes(-1).ToString("O"),
             "NotAnEvent",
-            0,
+            "0",
+            "201",
+            "unknown",
+            out var query,
+            out var errors);
+
+        Assert.False(parsed);
+        Assert.Null(query);
+        Assert.Equal(5, errors.Count);
+    }
+
+    [Theory]
+    [InlineData("not-a-date", "from must be an ISO-8601 date-time.")]
+    public void TryParseEventQuery_RejectsInvalidDate(string from, string expectedError)
+    {
+        var parsed = StorageApiMapper.TryParseEventQuery(
+            from,
+            null,
+            null,
+            null,
+            null,
+            null,
             out _,
             out var errors);
 
         Assert.False(parsed);
-        Assert.Equal(3, errors.Count);
+        Assert.Contains(expectedError, errors);
+    }
+
+    [Fact]
+    public void TryParseEventQuery_ParsesSortDirection()
+    {
+        var parsed = StorageApiMapper.TryParseEventQuery(
+            null,
+            null,
+            null,
+            "2",
+            "20",
+            "eventType:asc",
+            out var query,
+            out var errors);
+
+        Assert.True(parsed);
+        Assert.Empty(errors);
+        Assert.Equal(StorageProtectionEventSortField.EventType, query!.SortField);
+        Assert.False(query.SortDescending);
+        Assert.Equal(20, query.Offset);
+    }
+
+    [Fact]
+    public void ToPagedResponse_MapsItemsAndPaging()
+    {
+        var entry = new StorageProtectionEventEntry(
+            Guid.NewGuid(),
+            StorageProtectionEventType.CapacityRejected,
+            null,
+            StorageVolumeStatus.Critical,
+            "CAPACITY",
+            "critical",
+            1000,
+            50,
+            0,
+            10,
+            100,
+            "1.2.3",
+            DateTimeOffset.UtcNow);
+        var query = new StorageProtectionEventQuery(
+            null,
+            null,
+            null,
+            Limit: 50,
+            Offset: 100,
+            StorageProtectionEventSortField.OccurredAt,
+            SortDescending: true);
+
+        var response = StorageApiMapper.ToPagedResponse(
+            new StorageProtectionEventQueryResult([entry], 3),
+            query);
+
+        Assert.Equal(3, response.Total);
+        Assert.Equal(3, response.Page);
+        Assert.Equal(50, response.PageSize);
+        var item = Assert.Single(response.Items);
+        Assert.Equal(entry.Id, item.Id);
+        Assert.Throws<ArgumentNullException>(
+            () => StorageApiMapper.ToPagedResponse(null!, query));
+        Assert.Throws<ArgumentNullException>(
+            () => StorageApiMapper.ToPagedResponse(
+                new StorageProtectionEventQueryResult([], 0),
+                null!));
     }
 
     [Fact]

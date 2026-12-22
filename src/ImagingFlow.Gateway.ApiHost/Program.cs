@@ -67,6 +67,8 @@ builder.Services.AddSingleton<RouteRuleStore>();
 builder.Services.AddSingleton<IRouteRuleRepository>(services => services.GetRequiredService<RouteRuleStore>());
 builder.Services.AddSingleton<IRouteRuleService, RouteRuleService>();
 builder.Services.AddSingleton<IDicomObjectQueryService, DicomObjectQueryStore>();
+builder.Services.AddSingleton<IAuditEventQueryStore, AuditEventQueryStore>();
+builder.Services.AddOpenApi();
 
 var useHttps = descriptor.ListenUrl?.Scheme == Uri.UriSchemeHttps;
 var keysDirectory = Path.GetFullPath(
@@ -94,6 +96,7 @@ if (await app.Services.GetRequiredService<UserService>().BootstrapAdminAsync())
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapOpenApi();
 
 app.MapGet("/", () => Results.Ok(new
 {
@@ -180,11 +183,37 @@ app.MapGet("/api/v1/auth/me", (HttpContext httpContext) =>
 }).RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapGet("/api/v1/auth/users", async (
+    string? page,
+    string? pageSize,
+    string? sort,
     UserService userService,
     CancellationToken cancellationToken) =>
 {
+    var errors = new List<string>();
+    var valid = Pagination.TryParse(page, pageSize, errors, out var parsedPage, out var parsedPageSize);
+    if (!Pagination.TryParseSort(
+        sort,
+        AuthUserSortField.UserName,
+        defaultDescending: false,
+        out var sortField,
+        out var sortDescending,
+        out var sortError))
+    {
+        errors.Add(sortError!);
+    }
+
+    if (!valid || errors.Count > 0)
+    {
+        return Results.BadRequest(ApiResults.Error(
+            AuthApiErrorCodes.ValidationFailed,
+            "User query parameters are invalid.",
+            errors));
+    }
+
     var users = await userService.ListUsersAsync(cancellationToken);
-    return Results.Ok(users.Select(ToUserResponse).ToArray());
+    var ordered = users.ToArray();
+    Array.Sort(ordered, CreateUserComparison(sortField, sortDescending));
+    return Results.Ok(Pagination.Slice(ordered, parsedPage, parsedPageSize, ToUserResponse));
 }).RequireAuthorization(GatewayPolicies.Admin);
 
 app.MapPost("/api/v1/auth/users", async (
@@ -264,11 +293,37 @@ app.MapPost("/api/v1/auth/users/{userName}/password", async (
 }).RequireAuthorization(GatewayPolicies.Admin);
 
 app.MapGet("/api/v1/auth/tokens", async (
+    string? page,
+    string? pageSize,
+    string? sort,
     TokenService tokenService,
     CancellationToken cancellationToken) =>
 {
+    var errors = new List<string>();
+    var valid = Pagination.TryParse(page, pageSize, errors, out var parsedPage, out var parsedPageSize);
+    if (!Pagination.TryParseSort(
+        sort,
+        AuthTokenSortField.CreatedAt,
+        defaultDescending: true,
+        out var sortField,
+        out var sortDescending,
+        out var sortError))
+    {
+        errors.Add(sortError!);
+    }
+
+    if (!valid || errors.Count > 0)
+    {
+        return Results.BadRequest(ApiResults.Error(
+            AuthApiErrorCodes.ValidationFailed,
+            "Token query parameters are invalid.",
+            errors));
+    }
+
     var tokens = await tokenService.ListTokensAsync(cancellationToken);
-    return Results.Ok(tokens.Select(ToTokenResponse).ToArray());
+    var ordered = tokens.ToArray();
+    Array.Sort(ordered, CreateTokenComparison(sortField, sortDescending));
+    return Results.Ok(Pagination.Slice(ordered, parsedPage, parsedPageSize, ToTokenResponse));
 }).RequireAuthorization(GatewayPolicies.Admin);
 
 app.MapPost("/api/v1/auth/tokens", async (
@@ -347,23 +402,25 @@ app.MapGet("/api/v1/storage/status", async (
 }).RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapGet("/api/v1/storage/events", async (
-    DateTimeOffset? from,
-    DateTimeOffset? to,
+    string? from,
+    string? to,
     string? eventType,
-    int? limit,
+    string? page,
+    string? pageSize,
+    string? sort,
     IStorageProtectionEventQueryStore eventStore,
     CancellationToken cancellationToken) =>
 {
-    if (!StorageApiMapper.TryParseEventQuery(from, to, eventType, limit, out var query, out var errors))
+    if (!StorageApiMapper.TryParseEventQuery(from, to, eventType, page, pageSize, sort, out var query, out var errors))
     {
-        return Results.BadRequest(new ApiErrorResponse(
+        return Results.BadRequest(ApiResults.Error(
             StorageApiErrorCodes.ValidationFailed,
             "Storage event query parameters are invalid.",
             errors));
     }
 
-    var events = await eventStore.QueryAsync(query, cancellationToken);
-    return Results.Ok(events.Select(StorageApiMapper.ToEventResponse).ToArray());
+    var result = await eventStore.QueryAsync(query!, cancellationToken);
+    return Results.Ok(StorageApiMapper.ToPagedResponse(result, query!));
 }).RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapGet("/api/v1/storage/policies", async (
@@ -396,20 +453,22 @@ app.MapPut("/api/v1/storage/policies", async (
 }).RequireAuthorization(GatewayPolicies.Operator);
 
 app.MapGet("/api/v1/cleanup/jobs", async (
-    int? limit,
+    string? page,
+    string? pageSize,
+    string? sort,
     ICleanupJobRepository jobRepository,
     CancellationToken cancellationToken) =>
 {
-    if (!CleanupApiMapper.TryParseJobsLimit(limit, out var parsedLimit, out var errors))
+    if (!CleanupApiMapper.TryParseJobsQuery(page, pageSize, sort, out var query, out var errors))
     {
-        return Results.BadRequest(new ApiErrorResponse(
+        return Results.BadRequest(ApiResults.Error(
             CleanupApiErrorCodes.ValidationFailed,
             "Cleanup jobs query parameters are invalid.",
             errors));
     }
 
-    var jobs = await jobRepository.ListRecentAsync(parsedLimit, cancellationToken);
-    return Results.Ok(jobs.Select(CleanupApiMapper.ToJobResponse).ToArray());
+    var result = await jobRepository.QueryAsync(query!, cancellationToken);
+    return Results.Ok(CleanupApiMapper.ToPagedResponse(result, query!));
 }).RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapPost("/api/v1/cleanup/dry-run", async (
@@ -420,10 +479,30 @@ app.MapPost("/api/v1/cleanup/dry-run", async (
     return Results.Ok(CleanupApiMapper.ToDryRunResponse(result));
 }).RequireAuthorization(GatewayPolicies.Operator);
 
-app.MapGet("/api/v1/nodes", async (INodeRegistry registry, CancellationToken cancellationToken) =>
+app.MapGet("/api/v1/nodes", async (
+    string? page,
+    string? pageSize,
+    string? sort,
+    INodeRegistry registry,
+    CancellationToken cancellationToken) =>
 {
+    if (!NodeApiMapper.TryParseListQuery(
+        page,
+        pageSize,
+        sort,
+        out var request,
+        out var sortField,
+        out var sortDescending,
+        out var errors))
+    {
+        return Results.BadRequest(ApiResults.Error(
+            ApiErrorCodes.InvalidQuery,
+            "Node query parameters are invalid.",
+            errors));
+    }
+
     var nodes = await registry.ListAsync(cancellationToken);
-    return Results.Ok(nodes.Select(NodeApiMapper.ToResponse).ToArray());
+    return Results.Ok(NodeApiMapper.ToPagedResponse(nodes, request!, sortField, sortDescending));
 }).RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapGet("/api/v1/nodes/{id:guid}", async (Guid id, INodeRegistry registry, CancellationToken cancellationToken) =>
@@ -513,10 +592,30 @@ app.MapPost("/api/v1/nodes/{id:guid}/echo", async (
             statusCode: StatusCodes.Status502BadGateway);
 }).RequireAuthorization(GatewayPolicies.Operator);
 
-app.MapGet("/api/v1/routes", async (IRouteRuleService routeService, CancellationToken cancellationToken) =>
+app.MapGet("/api/v1/routes", async (
+    string? page,
+    string? pageSize,
+    string? sort,
+    IRouteRuleService routeService,
+    CancellationToken cancellationToken) =>
 {
+    if (!RouteApiMapper.TryParseListQuery(
+        page,
+        pageSize,
+        sort,
+        out var request,
+        out var sortField,
+        out var sortDescending,
+        out var errors))
+    {
+        return Results.BadRequest(ApiResults.Error(
+            ApiErrorCodes.InvalidQuery,
+            "Route query parameters are invalid.",
+            errors));
+    }
+
     var rules = await routeService.ListAsync(cancellationToken);
-    return Results.Ok(rules.Select(RouteApiMapper.ToResponse).ToArray());
+    return Results.Ok(RouteApiMapper.ToPagedResponse(rules, request!, sortField, sortDescending));
 }).RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapGet("/api/v1/routes/{id:guid}", async (
@@ -591,21 +690,28 @@ app.MapDelete("/api/v1/routes/{id:guid}", async (
 
 app.MapGet("/api/v1/objects", async (
     string? routingStatus,
-    string? limit,
-    string? offset,
+    string? page,
+    string? pageSize,
+    string? sort,
     IDicomObjectQueryService queryService,
     CancellationToken cancellationToken) =>
 {
-    if (!ObjectApiMapper.TryParseListQuery(routingStatus, limit, offset, out var query, out var errors))
+    if (!ObjectApiMapper.TryParseListQuery(
+        routingStatus,
+        page,
+        pageSize,
+        sort,
+        out var query,
+        out var errors))
     {
-        return Results.BadRequest(new ApiErrorResponse(
+        return Results.BadRequest(ApiResults.Error(
             ObjectApiErrorCodes.InvalidQuery,
             "Object query parameters are invalid.",
             errors));
     }
 
     var result = await queryService.QueryAsync(query!, cancellationToken);
-    return Results.Ok(ObjectApiMapper.ToListResponse(result, query!.Limit, query.Offset));
+    return Results.Ok(ObjectApiMapper.ToPagedResponse(result, query!));
 }).RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapGet("/api/v1/objects/{id:guid}", async (
@@ -626,21 +732,30 @@ app.MapGet("/api/v1/jobs", async (
     string? status,
     string? destinationId,
     string? objectId,
-    string? limit,
-    string? offset,
+    string? page,
+    string? pageSize,
+    string? sort,
     ITransferJobQueryService queryService,
     CancellationToken cancellationToken) =>
 {
-    if (!JobApiMapper.TryParseListQuery(status, destinationId, objectId, limit, offset, out var query, out var errors))
+    if (!JobApiMapper.TryParseListQuery(
+        status,
+        destinationId,
+        objectId,
+        page,
+        pageSize,
+        sort,
+        out var query,
+        out var errors))
     {
-        return Results.BadRequest(new ApiErrorResponse(
+        return Results.BadRequest(ApiResults.Error(
             TransferJobOperationErrorCodes.InvalidQuery,
             "Transfer job query parameters are invalid.",
             errors));
     }
 
     var result = await queryService.ListAsync(query!, cancellationToken);
-    return Results.Ok(JobApiMapper.ToListResponse(result, query!.Limit, query.Offset));
+    return Results.Ok(JobApiMapper.ToPagedResponse(result, query!));
 }).RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapGet("/api/v1/jobs/{id:guid}", async (
@@ -697,6 +812,42 @@ app.MapPost("/api/v1/jobs/{id:guid}/resume", async (
         JobApiMapper.ResolveActor(httpContext.User),
         cancellationToken))).RequireAuthorization(GatewayPolicies.Operator);
 
+app.MapGet("/api/v1/audit-events", async (
+    string? from,
+    string? to,
+    string? actor,
+    string? action,
+    string? resource,
+    string? outcome,
+    string? page,
+    string? pageSize,
+    string? sort,
+    IAuditEventQueryStore eventStore,
+    CancellationToken cancellationToken) =>
+{
+    if (!AuditApiMapper.TryParseListQuery(
+        from,
+        to,
+        actor,
+        action,
+        resource,
+        outcome,
+        page,
+        pageSize,
+        sort,
+        out var query,
+        out var errors))
+    {
+        return Results.BadRequest(ApiResults.Error(
+            AuditApiErrorCodes.InvalidQuery,
+            "Audit event query parameters are invalid.",
+            errors));
+    }
+
+    var result = await eventStore.QueryAsync(query!, cancellationToken);
+    return Results.Ok(AuditApiMapper.ToPagedResponse(result, query!));
+}).RequireAuthorization(GatewayPolicies.Auditor);
+
 app.Run();
 
 static IResult ToJobOperationHttpResult(TransferJobOperationResult result) => result.Outcome switch
@@ -731,6 +882,36 @@ static AuthTokenResponse ToTokenResponse(ApiTokenRecord token) => new(
     token.LastUsedAt,
     token.IsRevoked,
     token.RevokedAt);
+
+static Comparison<AppUserRecord> CreateUserComparison(AuthUserSortField field, bool descending)
+{
+    return (left, right) =>
+    {
+        var primary = field switch
+        {
+            AuthUserSortField.Role => string.CompareOrdinal(left.Role, right.Role),
+            AuthUserSortField.CreatedAt => left.CreatedAt.CompareTo(right.CreatedAt),
+            _ => string.CompareOrdinal(left.UserName, right.UserName),
+        };
+        var result = primary != 0 ? primary : left.Id.CompareTo(right.Id);
+        return descending ? -result : result;
+    };
+}
+
+static Comparison<ApiTokenRecord> CreateTokenComparison(AuthTokenSortField field, bool descending)
+{
+    return (left, right) =>
+    {
+        var primary = field switch
+        {
+            AuthTokenSortField.Name => string.CompareOrdinal(left.Name, right.Name),
+            AuthTokenSortField.ExpiresAt => Nullable.Compare(left.ExpiresAt, right.ExpiresAt),
+            _ => left.CreatedAt.CompareTo(right.CreatedAt),
+        };
+        var result = primary != 0 ? primary : left.Id.CompareTo(right.Id);
+        return descending ? -result : result;
+    };
+}
 
 static IResult ToUserError(UserOperationResult result) => result.Status switch
 {

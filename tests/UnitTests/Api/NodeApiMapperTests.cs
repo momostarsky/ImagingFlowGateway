@@ -160,9 +160,9 @@ public sealed class NodeApiMapperTests
 
         var error = NodeApiMapper.ToError(result);
 
-        Assert.Equal("DUPLICATE_AE_TITLE", error.ErrorCode);
-        Assert.Equal("Duplicate AE title.", error.ErrorMessage);
-        Assert.Empty(error.Errors);
+        Assert.Equal("DUPLICATE_AE_TITLE", error.Code);
+        Assert.Equal("Duplicate AE title.", error.Message);
+        Assert.Empty(error.Details);
     }
 
     [Fact]
@@ -172,14 +172,112 @@ public sealed class NodeApiMapperTests
 
         var error = NodeApiMapper.ToError(result);
 
-        Assert.Equal("NODE_OPERATION_FAILED", error.ErrorCode);
-        Assert.Equal("The node operation failed.", error.ErrorMessage);
+        Assert.Equal("NODE_OPERATION_FAILED", error.Code);
+        Assert.Equal("The node operation failed.", error.Message);
     }
 
     [Fact]
     public void ToError_Throws_ForNullResult()
     {
         Assert.Throws<ArgumentNullException>(() => NodeApiMapper.ToError(null!));
+    }
+
+    [Fact]
+    public void TryParseListQuery_AppliesDefaults()
+    {
+        var valid = NodeApiMapper.TryParseListQuery(
+            null,
+            null,
+            null,
+            out var request,
+            out var sortField,
+            out var sortDescending,
+            out var errors);
+
+        Assert.True(valid);
+        Assert.Empty(errors);
+        Assert.Equal(new PageRequest(1, Pagination.DefaultPageSize), request);
+        Assert.Equal(NodeSortField.Name, sortField);
+        Assert.False(sortDescending);
+    }
+
+    [Fact]
+    public void TryParseListQuery_ParsesPageSizeAndSort()
+    {
+        var valid = NodeApiMapper.TryParseListQuery(
+            "2",
+            "10",
+            "aeTitle:desc",
+            out var request,
+            out var sortField,
+            out var sortDescending,
+            out var errors);
+
+        Assert.True(valid);
+        Assert.Empty(errors);
+        Assert.Equal(2, request!.Page);
+        Assert.Equal(10, request.PageSize);
+        Assert.Equal(NodeSortField.AeTitle, sortField);
+        Assert.True(sortDescending);
+    }
+
+    [Fact]
+    public void TryParseListQuery_ReportsInvalidParameters()
+    {
+        var valid = NodeApiMapper.TryParseListQuery(
+            "0",
+            "201",
+            "unknown",
+            out var request,
+            out _,
+            out _,
+            out var errors);
+
+        Assert.False(valid);
+        Assert.Null(request);
+        Assert.Equal(3, errors.Count);
+    }
+
+    [Fact]
+    public void ToPagedResponse_SortsAndPagesNodes()
+    {
+        var nodes = new[]
+        {
+            new DicomNodeDetails(Guid.NewGuid(), "B Node", "B_AE", "b.example.test", 104, DicomNodeRole.Remote, true),
+            new DicomNodeDetails(Guid.NewGuid(), "A Node", "C_AE", "a.example.test", 104, DicomNodeRole.Remote, true),
+            new DicomNodeDetails(Guid.NewGuid(), "C Node", "A_AE", "c.example.test", 104, DicomNodeRole.Remote, false),
+        };
+
+        var response = NodeApiMapper.ToPagedResponse(
+            nodes,
+            new PageRequest(1, 2),
+            NodeSortField.Name,
+            sortDescending: false);
+
+        Assert.Equal(3, response.Total);
+        Assert.Equal(1, response.Page);
+        Assert.Equal(2, response.PageSize);
+        Assert.Equal(["A Node", "B Node"], response.Items.Select(node => node.Name));
+    }
+
+    [Fact]
+    public void ToPagedResponse_SupportsDescendingIdSort()
+    {
+        var first = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var second = Guid.Parse("00000000-0000-0000-0000-000000000002");
+        var nodes = new[]
+        {
+            new DicomNodeDetails(first, "First", "FIRST", null, 104, DicomNodeRole.Local, true),
+            new DicomNodeDetails(second, "Second", "SECOND", null, 104, DicomNodeRole.Local, true),
+        };
+
+        var response = NodeApiMapper.ToPagedResponse(
+            nodes,
+            new PageRequest(1, 50),
+            NodeSortField.Id,
+            sortDescending: true);
+
+        Assert.Equal([second, first], response.Items.Select(node => node.Id));
     }
 
     [Fact]

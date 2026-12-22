@@ -73,28 +73,81 @@ public sealed class CleanupApiMapperTests
         Assert.Equal(RetentionReasonCodes.HighRiskNoArchive, response.Candidates[1].ReasonCode);
     }
 
-    [Theory]
-    [InlineData(null, 50)]
-    [InlineData(10, 10)]
-    [InlineData(500, 200)]
-    public void TryParseJobsLimit_AppliesDefaultsAndClamp(int? limit, int expected)
+    [Fact]
+    public void TryParseJobsQuery_AppliesDefaults()
     {
-        var parsed = CleanupApiMapper.TryParseJobsLimit(limit, out var parsedLimit, out var errors);
+        var valid = CleanupApiMapper.TryParseJobsQuery(null, null, null, out var query, out var errors);
 
-        Assert.True(parsed);
+        Assert.True(valid);
         Assert.Empty(errors);
-        Assert.Equal(expected, parsedLimit);
+        Assert.Equal(Pagination.DefaultPageSize, query!.Limit);
+        Assert.Equal(0, query.Offset);
+        Assert.Equal(CleanupJobSortField.StartedAt, query.SortField);
+        Assert.True(query.SortDescending);
+    }
+
+    [Fact]
+    public void TryParseJobsQuery_ParsesPageAndSort()
+    {
+        var valid = CleanupApiMapper.TryParseJobsQuery("3", "20", "status:asc", out var query, out var errors);
+
+        Assert.True(valid);
+        Assert.Empty(errors);
+        Assert.Equal(20, query!.Limit);
+        Assert.Equal(40, query.Offset);
+        Assert.Equal(CleanupJobSortField.Status, query.SortField);
+        Assert.False(query.SortDescending);
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(-5)]
-    public void TryParseJobsLimit_RejectsNonPositive(int limit)
+    [InlineData("0", "50")]
+    [InlineData("-1", "50")]
+    [InlineData("1", "0")]
+    [InlineData("1", "201")]
+    [InlineData("x", "50")]
+    public void TryParseJobsQuery_RejectsInvalidPaging(string page, string pageSize)
     {
-        var parsed = CleanupApiMapper.TryParseJobsLimit(limit, out var parsedLimit, out var errors);
+        var valid = CleanupApiMapper.TryParseJobsQuery(page, pageSize, null, out var query, out var errors);
 
-        Assert.False(parsed);
+        Assert.False(valid);
+        Assert.Null(query);
         Assert.Single(errors);
-        Assert.Equal(CleanupApiLimits.DefaultLimit, parsedLimit);
+    }
+
+    [Fact]
+    public void TryParseJobsQuery_RejectsUnknownSort()
+    {
+        var valid = CleanupApiMapper.TryParseJobsQuery(null, null, "unknown", out var query, out var errors);
+
+        Assert.False(valid);
+        Assert.Null(query);
+        Assert.Single(errors);
+    }
+
+    [Fact]
+    public void ToPagedResponse_MapsItemsAndPaging()
+    {
+        var startedAt = DateTimeOffset.UtcNow;
+        var record = new CleanupJobRecord(
+            Guid.NewGuid(),
+            CleanupJobMode.DryRun,
+            CleanupJobStatus.Completed,
+            2,
+            1024,
+            0,
+            startedAt,
+            startedAt);
+        var result = new CleanupJobQueryResult([record], 7);
+        var query = new CleanupJobQuery(50, 100);
+
+        var response = CleanupApiMapper.ToPagedResponse(result, query);
+
+        Assert.Equal(7, response.Total);
+        Assert.Equal(3, response.Page);
+        Assert.Equal(50, response.PageSize);
+        Assert.Single(response.Items);
+        Assert.Equal(record.Id, response.Items[0].Id);
+        Assert.Throws<ArgumentNullException>(() => CleanupApiMapper.ToPagedResponse(null!, query));
+        Assert.Throws<ArgumentNullException>(() => CleanupApiMapper.ToPagedResponse(result, null!));
     }
 }

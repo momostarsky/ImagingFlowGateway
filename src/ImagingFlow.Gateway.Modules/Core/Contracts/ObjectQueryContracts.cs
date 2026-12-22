@@ -4,13 +4,23 @@ namespace ImagingFlow.Gateway.Core.Contracts;
 
 public static class DicomObjectQueryLimits
 {
+    public const int DefaultListLimit = 50;
     public const int MaxListLimit = 200;
+}
+
+public enum DicomObjectSortField
+{
+    ReceivedAt,
+    Id,
+    SizeBytes,
 }
 
 public sealed record DicomObjectQuery(
     RoutingStatus? RoutingStatus,
     int Limit,
-    int Offset);
+    int Offset,
+    DicomObjectSortField SortField = DicomObjectSortField.ReceivedAt,
+    bool SortDescending = true);
 
 public sealed record DicomObjectSummary(
     Guid Id,

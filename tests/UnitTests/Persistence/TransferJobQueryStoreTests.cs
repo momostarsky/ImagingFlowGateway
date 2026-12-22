@@ -67,6 +67,55 @@ public sealed class TransferJobQueryStoreTests
     }
 
     [Fact]
+    public async Task ListAsync_SupportsSortFieldsAndDirections()
+    {
+        await using var database = new CStorePersistenceTests.InMemoryGatewayDatabase();
+        var destination = Guid.NewGuid();
+        var objectId = Guid.NewGuid();
+        var job1 = await SeedJobAsync(database, objectId, destination, TransferJobStatus.Pending, BaseTime.AddMinutes(1));
+        var job2 = await SeedJobAsync(database, objectId, destination, TransferJobStatus.RetryWait, BaseTime.AddMinutes(3));
+        var job3 = await SeedJobAsync(database, objectId, destination, TransferJobStatus.Delivered, BaseTime.AddMinutes(2));
+        await using (var context = database.CreateDbContext())
+        {
+            var changedAt = new Dictionary<Guid, DateTimeOffset>
+            {
+                [job1] = BaseTime.AddMinutes(9),
+                [job2] = BaseTime.AddMinutes(7),
+                [job3] = BaseTime.AddMinutes(8),
+            };
+            foreach (var job in context.TransferJobs.Where(entry => changedAt.Keys.Contains(entry.Id)))
+            {
+                job.StatusChangedAt = changedAt[job.Id];
+            }
+
+            await context.SaveChangesAsync();
+        }
+
+        var store = new TransferJobQueryStore(database);
+
+        var byCreatedAscending = await store.ListAsync(
+            new TransferJobQuery(null, null, null, 50, 0, TransferJobSortField.CreatedAt, SortDescending: false),
+            CancellationToken.None);
+        Assert.Equal([job1, job3, job2], byCreatedAscending.Items.Select(item => item.Id));
+
+        var byStatusChangedAscending = await store.ListAsync(
+            new TransferJobQuery(null, null, null, 50, 0, TransferJobSortField.StatusChangedAt, SortDescending: false),
+            CancellationToken.None);
+        Assert.Equal(3, byStatusChangedAscending.TotalCount);
+        Assert.Equal([job2, job3, job1], byStatusChangedAscending.Items.Select(item => item.Id));
+
+        var byIdAscending = await store.ListAsync(
+            new TransferJobQuery(null, null, null, 50, 0, TransferJobSortField.Id, SortDescending: false),
+            CancellationToken.None);
+        Assert.Equal(new[] { job1, job2, job3 }.OrderBy(id => id), byIdAscending.Items.Select(item => item.Id));
+
+        var byIdDescending = await store.ListAsync(
+            new TransferJobQuery(null, null, null, 2, 1, TransferJobSortField.Id, SortDescending: true),
+            CancellationToken.None);
+        Assert.Equal(new[] { job1, job2, job3 }.OrderByDescending(id => id).Skip(1).Take(2), byIdDescending.Items.Select(item => item.Id));
+    }
+
+    [Fact]
     public async Task ListAsync_ComputesPaused_OnlyForPendingAndRetryWaitSettings()
     {
         await using var database = new CStorePersistenceTests.InMemoryGatewayDatabase();

@@ -127,11 +127,14 @@ public sealed class StorageApiIntegrationTests(PostgresContainerFixture fixture)
             Assert.Equal("2.25.1234", status.LastRejection.SopInstanceUid);
             Assert.Equal(latestRejectionAt, status.LastRejection.OccurredAt);
 
-            var capacityEvents = await client.GetFromJsonAsync<StorageEventDto[]>(
-                "/api/v1/storage/events?eventType=CapacityRejected&limit=10",
+            var capacityEvents = await client.GetFromJsonAsync<StorageEventListResponse>(
+                "/api/v1/storage/events?eventType=CapacityRejected&pageSize=10",
                 JsonOptions);
             Assert.NotNull(capacityEvents);
-            var capacityEvent = Assert.Single(capacityEvents!);
+            Assert.Equal(1, capacityEvents!.Total);
+            Assert.Equal(1, capacityEvents.Page);
+            Assert.Equal(10, capacityEvents.PageSize);
+            var capacityEvent = Assert.Single(capacityEvents.Items);
             Assert.NotNull(capacityEvent.Id);
             Assert.Equal(volume.Id, capacityEvent.VolumeId);
             Assert.Equal("CapacityRejected", capacityEvent.EventType);
@@ -139,21 +142,22 @@ public sealed class StorageApiIntegrationTests(PostgresContainerFixture fixture)
             Assert.Equal("2.25.1234", capacityEvent.SopInstanceUid);
             Assert.Equal(latestRejectionAt, capacityEvent.OccurredAt);
 
-            var latest = await client.GetFromJsonAsync<StorageEventDto[]>(
-                "/api/v1/storage/events?limit=1",
+            var latest = await client.GetFromJsonAsync<StorageEventListResponse>(
+                "/api/v1/storage/events?pageSize=1",
                 JsonOptions);
             Assert.NotNull(latest);
-            Assert.Equal("CapacityRejected", Assert.Single(latest!).EventType);
+            Assert.Equal(1, latest!.PageSize);
+            Assert.Equal("CapacityRejected", Assert.Single(latest.Items).EventType);
 
             var filteredFrom = Uri.EscapeDataString(
                 checkedAt.AddMinutes(-5).ToString("O", CultureInfo.InvariantCulture));
-            var recent = await client.GetFromJsonAsync<StorageEventDto[]>(
+            var recent = await client.GetFromJsonAsync<StorageEventListResponse>(
                 $"/api/v1/storage/events?from={filteredFrom}",
                 JsonOptions);
             Assert.NotNull(recent);
-            Assert.Equal("CapacityRejected", Assert.Single(recent!).EventType);
+            Assert.Equal("CapacityRejected", Assert.Single(recent!.Items).EventType);
 
-            var invalidLimit = await client.GetAsync("/api/v1/storage/events?limit=0");
+            var invalidLimit = await client.GetAsync("/api/v1/storage/events?pageSize=0");
             Assert.Equal(HttpStatusCode.BadRequest, invalidLimit.StatusCode);
             Assert.Contains(
                 "STORAGE_VALIDATION_FAILED",
@@ -346,22 +350,24 @@ public sealed class StorageApiIntegrationTests(PostgresContainerFixture fixture)
                 Assert.Contains("deleted 0", dryRunEvent.ReasonMessage, StringComparison.Ordinal);
             }
 
-            var jobs = await client.GetFromJsonAsync<CleanupJobDto[]>(
-                "/api/v1/cleanup/jobs?limit=5",
+            var jobs = await client.GetFromJsonAsync<CleanupJobListResponse>(
+                "/api/v1/cleanup/jobs?pageSize=5",
                 JsonOptions);
             Assert.NotNull(jobs);
-            var listedJob = Assert.Single(jobs!, job => job.Id == dryRun.Id);
+            Assert.Equal(1, jobs!.Page);
+            Assert.Equal(5, jobs.PageSize);
+            var listedJob = Assert.Single(jobs.Items, job => job.Id == dryRun.Id);
             Assert.Equal("DryRun", listedJob.Mode);
             Assert.Equal(0, listedJob.DeletedCount);
 
-            var invalidJobsLimit = await client.GetAsync("/api/v1/cleanup/jobs?limit=0");
+            var invalidJobsLimit = await client.GetAsync("/api/v1/cleanup/jobs?pageSize=0");
             Assert.Equal(HttpStatusCode.BadRequest, invalidJobsLimit.StatusCode);
 
-            var dryRunEvents = await client.GetFromJsonAsync<StorageEventDto[]>(
+            var dryRunEvents = await client.GetFromJsonAsync<StorageEventListResponse>(
                 "/api/v1/storage/events?eventType=CleanupDryRun",
                 JsonOptions);
             Assert.NotNull(dryRunEvents);
-            Assert.Equal("CLEANUP_DRY_RUN", Assert.Single(dryRunEvents!).ReasonCode);
+            Assert.Equal("CLEANUP_DRY_RUN", Assert.Single(dryRunEvents!.Items).ReasonCode);
 
             var highRiskPolicyResponse = await client.PutAsJsonAsync(
                 "/api/v1/storage/policies",
@@ -662,6 +668,18 @@ public sealed class StorageApiIntegrationTests(PostgresContainerFixture fixture)
             // Best-effort cleanup.
         }
     }
+
+    private sealed record StorageEventListResponse(
+        StorageEventDto[] Items,
+        int Page,
+        int PageSize,
+        int Total);
+
+    private sealed record CleanupJobListResponse(
+        CleanupJobDto[] Items,
+        int Page,
+        int PageSize,
+        int Total);
 
     private sealed record SeedEntry(Guid ObjectId, long Size, DateTimeOffset CreatedAt);
 

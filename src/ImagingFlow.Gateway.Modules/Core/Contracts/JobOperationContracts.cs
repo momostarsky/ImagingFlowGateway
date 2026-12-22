@@ -98,6 +98,21 @@ public enum TransferJobOperationOutcome
 }
 
 /// <summary>
+/// 任务列表排序字段。
+/// </summary>
+public enum TransferJobSortField
+{
+    /// <summary>按创建时间排序。</summary>
+    CreatedAt,
+
+    /// <summary>按状态变更时间排序。</summary>
+    StatusChangedAt,
+
+    /// <summary>按任务标识排序。</summary>
+    Id,
+}
+
+/// <summary>
 /// 任务列表过滤条件。
 /// </summary>
 public sealed record TransferJobQuery(
@@ -105,7 +120,9 @@ public sealed record TransferJobQuery(
     Guid? DestinationId,
     Guid? ObjectId,
     int Limit,
-    int Offset);
+    int Offset,
+    TransferJobSortField SortField = TransferJobSortField.CreatedAt,
+    bool SortDescending = true);
 
 /// <summary>
 /// 任务列表项。

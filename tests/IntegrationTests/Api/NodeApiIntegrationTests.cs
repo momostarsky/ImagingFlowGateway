@@ -123,9 +123,12 @@ public sealed class NodeApiIntegrationTests(PostgresContainerFixture fixture)
         Assert.Contains("DUPLICATE_AE_TITLE", duplicateBody, StringComparison.Ordinal);
 
         // List and get return the persisted node.
-        var list = await client.GetFromJsonAsync<NodeResponseDto[]>("/api/v1/nodes", JsonOptions);
+        var list = await client.GetFromJsonAsync<NodeListResponse>("/api/v1/nodes", JsonOptions);
         Assert.NotNull(list);
-        Assert.Contains(list!, node => node.Id == created.Id);
+        Assert.Equal(1, list!.Total);
+        Assert.Equal(1, list.Page);
+        Assert.Equal(50, list.PageSize);
+        Assert.Contains(list.Items, node => node.Id == created.Id);
 
         var fetched = await client.GetFromJsonAsync<NodeResponseDto>(
             $"/api/v1/nodes/{created.Id:D}",
@@ -201,6 +204,12 @@ public sealed class NodeApiIntegrationTests(PostgresContainerFixture fixture)
 
         throw new TimeoutException($"API host did not become healthy within {timeout}.", lastError);
     }
+
+    private sealed record NodeListResponse(
+        NodeResponseDto[] Items,
+        int Page,
+        int PageSize,
+        int Total);
 
     private sealed record NodeResponseDto(
         Guid Id,

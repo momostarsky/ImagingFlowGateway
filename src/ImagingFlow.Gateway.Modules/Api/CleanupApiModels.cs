@@ -7,8 +7,8 @@ public static class CleanupApiErrorCodes
 
 public static class CleanupApiLimits
 {
-    public const int DefaultLimit = 50;
-    public const int MaxLimit = 200;
+    public const int DefaultLimit = Pagination.DefaultPageSize;
+    public const int MaxLimit = Pagination.MaxPageSize;
 }
 
 public sealed record CleanupJobResponse(

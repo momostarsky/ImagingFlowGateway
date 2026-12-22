@@ -17,13 +17,22 @@ public sealed class StorageProtectionEventStore : IStorageProtectionEventQuerySt
         _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
     }
 
-    public async Task<IReadOnlyList<StorageProtectionEventEntry>> QueryAsync(
+    public async Task<StorageProtectionEventQueryResult> QueryAsync(
         StorageProtectionEventQuery query,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        var limit = Math.Clamp(query.Limit, 1, StorageEventQueryLimits.MaxLimit);
+        if (query.Limit is < 1 or > StorageEventQueryLimits.MaxLimit)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(query),
+                query.Limit,
+                $"Limit must be between 1 and {StorageEventQueryLimits.MaxLimit}.");
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegative(query.Offset);
+
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var events = context.StorageProtectionEvents.AsNoTracking().AsQueryable();
         if (query.From.HasValue)
@@ -44,13 +53,34 @@ public sealed class StorageProtectionEventStore : IStorageProtectionEventQuerySt
             events = events.Where(item => item.EventType == eventType);
         }
 
-        var rows = await events
-            .OrderByDescending(item => item.OccurredAt)
-            .ThenByDescending(item => item.Id)
-            .Take(limit)
+        var totalCount = await events.CountAsync(cancellationToken).ConfigureAwait(false);
+        var ordered = (query.SortField, query.SortDescending) switch
+        {
+            (StorageProtectionEventSortField.Id, true) => events
+                .OrderByDescending(item => item.Id)
+                .ThenByDescending(item => item.OccurredAt),
+            (StorageProtectionEventSortField.Id, false) => events
+                .OrderBy(item => item.Id)
+                .ThenBy(item => item.OccurredAt),
+            (StorageProtectionEventSortField.EventType, true) => events
+                .OrderByDescending(item => item.EventType)
+                .ThenByDescending(item => item.Id),
+            (StorageProtectionEventSortField.EventType, false) => events
+                .OrderBy(item => item.EventType)
+                .ThenBy(item => item.Id),
+            (_, true) => events
+                .OrderByDescending(item => item.OccurredAt)
+                .ThenByDescending(item => item.Id),
+            _ => events
+                .OrderBy(item => item.OccurredAt)
+                .ThenBy(item => item.Id),
+        };
+        var rows = await ordered
+            .Skip(query.Offset)
+            .Take(query.Limit)
             .ToArrayAsync(cancellationToken)
             .ConfigureAwait(false);
-        return rows.Select(ToEntry).ToArray();
+        return new StorageProtectionEventQueryResult(rows.Select(ToEntry).ToArray(), totalCount);
     }
 
     public async Task<StorageProtectionEventEntry?> GetLatestRejectionAsync(CancellationToken cancellationToken)

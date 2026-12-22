@@ -34,12 +34,14 @@ public sealed record NodeResponse(
     bool Enabled);
 
 /// <summary>
-/// Standard error payload returned by the API.
+/// Sort fields supported by the node list endpoint.
 /// </summary>
-public sealed record ApiErrorResponse(
-    string ErrorCode,
-    string ErrorMessage,
-    IReadOnlyList<string> Errors);
+public enum NodeSortField
+{
+    Name,
+    Id,
+    AeTitle,
+}
 
 /// <summary>
 /// Result of a C-ECHO verification executed against a remote DICOM node.

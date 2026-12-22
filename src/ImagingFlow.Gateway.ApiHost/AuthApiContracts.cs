@@ -57,3 +57,17 @@ public static class AuthApiErrorCodes
     public const string UserExists = "AUTH_USER_EXISTS";
     public const string TokenNotFound = "AUTH_TOKEN_NOT_FOUND";
 }
+
+public enum AuthUserSortField
+{
+    UserName,
+    Role,
+    CreatedAt,
+}
+
+public enum AuthTokenSortField
+{
+    CreatedAt,
+    Name,
+    ExpiresAt,
+}

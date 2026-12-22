@@ -8,72 +8,65 @@ namespace ImagingFlow.Gateway.Api;
 /// </summary>
 public static class ObjectApiMapper
 {
-    public const int DefaultListLimit = 50;
+    public const int DefaultListLimit = Pagination.DefaultPageSize;
 
     public static bool TryParseListQuery(
         string? routingStatus,
-        string? limit,
-        string? offset,
+        string? page,
+        string? pageSize,
+        string? sort,
         out DicomObjectQuery? query,
         out IReadOnlyList<string> errors)
     {
-        var parseErrors = new List<string>();
-        var parsedLimit = ParseOptionalInt(limit, "limit", parseErrors);
-        var parsedOffset = ParseOptionalInt(offset, "offset", parseErrors);
-        if (parseErrors.Count > 0)
-        {
-            query = null;
-            errors = parseErrors;
-            return false;
-        }
-
-        return TryParseListQuery(routingStatus, parsedLimit, parsedOffset, out query, out errors);
-    }
-
-    public static bool TryParseListQuery(
-        string? routingStatus,
-        int? limit,
-        int? offset,
-        out DicomObjectQuery? query,
-        out IReadOnlyList<string> errors)
-    {
-        query = null;
         var validationErrors = new List<string>();
-
+        var valid = Pagination.TryParse(page, pageSize, validationErrors, out var parsedPage, out var parsedPageSize);
         var parsedStatus = ParseRoutingStatus(routingStatus, validationErrors);
-        var parsedLimit = limit ?? DefaultListLimit;
-        if (parsedLimit is < 1 or > DicomObjectQueryLimits.MaxListLimit)
-        {
-            validationErrors.Add(
-                $"limit must be between 1 and {DicomObjectQueryLimits.MaxListLimit}.");
-        }
 
-        var parsedOffset = offset ?? 0;
-        if (parsedOffset < 0)
+        if (!Pagination.TryParseSort(
+            sort,
+            DicomObjectSortField.ReceivedAt,
+            defaultDescending: true,
+            out var sortField,
+            out var sortDescending,
+            out var sortError))
         {
-            validationErrors.Add("offset must be greater than or equal to 0.");
+            validationErrors.Add(sortError!);
         }
 
         if (validationErrors.Count > 0)
         {
+            valid = false;
+        }
+
+        if (!valid)
+        {
+            query = null;
             errors = validationErrors;
             return false;
         }
 
-        query = new DicomObjectQuery(parsedStatus, parsedLimit, parsedOffset);
+        query = new DicomObjectQuery(
+            parsedStatus,
+            parsedPageSize,
+            (parsedPage - 1) * parsedPageSize,
+            sortField,
+            sortDescending);
         errors = [];
         return true;
     }
 
-    public static ObjectListResponse ToListResponse(DicomObjectQueryResult result, int limit, int offset)
+    public static PagedResponse<ObjectSummaryResponse> ToPagedResponse(
+        DicomObjectQueryResult result,
+        DicomObjectQuery query)
     {
         ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(query);
 
-        return new ObjectListResponse(
+        return ApiResults.PagedFromOffset(
             result.Items.Select(ToSummaryResponse).ToArray(),
-            result.Total,
-            limit,
-            offset);
+            query.Limit,
+            query.Offset,
+            result.Total);
     }
 
     public static ObjectSummaryResponse ToSummaryResponse(DicomObjectSummary summary)
@@ -96,26 +89,6 @@ public static class ObjectApiMapper
             summary.LocalStorageStatus?.ToString(),
             summary.ArchiveStatus?.ToString(),
             summary.JobCount);
-    }
-
-    private static int? ParseOptionalInt(string? value, string name, List<string> errors)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
-
-        if (int.TryParse(
-            value.Trim(),
-            System.Globalization.NumberStyles.Integer,
-            System.Globalization.CultureInfo.InvariantCulture,
-            out var parsed))
-        {
-            return parsed;
-        }
-
-        errors.Add($"{name} must be an integer.");
-        return null;
     }
 
     private static RoutingStatus? ParseRoutingStatus(string? value, List<string> errors)

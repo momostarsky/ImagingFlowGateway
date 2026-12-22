@@ -18,14 +18,14 @@
 | M1 DICOM 通信 | 0.1 | 已完成 | 100% | 6 | 6 | M0；已安装 DCMTK | 进入 M2（可靠接收与存储容量保护） |
 | M2 可靠接收与存储容量保护 | 0.2 | 已完成 | 100% | 7 | 7 | M1 | 进入 M3-T1（多进程/DCMTK 集成用例已随全量集成 62/62 通过） |
 | M3 持久化队列与路由转发 | 0.3 | 已完成 | 100% | 6 | 6 | M2 | 进入 M4-T1（m3-e2e 26/26 与全量集成 62/62 已通过） |
-| M4 管理运维与可观测性 | 0.4 | 进行中 | 20% | 5 | 1 | M3 | M4-T1 已完成，进入 M4-T2（API 完整化与 OpenAPI） |
+| M4 管理运维与可观测性 | 0.4 | 进行中 | 40% | 5 | 2 | M3 | M4-T1、M4-T2 已完成，进入 M4-T3（管理界面与 i18n） |
 | M4B 安全增强、TLS、授权边界与诊断包 | 0.4 | 未开始 | 0% | 5 | 0 | M4 | TLS/mTLS、License 边界、脱敏诊断包 |
 | M5 存储生命周期与远程归档（V1.1） | 1.1 | 未开始 | 0% | 7 | 0 | M2、M3、M4、M4B；远端存储测试环境 | StorageSyncWorker 与远端校验 |
 | M6 匿名化与科研数据筛选导出 | 0.5 | 未开始 | 0% | 9 | 0 | M2、M3、M4、M4B | 规则表、脱敏流水线与 Fail-Closed 校验器 |
 | M7 客户试用 | 0.9 | 未开始 | 0% | 4 | 0 | M0–M6 可运行版本 | 兼容性矩阵与故障演练 |
 | M8 V1.0 发布 | 1.0 | 未开始 | 0% | 3 | 0 | M7 缺陷修复与发布准入验收 | 发布候选冻结与最终审查 |
 
-**当前总体进度：** 方案基线 100%；源码与测试 27/31（M0 7/7 + M1 6/6 + M2 7/7 + M3 6/6 + M4 1/5，4/10 里程碑完成）；当前处于 **M4 进行中阶段**（M4-T1 已完成，下一任务 M4-T2；M4-T1 安全集成用例 3/3 随全量集成测试 65/65 通过，`m3-e2e.sh` 26/26 回归通过）。  
+**当前总体进度：** 方案基线 100%；源码与测试 28/31（M0 7/7 + M1 6/6 + M2 7/7 + M3 6/6 + M4 2/5，4/10 里程碑完成）；当前处于 **M4 进行中阶段**（M4-T1、M4-T2 已完成，下一任务 M4-T3；全量单元测试 1520/1520、集成测试 67/67 通过，`m3-e2e.sh` 26/26 回归通过）。  
 **开发顺序：** M0 → M1 → M2 → M3 → M4 → M4B → M5 → M6 → M7 → M8。  
 **版本说明：** M5 的功能归属 V1.1，但按技术方案顺序在 M6 前建设；V1.0 发布验收不包含远程归档完整功能，但包含 M2 本地保留策略基础与 M6 科研导出。  
 **计划基线（2026-12-22 依赖审计修订）：** M2–M8 任务计划已同步修订并回写本台账：M6-T4 拆分 T4a（映射加密存储，先于 T3）/T4b（授权/重标识边界，后于 T3）；M6-T6 为独立校验器且含烧录纯规则、M6-T7 仅做放行授权与审计、M6-T5 在 T6/T7 之后编排；M4B 的 SEC-005 验收按“当时已存在能力”关闭，Verified-before-Cleanup 与脱敏 Fail-Closed 在 M5-T5/M6-T6 追加 License 失效回归、M8 汇总；启动扫描归 M2、保留判定归 M2-T7（M5 只执行）；`cleanup_job` 统一使用 `mode`；告警使用独立 `alert_event`；M2-T4 提供卷无关预留抽象；M4-T4 增加 DICOM 监听心跳；合规边界文档唯一来源 M6-T9 → M7-T4 → M8-T2。任务状态与完成度不变。
@@ -243,12 +243,12 @@
 
 **目标版本：** 0.4  
 **前置依赖：** M3  
-**状态：** 进行中（M4-T1 已完成；下一任务 M4-T2）
+**状态：** 进行中（M4-T1、M4-T2 已完成；下一任务 M4-T3）
 
 | 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
 |---|---|---|---|---|---|
 | M4-T1 | API 认证、角色权限（管理员/只读/审计等）与审计事件 | `Management.Api`、`Auth` 模块；认证授权策略；审计记录 | SEC-001~003；未认证拒绝、只读不能写、关键操作可审计；日志不含 PHI/秘密；SEC-001 在认证开启配置下验证，测试脚手架统一注入令牌（不全局关闭认证） | 认证/授权矩阵、角色越权、审计字段、密码/令牌处理、Cookie 属性单测 | 已完成（[验证记录](./verification/m4-t1-auth.md)） |
-| M4-T2 | 节点、路由、对象、任务、存储 API 完整化（在 M2/M3 既有路由映射上扩展，禁止重复 `MapGet`）；OpenAPI 文档与统一错误响应 | 完整管理 API；OpenAPI 文档；错误响应规范 | API 契约测试通过；输入校验与错误码一致；UI/API 数据一致 | API 参数校验、错误码映射、分页/过滤/查询转换单测 | 未开始 |
+| M4-T2 | 节点、路由、对象、任务、存储 API 完整化（在 M2/M3 既有路由映射上扩展，禁止重复 `MapGet`）；OpenAPI 文档与统一错误响应 | 完整管理 API；OpenAPI 文档；错误响应规范 | API 契约测试通过；输入校验与错误码一致；UI/API 数据一致 | API 参数校验、错误码映射、分页/过滤/查询转换单测 | 已完成（[验证记录](./verification/m4-t2-api.md)） |
 | M4-T3 | Admin UI（Razor Pages + HTMX + Alpine.js + Tailwind CSS，Cookie 认证，无 npm 构建链）：Dashboard、Nodes、Routing、Transfers、Objects、Storage & Archive、Logs & Audit、Settings（建立 `Pages/Storage/*` 父页面与导航；归档/清理子页面由 M5-T7 扩展）；界面国际化（中文/英文/西班牙语，默认跟随浏览器语言并可切换持久化） | `Admin.UI` 页面（`_Layout.cshtml`、Razor Pages、HTMX/Alpine.js 静态资源、预编译 Tailwind CSS）；i18n 资源文件（zh-CN/en/es） | UI 与数据库状态一致；关键路径可操作；`dotnet build` 零警告；三种语言切换与文案完整性检查通过 | Razor PageModel/ViewModel 逻辑、i18n 资源键完整性与语言切换逻辑单测 | 未开始 |
 | M4-T4 | 指标（队列、成功率、延迟、磁盘容量与趋势、预留）、健康检查与告警（独立 `alert_event`；存储 Critical 只读消费 M2 `storage_protection_event`，不重复写入）；DICOM 监听状态由 WorkerHost 心跳写入 `system_setting`（`worker.dicom_listener`）；结构化日志完善 | `Observability` 模块；健康检查/指标端点；`alert_event` 告警事件；监听心跳服务 | 指标可查询且与任务/磁盘数据一致；健康检查反映 DB/Spool/监听心跳状态（超时/非 listening 降级）；告警触发验证且无重复写入 | 指标计算器、健康状态聚合、监听心跳超时/非 listening 降级、标签/基数限制、告警去重、日志关联单测 | 未开始 |
 | M4-T5 | 配置导入导出；备份恢复（配置、数据库与关键元数据；预留密钥排除规则清单，`deident_mapping` 密钥与映射排除说明在 M6-T4b 补充回归）；Linux systemd 原生部署与升级/回滚/备份恢复文档 | `Backup.Restore` 模块；systemd 单元；部署/运维/备份恢复文档 | OPS-001/002；干净环境安装、备份、恢复到干净环境验证；升级迁移成功 | 配置导入导出校验、备份清单/校验、恢复前置检查、版本兼容判定单测 | 未开始 |
@@ -417,5 +417,7 @@
 | 2026-12-22 | M3 Docker E2E 与全量集成复核 | Docker E2E 待 CI → 已执行通过 | `tests/IntegrationTests/EndToEnd/RoutingIntegrationTests.cs`、`MultiTargetPartialFailureIntegrationTests.cs`、`StorageProtocolIntegrationTests.cs`、`tests/IntegrationTests/Api/*`、`tests/IntegrationTests/Persistence/*`、`src/.../Api/JobApiMapper.cs`、`ObjectApiMapper.cs`、`RouteRuleService.cs`、`ApiHost/Program.cs`、`artifacts/verification/m3-e2e-results.json`、`artifacts/verification/m3-local-verification.json`、`docs/verification/m3-t6-e2e-reliability.md` | Release 构建 0 警告、`dotnet format --verify-no-changes` 通过、单元测试 1348/1348 通过（新增 12：API 查询参数解析与路由条件规范化）、`bash scripts/test/m3-e2e.sh` 26/26 通过（Docker 29.10.2、DCMTK 3.6.6，exitCode=0，产出 m3-e2e-results.json）、全量集成测试 62/62 通过；修复：Route002 AE Title 超 16 字符、INT-001 File Meta 重建导致源/spool 差 8 字节的断言口径、非整数分页参数空 400 改为 JSON 错误、路由条件 GET jsonb 空格规范化、timestamptz 微秒精度与共享测试库过滤、迁移数量断言更新为 4、Critical 拒绝用例匹配 DCMTK `OutOfResources` 输出；覆盖率整体 91.2%/87.8%，Api 94.6%/95.5%、Routing 97.4%/95.4% 等通过（历史缺口未扩大）；M3 证据闭环，下一任务 M4-T1 |
 
 | 2026-12-22 | M4-T1 认证、角色权限与审计 | 未开始 → 已完成 | `Core/Configuration/AuthOptions.cs`、`AuthOptionsValidator.cs`、`Core/Contracts/AuthContracts.cs`、`Auth/*`（密码哈希、用户/令牌服务、Cookie/API Key 认证、策略、审计、登录页渲染）、`Persistence/Entities/AppUser.cs`、`ApiToken.cs`、`AuthEntityConfigurations.cs`、`AuthStore.cs`、迁移 `20261222104456_AddAuthPersistence`、`ApiHost/AuthApiContracts.cs`/`Program.cs`、`tests/UnitTests/Auth/*`、`AuthStoreTests.cs`、`BindAuthOptions` 用例、`tests/IntegrationTests/Api/AuthApiIntegrationTests.cs`、既有 API/E2E 认证适配、覆盖率门禁 `Auth`、`docs/logging-and-error-codes.md`、`docs/ci.md`、`docs/verification/m4-t1-auth.md`、`artifacts/verification/m4-t1-auth.json` | Release 构建零警告、`dotnet format --verify-no-changes` 通过、单元测试 1439/1439 通过（新增 91：Auth 模块 84、AuthStore 3、BindAuthOptions 4）、全量集成测试 65/65 通过（新增 3：会话/RBAC/锁定/审计、API Key 令牌生命周期、引导管理员幂等且审计；既有 62 个 API/E2E/协议用例统一真实登录后全部通过）、`bash scripts/test/m3-e2e.sh` 26/26 回归通过、Auth 覆盖率行 98.7%/分支 93.5% 通过且 Persistence 提升至 82.1%/78.0%、Infrastructure 90.2%/93.3%（历史缺口未扩大）；SEC-001~003 通过；下一任务 M4-T2 |
+
+| 2026-12-22 | M4-T2 管理 API 完整化、OpenAPI 与统一错误响应 | 未开始 → 已完成 | `Core/Contracts/ObjectQueryContracts.cs`、`JobOperationContracts.cs`、`StorageContracts.cs`、`CleanupContracts.cs`、`AuditContracts.cs`、`Persistence/AuditEventQueryStore.cs`、`DicomObjectQueryStore.cs`、`TransferJobQueryStore.cs`、`StorageProtectionEventStore.cs`、`CleanupJobStore.cs`、`Api/Pagination.cs`、`ApiResults.cs`、`ApiErrorCodes.cs`、`ObjectsApiModels.cs`、`AuditApiModels.cs`、`AuditApiMapper.cs`、`MetricsApiModels.cs`、既有各 API 模型/Mapper、`ApiHost/Program.cs`、`AuthApiContracts.cs`、`tests/UnitTests/Api/*`（含新增 `PaginationTests`、`ApiResultsTests`、`AuditApiMapperTests`）、`tests/UnitTests/Persistence/AuditEventQueryStoreTests.cs`/`CleanupJobQueryStoreTests.cs`、既有持久化查询/API 单测、`tests/IntegrationTests/Api/ApiContractIntegrationTests.cs`、既有 API/E2E 集成测试适配、`docs/api-changelog.md`、`docs/logging-and-error-codes.md`、`docs/ci.md`、`docs/routing-operations.md`、`docs/storage-capacity-planning.md`、`docs/verification/m4-t2-api.md`、`artifacts/verification/m4-t2-api.json` | Release 构建零警告、`dotnet format --verify-no-changes` 通过、单元测试 1520/1520 通过（新增 81：分页/排序解析与边界、统一错误体/映射、对象/任务/存储/清理/审计查询转换、审计查询存储与清理任务存储、OpenAPI/契约适配）、全量集成测试 67/67 通过（新增 2：全端点分页/排序/统一错误体/审计 RBAC 契约与 `/openapi/v1.json` 全端点校验；既有接口适配分页与错误字段）、`bash scripts/test/m3-e2e.sh` 26/26 回归通过、覆盖率总体行 92.7%/分支 89.4%、`Api` 95.1%/96.4% 通过、`Persistence` 提升至 84.4%/81.9%（历史缺口未扩大）；SEC-001/002 回归通过、OPS-002 契约冻结准备完成；下一任务 M4-T3 |
 
 **后续更新模板：** 每次完成任务后在本表追加记录，并在 1.1 看板中更新完成度；里程碑完成时必须同步更新状态、Git tag、测试报告与验收证据链接。

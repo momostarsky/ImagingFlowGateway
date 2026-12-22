@@ -108,9 +108,9 @@ public sealed class RouteApiMapperTests
 
         var error = RouteApiMapper.ToError(invalid);
 
-        Assert.Equal("VALIDATION_FAILED", error.ErrorCode);
-        Assert.Equal(invalid.ErrorMessage, error.ErrorMessage);
-        Assert.Equal(["bad rule"], error.Errors);
+        Assert.Equal("VALIDATION_FAILED", error.Code);
+        Assert.Equal(invalid.ErrorMessage, error.Message);
+        Assert.Equal(["bad rule"], error.Details);
         Assert.Throws<ArgumentNullException>(() => RouteApiMapper.ToError(null!));
     }
 
@@ -121,8 +121,105 @@ public sealed class RouteApiMapperTests
 
         var error = RouteApiMapper.ToError(result);
 
-        Assert.Equal(RouteApiErrorCodes.OperationFailed, error.ErrorCode);
-        Assert.Equal("The route rule operation failed.", error.ErrorMessage);
-        Assert.Empty(error.Errors);
+        Assert.Equal(RouteApiErrorCodes.OperationFailed, error.Code);
+        Assert.Equal("The route rule operation failed.", error.Message);
+        Assert.Empty(error.Details);
+    }
+
+    [Fact]
+    public void TryParseListQuery_AppliesDefaults()
+    {
+        var valid = RouteApiMapper.TryParseListQuery(
+            null,
+            null,
+            null,
+            out var request,
+            out var sortField,
+            out var sortDescending,
+            out var errors);
+
+        Assert.True(valid);
+        Assert.Empty(errors);
+        Assert.Equal(new PageRequest(1, Pagination.DefaultPageSize), request);
+        Assert.Equal(RouteSortField.Priority, sortField);
+        Assert.False(sortDescending);
+    }
+
+    [Fact]
+    public void TryParseListQuery_ParsesPageSizeAndSort()
+    {
+        var valid = RouteApiMapper.TryParseListQuery(
+            "3",
+            "25",
+            "id:asc",
+            out var request,
+            out var sortField,
+            out var sortDescending,
+            out var errors);
+
+        Assert.True(valid);
+        Assert.Empty(errors);
+        Assert.Equal(3, request!.Page);
+        Assert.Equal(25, request.PageSize);
+        Assert.Equal(RouteSortField.Id, sortField);
+        Assert.False(sortDescending);
+    }
+
+    [Fact]
+    public void TryParseListQuery_ReportsInvalidParameters()
+    {
+        var valid = RouteApiMapper.TryParseListQuery(
+            "-1",
+            "500",
+            "priority:sideways",
+            out var request,
+            out _,
+            out _,
+            out var errors);
+
+        Assert.False(valid);
+        Assert.Null(request);
+        Assert.Equal(3, errors.Count);
+    }
+
+    [Fact]
+    public void ToPagedResponse_SortsByPriorityAndTieBreaksById()
+    {
+        var highId = Guid.Parse("00000000-0000-0000-0000-000000000002");
+        var lowId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var rules = new[]
+        {
+            new RouteRuleDetails(highId, 10, "{}", [Guid.NewGuid()], true),
+            new RouteRuleDetails(lowId, 10, "{}", [Guid.NewGuid()], true),
+        };
+
+        var response = RouteApiMapper.ToPagedResponse(
+            rules,
+            new PageRequest(1, 50),
+            RouteSortField.Priority,
+            sortDescending: false);
+
+        Assert.Equal(2, response.Total);
+        Assert.Equal([lowId, highId], response.Items.Select(item => item.Id));
+    }
+
+    [Fact]
+    public void ToPagedResponse_SupportsDescendingIdSort()
+    {
+        var first = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var second = Guid.Parse("00000000-0000-0000-0000-000000000002");
+        var rules = new[]
+        {
+            new RouteRuleDetails(first, 1, "{}", [Guid.NewGuid()], true),
+            new RouteRuleDetails(second, 2, "{}", [Guid.NewGuid()], true),
+        };
+
+        var response = RouteApiMapper.ToPagedResponse(
+            rules,
+            new PageRequest(1, 50),
+            RouteSortField.Id,
+            sortDescending: true);
+
+        Assert.Equal([second, first], response.Items.Select(item => item.Id));
     }
 }

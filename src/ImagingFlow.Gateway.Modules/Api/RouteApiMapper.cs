@@ -77,6 +77,48 @@ public static class RouteApiMapper
         return true;
     }
 
+    public static bool TryParseListQuery(
+        string? page,
+        string? pageSize,
+        string? sort,
+        out PageRequest? request,
+        out RouteSortField sortField,
+        out bool sortDescending,
+        out IReadOnlyList<string> errors)
+    {
+        var validationErrors = new List<string>();
+        var valid = Pagination.TryParse(page, pageSize, validationErrors, out var parsedPage, out var parsedPageSize);
+        if (!Pagination.TryParseSort(
+            sort,
+            RouteSortField.Priority,
+            defaultDescending: false,
+            out sortField,
+            out sortDescending,
+            out var sortError))
+        {
+            validationErrors.Add(sortError!);
+            valid = false;
+        }
+
+        request = valid ? new PageRequest(parsedPage, parsedPageSize) : null;
+        errors = validationErrors;
+        return valid;
+    }
+
+    public static PagedResponse<RouteResponse> ToPagedResponse(
+        IReadOnlyList<RouteRuleDetails> rules,
+        PageRequest request,
+        RouteSortField sortField,
+        bool sortDescending)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(request);
+
+        var ordered = rules.ToArray();
+        Array.Sort(ordered, CreateComparison(sortField, sortDescending));
+        return Pagination.Slice(ordered, request.Page, request.PageSize, ToResponse);
+    }
+
     public static RouteResponse ToResponse(RouteRuleDetails rule)
     {
         ArgumentNullException.ThrowIfNull(rule);
@@ -93,9 +135,21 @@ public static class RouteApiMapper
     {
         ArgumentNullException.ThrowIfNull(result);
 
-        return new ApiErrorResponse(
+        return ApiResults.Error(
             result.ErrorCode ?? RouteApiErrorCodes.OperationFailed,
             result.ErrorMessage ?? "The route rule operation failed.",
             result.Errors);
+    }
+
+    private static Comparison<RouteRuleDetails> CreateComparison(RouteSortField sortField, bool descending)
+    {
+        return (left, right) =>
+        {
+            var primary = sortField == RouteSortField.Id
+                ? left.Id.CompareTo(right.Id)
+                : left.Priority.CompareTo(right.Priority);
+            var result = primary != 0 ? primary : left.Id.CompareTo(right.Id);
+            return descending ? -result : result;
+        };
     }
 }

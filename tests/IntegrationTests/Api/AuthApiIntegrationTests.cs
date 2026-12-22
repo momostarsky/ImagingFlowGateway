@@ -139,7 +139,10 @@ public sealed class AuthApiIntegrationTests(PostgresContainerFixture fixture)
         Assert.DoesNotContain("passwordHash", userListJson, StringComparison.OrdinalIgnoreCase);
         using (var usersDocument = JsonDocument.Parse(userListJson))
         {
-            var names = usersDocument.RootElement.EnumerateArray()
+            Assert.Equal(1, usersDocument.RootElement.GetProperty("page").GetInt32());
+            Assert.Equal(50, usersDocument.RootElement.GetProperty("pageSize").GetInt32());
+            Assert.Equal(4, usersDocument.RootElement.GetProperty("total").GetInt32());
+            var names = usersDocument.RootElement.GetProperty("items").EnumerateArray()
                 .Select(item => item.GetProperty("userName").GetString())
                 .ToArray();
             Assert.Contains(AuthIntegrationHelper.AdminUserName, names);
@@ -452,7 +455,7 @@ public sealed class AuthApiIntegrationTests(PostgresContainerFixture fixture)
         Assert.DoesNotContain("salt", listJson, StringComparison.OrdinalIgnoreCase);
         using (var listDocument = JsonDocument.Parse(listJson))
         {
-            var readerListItem = listDocument.RootElement.EnumerateArray()
+            var readerListItem = listDocument.RootElement.GetProperty("items").EnumerateArray()
                 .Single(item => item.GetProperty("id").GetGuid() == readerTokenId);
             Assert.Equal(readerTokenPrefix, readerListItem.GetProperty("prefix").GetString());
             Assert.False(readerListItem.GetProperty("isRevoked").GetBoolean());
@@ -708,7 +711,7 @@ public sealed class AuthBootstrapIntegrationTests(PostgresContainerFixture fixtu
         Assert.Equal(HttpStatusCode.OK, usersResponse.StatusCode);
         using (var users = JsonDocument.Parse(await usersResponse.Content.ReadAsStringAsync()))
         {
-            var user = Assert.Single(users.RootElement.EnumerateArray());
+            var user = Assert.Single(users.RootElement.GetProperty("items").EnumerateArray());
             Assert.Equal("admin", user.GetProperty("userName").GetString());
             Assert.Equal("admin", user.GetProperty("role").GetString());
             Assert.True(user.GetProperty("mustChangePassword").GetBoolean());
@@ -741,7 +744,7 @@ public sealed class AuthBootstrapIntegrationTests(PostgresContainerFixture fixtu
         Assert.Equal(HttpStatusCode.OK, usersResponseB.StatusCode);
         using (var users = JsonDocument.Parse(await usersResponseB.Content.ReadAsStringAsync()))
         {
-            var user = Assert.Single(users.RootElement.EnumerateArray());
+            var user = Assert.Single(users.RootElement.GetProperty("items").EnumerateArray());
             Assert.Equal("admin", user.GetProperty("userName").GetString());
         }
 

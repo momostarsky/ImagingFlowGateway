@@ -32,8 +32,8 @@ public sealed class JobApiIntegrationTests(PostgresContainerFixture fixture)
         Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
         var list = await ReadJsonAsync(listResponse);
         Assert.Equal(5, list.GetProperty("total").GetInt32());
-        Assert.Equal(TransferJobOperationLimits.DefaultListLimit, list.GetProperty("limit").GetInt32());
-        Assert.Equal(0, list.GetProperty("offset").GetInt32());
+        Assert.Equal(1, list.GetProperty("page").GetInt32());
+        Assert.Equal(TransferJobOperationLimits.DefaultListLimit, list.GetProperty("pageSize").GetInt32());
         var items = list.GetProperty("items").EnumerateArray().ToList();
         Assert.Equal(
             new[] { seed.PendingJobId, seed.FailedJobId, seed.UnknownJobId, seed.PausedJobId, seed.DeliveredJobId },
@@ -64,14 +64,14 @@ public sealed class JobApiIntegrationTests(PostgresContainerFixture fixture)
         Assert.Equal(HttpStatusCode.OK, objectResponse.StatusCode);
         Assert.Equal(4, (await ReadJsonAsync(objectResponse)).GetProperty("total").GetInt32());
 
-        var pagedResponse = await http.GetAsync($"/api/v1/jobs?{destinationQuery}&limit=2&offset=1");
+        var pagedResponse = await http.GetAsync($"/api/v1/jobs?{destinationQuery}&page=2&pageSize=1");
         Assert.Equal(HttpStatusCode.OK, pagedResponse.StatusCode);
         var paged = await ReadJsonAsync(pagedResponse);
         Assert.Equal(5, paged.GetProperty("total").GetInt32());
-        Assert.Equal(2, paged.GetProperty("limit").GetInt32());
-        Assert.Equal(1, paged.GetProperty("offset").GetInt32());
+        Assert.Equal(2, paged.GetProperty("page").GetInt32());
+        Assert.Equal(1, paged.GetProperty("pageSize").GetInt32());
         Assert.Equal(
-            new[] { seed.FailedJobId, seed.UnknownJobId },
+            [seed.FailedJobId],
             paged.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("id").GetGuid()).ToArray());
 
         // 非法查询参数返回 400 JOB_QUERY_INVALID。
@@ -81,10 +81,11 @@ public sealed class JobApiIntegrationTests(PostgresContainerFixture fixture)
             $"{destinationQuery}&status=NotAStatus",
             "destinationId=not-a-guid",
             "objectId=not-a-guid",
-            $"{destinationQuery}&limit=0",
-            $"{destinationQuery}&limit=201",
-            $"{destinationQuery}&offset=-1",
-            $"{destinationQuery}&limit=abc",
+            $"{destinationQuery}&page=0",
+            $"{destinationQuery}&pageSize=0",
+            $"{destinationQuery}&pageSize=201",
+            $"{destinationQuery}&pageSize=abc",
+            $"{destinationQuery}&sort=unknown",
         ];
         foreach (var query in invalidQueries)
         {
@@ -448,9 +449,9 @@ public sealed class JobApiIntegrationTests(PostgresContainerFixture fixture)
         Assert.True(expectedStatus == response.StatusCode, $"Expected {(int)expectedStatus}, got {(int)response.StatusCode}: {text}");
         using var document = JsonDocument.Parse(text);
         var root = document.RootElement;
-        Assert.Equal(expectedErrorCode, root.GetProperty("errorCode").GetString());
-        Assert.True(root.TryGetProperty("errorMessage", out _));
-        Assert.Equal(JsonValueKind.Array, root.GetProperty("errors").ValueKind);
+        Assert.Equal(expectedErrorCode, root.GetProperty("code").GetString());
+        Assert.True(root.TryGetProperty("message", out _));
+        Assert.Equal(JsonValueKind.Array, root.GetProperty("details").ValueKind);
     }
 
     private sealed record SeededJobs(

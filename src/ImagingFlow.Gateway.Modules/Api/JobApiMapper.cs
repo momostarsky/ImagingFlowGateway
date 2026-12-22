@@ -12,43 +12,14 @@ public static class JobApiMapper
     /// <summary>未配置认证主体时使用的默认操作者。</summary>
     public const string DefaultActor = "API";
 
-    /// <summary>解析任务列表查询参数（查询字符串形式），非法参数返回错误列表。</summary>
-    public static bool TryParseListQuery(
-        string? status,
-        string? destinationId,
-        string? objectId,
-        string? limit,
-        string? offset,
-        out TransferJobQuery? query,
-        out IReadOnlyList<string> errors)
-    {
-        var parseErrors = new List<string>();
-        var parsedLimit = ParseOptionalInt(limit, "limit", parseErrors);
-        var parsedOffset = ParseOptionalInt(offset, "offset", parseErrors);
-        if (parseErrors.Count > 0)
-        {
-            query = null;
-            errors = parseErrors;
-            return false;
-        }
-
-        return TryParseListQuery(
-            status,
-            destinationId,
-            objectId,
-            parsedLimit,
-            parsedOffset,
-            out query,
-            out errors);
-    }
-
     /// <summary>解析任务列表查询参数，非法参数返回错误列表。</summary>
     public static bool TryParseListQuery(
         string? status,
         string? destinationId,
         string? objectId,
-        int? limit,
-        int? offset,
+        string? page,
+        string? pageSize,
+        string? sort,
         out TransferJobQuery? query,
         out IReadOnlyList<string> errors)
     {
@@ -58,20 +29,25 @@ public static class JobApiMapper
         var parsedStatus = ParseStatus(status, validationErrors);
         var parsedDestinationId = ParseGuid(destinationId, "destinationId", validationErrors);
         var parsedObjectId = ParseGuid(objectId, "objectId", validationErrors);
-        var parsedLimit = limit ?? TransferJobOperationLimits.DefaultListLimit;
-        if (parsedLimit is < 1 or > TransferJobOperationLimits.MaxListLimit)
+        var valid = Pagination.TryParse(page, pageSize, validationErrors, out var parsedPage, out var parsedPageSize);
+        var sortValid = Pagination.TryParseSort(
+            sort,
+            TransferJobSortField.CreatedAt,
+            defaultDescending: true,
+            out var sortField,
+            out var sortDescending,
+            out var sortError);
+        if (!sortValid)
         {
-            validationErrors.Add(
-                $"limit must be between 1 and {TransferJobOperationLimits.MaxListLimit}.");
-        }
-
-        var parsedOffset = offset ?? 0;
-        if (parsedOffset < 0)
-        {
-            validationErrors.Add("offset must be greater than or equal to 0.");
+            validationErrors.Add(sortError!);
         }
 
         if (validationErrors.Count > 0)
+        {
+            valid = false;
+        }
+
+        if (!valid)
         {
             errors = validationErrors;
             return false;
@@ -81,8 +57,10 @@ public static class JobApiMapper
             parsedStatus,
             parsedDestinationId,
             parsedObjectId,
-            parsedLimit,
-            parsedOffset);
+            parsedPageSize,
+            (parsedPage - 1) * parsedPageSize,
+            sortField,
+            sortDescending);
         errors = [];
         return true;
     }
@@ -96,15 +74,18 @@ public static class JobApiMapper
             : TransferJobActorNormalizer.Normalize(name);
     }
 
-    public static JobListResponse ToListResponse(TransferJobQueryResult result, int limit, int offset)
+    public static PagedResponse<JobListItemResponse> ToPagedResponse(
+        TransferJobQueryResult result,
+        TransferJobQuery query)
     {
         ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(query);
 
-        return new JobListResponse(
+        return ApiResults.PagedFromOffset(
             result.Items.Select(ToListItemResponse).ToArray(),
-            result.TotalCount,
-            limit,
-            offset);
+            query.Limit,
+            query.Offset,
+            result.TotalCount);
     }
 
     public static JobListItemResponse ToListItemResponse(TransferJobListItem item)
@@ -188,30 +169,10 @@ public static class JobApiMapper
     {
         ArgumentNullException.ThrowIfNull(result);
 
-        return new ApiErrorResponse(
+        return ApiResults.Error(
             result.ErrorCode ?? TransferJobOperationErrorCodes.NotFound,
             result.Message ?? "The transfer job operation failed.",
             []);
-    }
-
-    private static int? ParseOptionalInt(string? value, string name, List<string> errors)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
-
-        if (int.TryParse(
-            value.Trim(),
-            System.Globalization.NumberStyles.Integer,
-            System.Globalization.CultureInfo.InvariantCulture,
-            out var parsed))
-        {
-            return parsed;
-        }
-
-        errors.Add($"{name} must be an integer.");
-        return null;
     }
 
     private static TransferJobStatus? ParseStatus(string? value, List<string> errors)

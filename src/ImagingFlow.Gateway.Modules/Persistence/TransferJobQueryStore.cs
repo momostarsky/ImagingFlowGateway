@@ -48,9 +48,28 @@ public sealed class TransferJobQueryStore : ITransferJobQueryService
         }
 
         var totalCount = await filtered.CountAsync(cancellationToken).ConfigureAwait(false);
-        var jobs = await filtered
-            .OrderByDescending(job => job.CreatedAt)
-            .ThenByDescending(job => job.Id)
+        var ordered = (query.SortField, query.SortDescending) switch
+        {
+            (TransferJobSortField.StatusChangedAt, true) => filtered
+                .OrderByDescending(job => job.StatusChangedAt)
+                .ThenByDescending(job => job.Id),
+            (TransferJobSortField.StatusChangedAt, false) => filtered
+                .OrderBy(job => job.StatusChangedAt)
+                .ThenBy(job => job.Id),
+            (TransferJobSortField.Id, true) => filtered
+                .OrderByDescending(job => job.Id)
+                .ThenByDescending(job => job.CreatedAt),
+            (TransferJobSortField.Id, false) => filtered
+                .OrderBy(job => job.Id)
+                .ThenBy(job => job.CreatedAt),
+            (_, true) => filtered
+                .OrderByDescending(job => job.CreatedAt)
+                .ThenByDescending(job => job.Id),
+            _ => filtered
+                .OrderBy(job => job.CreatedAt)
+                .ThenBy(job => job.Id),
+        };
+        var jobs = await ordered
             .Skip(query.Offset)
             .Take(query.Limit)
             .ToListAsync(cancellationToken)

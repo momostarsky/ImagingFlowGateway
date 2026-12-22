@@ -3,15 +3,6 @@ using ImagingFlow.Gateway.Core.Contracts;
 namespace ImagingFlow.Gateway.Api;
 
 /// <summary>
-/// 任务列表响应。
-/// </summary>
-public sealed record JobListResponse(
-    IReadOnlyList<JobListItemResponse> Items,
-    int Total,
-    int Limit,
-    int Offset);
-
-/// <summary>
 /// 任务列表项响应。
 /// </summary>
 public sealed record JobListItemResponse(
@@ -95,10 +86,3 @@ public sealed record JobDetailsResponse(
 public sealed record JobOperationResponse(
     string Outcome,
     JobDetailsResponse Job);
-
-/// <summary>
-/// 解析后的任务列表查询参数。
-/// </summary>
-public sealed record JobListQueryInput(
-    TransferJobQuery Query,
-    IReadOnlyList<string> Errors);

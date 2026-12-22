@@ -103,15 +103,15 @@ C-STORE 接收
 
 ```json
 {
-  "errorCode": "ROUTE_PRIORITY_CONFLICT",
-  "errorMessage": "The route priority is already used by another rule.",
-  "errors": []
+  "code": "ROUTE_PRIORITY_CONFLICT",
+  "message": "The route priority is already used by another rule.",
+  "details": []
 }
 ```
 
 | 方法与路径 | 请求体 | 成功响应 | 失败 |
 |---|---|---|---|
-| `GET /api/v1/routes` | — | `200` 规则数组（按 `priority`、`id` 排序） | — |
+| `GET /api/v1/routes` | — | `200` 分页对象 `{items,page,pageSize,total}`（支持 `page`/`pageSize`/`sort`，默认按 `priority` 升序） | `400 QUERY_INVALID` |
 | `GET /api/v1/routes/{id:guid}` | — | `200` 单条规则 | `404 ROUTE_NOT_FOUND` |
 | `POST /api/v1/routes` | `priority`、`conditions`、`destinationIds`、`enabled`（可选，默认 `true`） | `201` + `Location: /api/v1/routes/{id}` | `400 VALIDATION_FAILED`、`409 ROUTE_PRIORITY_CONFLICT`、`400 ROUTE_OPERATION_FAILED` |
 | `PATCH /api/v1/routes/{id:guid}` | 仅需提供要修改的字段；未提供字段保持原值 | `200` 更新后规则 | `404 ROUTE_NOT_FOUND`、`400 VALIDATION_FAILED`、`409 ROUTE_PRIORITY_CONFLICT`、`400 ROUTE_OPERATION_FAILED` |
@@ -149,11 +149,11 @@ curl -sS -X PATCH http://127.0.0.1:5080/api/v1/routes/<rule-id> \
 
 ## 7. 对象查询 API
 
-- `GET /api/v1/objects`：分页列出接收对象，按接收时间倒序、同一时间按 `id` 倒序稳定排序。
+- `GET /api/v1/objects`：分页列出接收对象，默认按接收时间倒序、同一时间按 `id` 倒序稳定排序。
   - `routingStatus`：可选，`Pending`/`Routed`/`NoRoute`，忽略大小写；
-  - `limit`：默认 50，范围 1–200；`offset`：默认 0，必须 `>= 0`；
+  - `page`：默认 1；`pageSize`：默认 50，范围 1–200；`sort`：`receivedAt`（默认 desc）、`id`、`sizeBytes`，格式 `field[:asc|desc]`；
   - 参数非法返回 `400 OBJECT_QUERY_INVALID`；
-  - 响应：`{"items":[...],"total":N,"limit":50,"offset":0}`。
+  - 响应：`{"items":[...],"page":1,"pageSize":50,"total":N}`。
 - `GET /api/v1/objects/{id:guid}`：返回 `ObjectSummaryResponse`，不存在返回 `404 OBJECT_NOT_FOUND`。
 
 对象摘要字段：`id`、`sopInstanceUid`、`sopClassUid`、`studyUid`、`seriesUid`、`modality`、`sizeBytes`、`sha256`、`sourceAeTitle`、`receivedAt`、`routingStatus`、`routeRuleId`、`localStorageStatus`、`archiveStatus`、`jobCount`。
@@ -162,7 +162,7 @@ curl -sS -X PATCH http://127.0.0.1:5080/api/v1/routes/<rule-id> \
 
 ```bash
 # 查看全部 NoRoute 对象
-curl -sS 'http://127.0.0.1:5080/api/v1/objects?routingStatus=NoRoute&limit=50&offset=0'
+curl -sS 'http://127.0.0.1:5080/api/v1/objects?routingStatus=NoRoute&page=1&pageSize=50'
 
 # 查看单个对象及其任务数/路由状态
 curl -sS http://127.0.0.1:5080/api/v1/objects/<object-id>

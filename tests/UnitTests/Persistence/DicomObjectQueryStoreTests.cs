@@ -60,6 +60,56 @@ public sealed class DicomObjectQueryStoreTests
     }
 
     [Fact]
+    public async Task QueryAsync_SupportsSortFieldsAndDirections()
+    {
+        await using var database = new CStorePersistenceTests.InMemoryGatewayDatabase();
+        var lowId = new Guid("00000000-0000-0000-0000-000000000001");
+        var midId = new Guid("00000000-0000-0000-0000-000000000002");
+        var highId = new Guid("00000000-0000-0000-0000-000000000003");
+        await SeedObjectAsync(database, lowId, BaseTime.AddMinutes(1), RoutingStatus.Routed, Guid.NewGuid());
+        await SeedObjectAsync(database, midId, BaseTime.AddMinutes(3), RoutingStatus.Routed, Guid.NewGuid());
+        await SeedObjectAsync(database, highId, BaseTime.AddMinutes(2), RoutingStatus.Routed, Guid.NewGuid());
+        await using (var context = database.CreateDbContext())
+        {
+            var sizes = new Dictionary<Guid, long> { [lowId] = 300, [midId] = 100, [highId] = 200 };
+            foreach (var item in context.DicomObjects.Where(entry => sizes.Keys.Contains(entry.Id)))
+            {
+                item.Size = sizes[item.Id];
+            }
+
+            await context.SaveChangesAsync();
+        }
+
+        var store = new DicomObjectQueryStore(database);
+
+        var byTimeAscending = await store.QueryAsync(
+            new DicomObjectQuery(null, 50, 0, DicomObjectSortField.ReceivedAt, SortDescending: false),
+            CancellationToken.None);
+        Assert.Equal([lowId, highId, midId], byTimeAscending.Items.Select(item => item.Id));
+
+        var bySizeAscending = await store.QueryAsync(
+            new DicomObjectQuery(null, 2, 1, DicomObjectSortField.SizeBytes, SortDescending: false),
+            CancellationToken.None);
+        Assert.Equal(3, bySizeAscending.Total);
+        Assert.Equal([highId, lowId], bySizeAscending.Items.Select(item => item.Id));
+
+        var bySizeDescending = await store.QueryAsync(
+            new DicomObjectQuery(null, 50, 0, DicomObjectSortField.SizeBytes, SortDescending: true),
+            CancellationToken.None);
+        Assert.Equal([lowId, highId, midId], bySizeDescending.Items.Select(item => item.Id));
+
+        var byIdAscending = await store.QueryAsync(
+            new DicomObjectQuery(null, 50, 0, DicomObjectSortField.Id, SortDescending: false),
+            CancellationToken.None);
+        Assert.Equal([lowId, midId, highId], byIdAscending.Items.Select(item => item.Id));
+
+        var byIdDescending = await store.QueryAsync(
+            new DicomObjectQuery(null, 50, 0, DicomObjectSortField.Id, SortDescending: true),
+            CancellationToken.None);
+        Assert.Equal([highId, midId, lowId], byIdDescending.Items.Select(item => item.Id));
+    }
+
+    [Fact]
     public async Task QueryAsync_IncludesStorageStateAndJobCountInSummary()
     {
         await using var database = new CStorePersistenceTests.InMemoryGatewayDatabase();

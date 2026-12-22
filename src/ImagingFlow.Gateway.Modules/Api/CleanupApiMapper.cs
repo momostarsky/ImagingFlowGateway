@@ -43,18 +43,51 @@ public static class CleanupApiMapper
             candidates);
     }
 
-    public static bool TryParseJobsLimit(int? limit, out int parsedLimit, out List<string> errors)
+    public static PagedResponse<CleanupJobResponse> ToPagedResponse(
+        CleanupJobQueryResult result,
+        CleanupJobQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(query);
+        return ApiResults.PagedFromOffset(
+            result.Items.Select(ToJobResponse).ToArray(),
+            query.Limit,
+            query.Offset,
+            result.Total);
+    }
+
+    public static bool TryParseJobsQuery(
+        string? page,
+        string? pageSize,
+        string? sort,
+        out CleanupJobQuery? query,
+        out List<string> errors)
     {
         errors = [];
-        var requested = limit ?? CleanupApiLimits.DefaultLimit;
-        if (requested <= 0)
+        var valid = Pagination.TryParse(page, pageSize, errors, out var parsedPage, out var parsedPageSize);
+        if (!Pagination.TryParseSort(
+            sort,
+            CleanupJobSortField.StartedAt,
+            defaultDescending: true,
+            out var sortField,
+            out var sortDescending,
+            out var sortError))
         {
-            errors.Add("limit must be greater than 0.");
-            parsedLimit = CleanupApiLimits.DefaultLimit;
-            return false;
+            errors.Add(sortError!);
         }
 
-        parsedLimit = Math.Min(requested, CleanupApiLimits.MaxLimit);
-        return true;
+        if (errors.Count > 0)
+        {
+            valid = false;
+        }
+
+        query = valid
+            ? new CleanupJobQuery(
+                parsedPageSize,
+                (parsedPage - 1) * parsedPageSize,
+                sortField,
+                sortDescending)
+            : null;
+        return valid;
     }
 }

@@ -190,6 +190,11 @@ public sealed class CleanupDryRunServiceTests
 
         public Task<IReadOnlyList<CleanupJobRecord>> ListRecentAsync(int limit, CancellationToken cancellationToken)
             => Task.FromResult<IReadOnlyList<CleanupJobRecord>>([]);
+
+        public Task<CleanupJobQueryResult> QueryAsync(
+            CleanupJobQuery query,
+            CancellationToken cancellationToken)
+            => Task.FromResult(new CleanupJobQueryResult([], 0));
     }
 
     private sealed class FakeEventWriter : IStorageProtectionEventWriter

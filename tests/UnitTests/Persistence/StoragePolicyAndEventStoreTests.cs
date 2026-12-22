@@ -171,7 +171,7 @@ public sealed class StoragePolicyAndEventStoreTests
     }
 
     [Fact]
-    public async Task StorageProtectionEventStore_QueriesFiltersOrdersAndClampsLimit()
+    public async Task StorageProtectionEventStore_QueriesFiltersOrdersAndPages()
     {
         var factory = CreateFactory();
         var baseTime = new DateTimeOffset(2026, 12, 22, 0, 0, 0, TimeSpan.Zero);
@@ -191,24 +191,75 @@ public sealed class StoragePolicyAndEventStoreTests
         var all = await store.QueryAsync(
             new StorageProtectionEventQuery(null, null, null, StorageEventQueryLimits.DefaultLimit),
             CancellationToken.None);
-        Assert.Equal(5, all.Count);
-        Assert.Equal("STATE_NEW", all[0].ReasonCode);
-        Assert.NotNull(all[0].Id);
+        Assert.Equal(5, all.Total);
+        Assert.Equal(5, all.Items.Count);
+        Assert.Equal("STATE_NEW", all.Items[0].ReasonCode);
+        Assert.NotNull(all.Items[0].Id);
 
         var filteredByType = await store.QueryAsync(
             new StorageProtectionEventQuery(null, null, StorageProtectionEventType.CapacityRejected, 10),
             CancellationToken.None);
-        Assert.Equal(["CAP_B", "CAP_A"], filteredByType.Select(item => item.ReasonCode!).ToArray());
+        Assert.Equal(2, filteredByType.Total);
+        Assert.Equal(["CAP_B", "CAP_A"], filteredByType.Items.Select(item => item.ReasonCode!).ToArray());
 
         var ranged = await store.QueryAsync(
             new StorageProtectionEventQuery(baseTime.AddMinutes(1), baseTime.AddMinutes(15), null, 10),
             CancellationToken.None);
-        Assert.Equal(["ABORT_C", "CAP_B"], ranged.Select(item => item.ReasonCode!).ToArray());
+        Assert.Equal(2, ranged.Total);
+        Assert.Equal(["ABORT_C", "CAP_B"], ranged.Items.Select(item => item.ReasonCode!).ToArray());
 
-        var clamped = await store.QueryAsync(
-            new StorageProtectionEventQuery(null, null, null, int.MaxValue),
+        var ascending = await store.QueryAsync(
+            new StorageProtectionEventQuery(
+                null,
+                null,
+                null,
+                Limit: 2,
+                Offset: 1,
+                StorageProtectionEventSortField.OccurredAt,
+                SortDescending: false),
             CancellationToken.None);
-        Assert.Equal(5, clamped.Count);
+        Assert.Equal(5, ascending.Total);
+        Assert.Equal(["CAP_A", "CAP_B"], ascending.Items.Select(item => item.ReasonCode!).ToArray());
+
+        var byEventType = await store.QueryAsync(
+            new StorageProtectionEventQuery(
+                null,
+                null,
+                null,
+                Limit: 10,
+                Offset: 0,
+                StorageProtectionEventSortField.EventType,
+                SortDescending: false),
+            CancellationToken.None);
+        Assert.Equal(
+            [
+                StorageProtectionEventType.StateChanged,
+                StorageProtectionEventType.StateChanged,
+                StorageProtectionEventType.CapacityRejected,
+                StorageProtectionEventType.CapacityRejected,
+                StorageProtectionEventType.ReceiveAborted,
+            ],
+            byEventType.Items.Select(item => item.EventType).ToArray());
+
+        var empty = await store.QueryAsync(
+            new StorageProtectionEventQuery(
+                baseTime.AddDays(1),
+                null,
+                null,
+                StorageEventQueryLimits.DefaultLimit),
+            CancellationToken.None);
+        Assert.Equal(0, empty.Total);
+        Assert.Empty(empty.Items);
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => store.QueryAsync(
+            new StorageProtectionEventQuery(null, null, null, 0),
+            CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => store.QueryAsync(
+            new StorageProtectionEventQuery(null, null, null, StorageEventQueryLimits.MaxLimit + 1),
+            CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => store.QueryAsync(
+            new StorageProtectionEventQuery(null, null, null, 10, Offset: -1),
+            CancellationToken.None));
 
         var latestRejection = await store.GetLatestRejectionAsync(CancellationToken.None);
         Assert.NotNull(latestRejection);

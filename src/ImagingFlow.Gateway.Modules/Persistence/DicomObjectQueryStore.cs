@@ -38,9 +38,28 @@ public sealed class DicomObjectQueryStore : IDicomObjectQueryService
         }
 
         var totalCount = await filtered.CountAsync(cancellationToken).ConfigureAwait(false);
-        var objects = await filtered
-            .OrderByDescending(item => item.ReceivedAt)
-            .ThenByDescending(item => item.Id)
+        var ordered = (query.SortField, query.SortDescending) switch
+        {
+            (DicomObjectSortField.Id, true) => filtered
+                .OrderByDescending(item => item.Id)
+                .ThenByDescending(item => item.ReceivedAt),
+            (DicomObjectSortField.Id, false) => filtered
+                .OrderBy(item => item.Id)
+                .ThenBy(item => item.ReceivedAt),
+            (DicomObjectSortField.SizeBytes, true) => filtered
+                .OrderByDescending(item => item.Size)
+                .ThenByDescending(item => item.Id),
+            (DicomObjectSortField.SizeBytes, false) => filtered
+                .OrderBy(item => item.Size)
+                .ThenBy(item => item.Id),
+            (_, true) => filtered
+                .OrderByDescending(item => item.ReceivedAt)
+                .ThenByDescending(item => item.Id),
+            _ => filtered
+                .OrderBy(item => item.ReceivedAt)
+                .ThenBy(item => item.Id),
+        };
+        var objects = await ordered
             .Skip(query.Offset)
             .Take(query.Limit)
             .ToListAsync(cancellationToken)

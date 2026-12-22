@@ -12,7 +12,7 @@ public sealed class JobApiMapperTests
     [Fact]
     public void TryParseListQuery_DefaultsAndParsesFilters()
     {
-        var ok = JobApiMapper.TryParseListQuery(null, null, null, (int?)null, (int?)null, out var query, out var errors);
+        var ok = JobApiMapper.TryParseListQuery(null, null, null, null, null, null, out var query, out var errors);
 
         Assert.True(ok);
         Assert.Empty(errors);
@@ -22,6 +22,8 @@ public sealed class JobApiMapperTests
         Assert.Null(query.ObjectId);
         Assert.Equal(TransferJobOperationLimits.DefaultListLimit, query.Limit);
         Assert.Equal(0, query.Offset);
+        Assert.Equal(TransferJobSortField.CreatedAt, query.SortField);
+        Assert.True(query.SortDescending);
 
         var destinationId = Guid.NewGuid();
         var objectId = Guid.NewGuid();
@@ -29,8 +31,9 @@ public sealed class JobApiMapperTests
             "retrywait",
             destinationId.ToString(),
             objectId.ToString(),
-            25,
-            10,
+            "2",
+            "25",
+            "statusChangedAt:asc",
             out var filteredQuery,
             out var filteredErrors);
 
@@ -40,59 +43,40 @@ public sealed class JobApiMapperTests
         Assert.Equal(destinationId, filteredQuery.DestinationId);
         Assert.Equal(objectId, filteredQuery.ObjectId);
         Assert.Equal(25, filteredQuery.Limit);
-        Assert.Equal(10, filteredQuery.Offset);
+        Assert.Equal(25, filteredQuery.Offset);
+        Assert.Equal(TransferJobSortField.StatusChangedAt, filteredQuery.SortField);
+        Assert.False(filteredQuery.SortDescending);
     }
 
     [Theory]
-    [InlineData("not-a-status", null, null, null, null)]
-    [InlineData("1", null, null, null, null)]
-    [InlineData(null, "bad-guid", null, null, null)]
-    [InlineData(null, "00000000-0000-0000-0000-000000000000", null, null, null)]
-    [InlineData(null, null, "bad-guid", null, null)]
-    [InlineData(null, null, null, 0, null)]
-    [InlineData(null, null, null, 201, null)]
-    [InlineData(null, null, null, null, -1)]
+    [InlineData("not-a-status", null, null, null, null, null)]
+    [InlineData("1", null, null, null, null, null)]
+    [InlineData(null, "bad-guid", null, null, null, null)]
+    [InlineData(null, "00000000-0000-0000-0000-000000000000", null, null, null, null)]
+    [InlineData(null, null, "bad-guid", null, null, null)]
+    [InlineData(null, null, null, "0", null, null)]
+    [InlineData(null, null, null, null, "0", null)]
+    [InlineData(null, null, null, null, "201", null)]
+    [InlineData(null, null, null, null, "abc", null)]
+    [InlineData(null, null, null, null, null, "unknown")]
+    [InlineData(null, null, null, null, null, "createdAt:sideways")]
     public void TryParseListQuery_ReturnsErrors_ForInvalidParameters(
         string? status,
         string? destinationId,
         string? objectId,
-        int? limit,
-        int? offset)
+        string? page,
+        string? pageSize,
+        string? sort)
     {
-        var ok = JobApiMapper.TryParseListQuery(status, destinationId, objectId, limit, offset, out var query, out var errors);
-
-        Assert.False(ok);
-        Assert.Null(query);
-        Assert.NotEmpty(errors);
-    }
-
-    [Fact]
-    public void TryParseListQuery_StringOverload_ParsesPaginationAndDefaults()
-    {
-        var ok = JobApiMapper.TryParseListQuery("retrywait", null, null, "25", "10", out var query, out var errors);
-
-        Assert.True(ok);
-        Assert.Empty(errors);
-        Assert.NotNull(query);
-        Assert.Equal(TransferJobStatus.RetryWait, query!.Status);
-        Assert.Equal(25, query.Limit);
-        Assert.Equal(10, query.Offset);
-
-        var defaults = JobApiMapper.TryParseListQuery(null, null, null, " ", null, out var defaultQuery, out var defaultErrors);
-        Assert.True(defaults);
-        Assert.Empty(defaultErrors);
-        Assert.Equal(TransferJobOperationLimits.DefaultListLimit, defaultQuery!.Limit);
-        Assert.Equal(0, defaultQuery.Offset);
-    }
-
-    [Theory]
-    [InlineData("abc", null)]
-    [InlineData(null, "abc")]
-    [InlineData("0", null)]
-    [InlineData(null, "-1")]
-    public void TryParseListQuery_StringOverload_RejectsInvalidPagination(string? limit, string? offset)
-    {
-        var ok = JobApiMapper.TryParseListQuery(null, null, null, limit, offset, out var query, out var errors);
+        var ok = JobApiMapper.TryParseListQuery(
+            status,
+            destinationId,
+            objectId,
+            page,
+            pageSize,
+            sort,
+            out var query,
+            out var errors);
 
         Assert.False(ok);
         Assert.Null(query);
@@ -118,7 +102,7 @@ public sealed class JobApiMapperTests
     }
 
     [Fact]
-    public void ToListResponse_MapsItemsAndPaginationFields()
+    public void ToPagedResponse_MapsItemsAndPaginationFields()
     {
         var item = new TransferJobListItem(
             Guid.NewGuid(),
@@ -132,12 +116,13 @@ public sealed class JobApiMapperTests
             true,
             Now,
             Now.AddMinutes(-5));
+        var query = new TransferJobQuery(null, null, null, 10, 20);
 
-        var response = JobApiMapper.ToListResponse(new TransferJobQueryResult([item], 7), 10, 20);
+        var response = JobApiMapper.ToPagedResponse(new TransferJobQueryResult([item], 7), query);
 
         Assert.Equal(7, response.Total);
-        Assert.Equal(10, response.Limit);
-        Assert.Equal(20, response.Offset);
+        Assert.Equal(3, response.Page);
+        Assert.Equal(10, response.PageSize);
         var mapped = Assert.Single(response.Items);
         Assert.Equal(item.Id, mapped.Id);
         Assert.Equal(item.ObjectId, mapped.ObjectId);
@@ -150,6 +135,8 @@ public sealed class JobApiMapperTests
         Assert.True(mapped.Paused);
         Assert.Equal(Now, mapped.StatusChangedAt);
         Assert.Equal(Now.AddMinutes(-5), mapped.CreatedAt);
+        Assert.Throws<ArgumentNullException>(() => JobApiMapper.ToPagedResponse(null!, query));
+        Assert.Throws<ArgumentNullException>(() => JobApiMapper.ToPagedResponse(new TransferJobQueryResult([], 0), null!));
     }
 
     [Fact]
@@ -290,8 +277,8 @@ public sealed class JobApiMapperTests
             "job is in an invalid state",
             null));
 
-        Assert.Equal(TransferJobOperationErrorCodes.InvalidState, error.ErrorCode);
-        Assert.Equal("job is in an invalid state", error.ErrorMessage);
-        Assert.Empty(error.Errors);
+        Assert.Equal(TransferJobOperationErrorCodes.InvalidState, error.Code);
+        Assert.Equal("job is in an invalid state", error.Message);
+        Assert.Empty(error.Details);
     }
 }

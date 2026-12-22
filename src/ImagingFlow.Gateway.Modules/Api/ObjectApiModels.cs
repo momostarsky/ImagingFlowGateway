@@ -29,12 +29,3 @@ public sealed record ObjectSummaryResponse(
     string? LocalStorageStatus,
     string? ArchiveStatus,
     int JobCount);
-
-/// <summary>
-/// Paginated received object list response.
-/// </summary>
-public sealed record ObjectListResponse(
-    IReadOnlyList<ObjectSummaryResponse> Items,
-    int Total,
-    int Limit,
-    int Offset);

@@ -66,15 +66,29 @@ public static class StorageEventQueryLimits
     public const int MaxLimit = 200;
 }
 
+public enum StorageProtectionEventSortField
+{
+    OccurredAt,
+    Id,
+    EventType,
+}
+
 public sealed record StorageProtectionEventQuery(
     DateTimeOffset? From,
     DateTimeOffset? To,
     StorageProtectionEventType? EventType,
-    int Limit);
+    int Limit,
+    int Offset = 0,
+    StorageProtectionEventSortField SortField = StorageProtectionEventSortField.OccurredAt,
+    bool SortDescending = true);
+
+public sealed record StorageProtectionEventQueryResult(
+    IReadOnlyList<StorageProtectionEventEntry> Items,
+    int Total);
 
 public interface IStorageProtectionEventQueryStore
 {
-    Task<IReadOnlyList<StorageProtectionEventEntry>> QueryAsync(
+    Task<StorageProtectionEventQueryResult> QueryAsync(
         StorageProtectionEventQuery query,
         CancellationToken cancellationToken);
 

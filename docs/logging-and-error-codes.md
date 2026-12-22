@@ -192,7 +192,7 @@
 | `NO_RESPONSE` | Dicom SCU | 未收到 C-ECHO 响应 | 是 | 返回失败 |
 | `C_ECHO_{StatusCode:X4}` | Dicom SCU | 目标返回非成功 DICOM 状态码，如 `C_ECHO_0110` | 否 | 返回失败 |
 
-C-ECHO 超时复用 `Dicom:DeliveryRequestTimeoutSeconds`（连接、Association 请求/释放与请求超时统一使用该值）。`POST /api/v1/nodes/{id}/echo` 成功返回 200 与 `NodeEchoResponse`；节点不存在返回 404 `NODE_NOT_FOUND`；节点为本地/禁用/缺少 Host 或 Port 返回 400 `VALIDATION_FAILED`；C-ECHO 失败返回 502 与 `ApiErrorResponse`（`ErrorCode` 为上述错误码）。
+C-ECHO 超时复用 `Dicom:DeliveryRequestTimeoutSeconds`（连接、Association 请求/释放与请求超时统一使用该值）。`POST /api/v1/nodes/{id}/echo` 成功返回 200 与 `NodeEchoResponse`；节点不存在返回 404 `NODE_NOT_FOUND`；节点为本地/禁用/缺少 Host 或 Port 返回 400 `VALIDATION_FAILED`；C-ECHO 失败返回 502 与统一错误响应 `ApiErrorResponse`（`code` 为上述错误码，`message`/`details` 格式见 2.3.7）。
 
 ### 2.3.2 任务状态迁移（Jobs/TransferJobStateMachine 与统一迁移服务）
 
@@ -233,39 +233,40 @@ C-ECHO 超时复用 `Dicom:DeliveryRequestTimeoutSeconds`（连接、Association
 
 | 端点 | 语义 |
 |---|---|
-| `GET /api/v1/jobs` | 查询参数 `status`（仅枚举名称，忽略大小写，拒绝纯数字；非法 400 `JOB_QUERY_INVALID`）、`destinationId` / `objectId`（非空 GUID；非法 400 `JOB_QUERY_INVALID`）、`limit`（默认 50，范围 1–200，越界 400）、`offset`（默认 0，负数 400）；响应 `JobListResponse`（`items`、`total`、`limit`、`offset`） |
+| `GET /api/v1/jobs` | 查询参数 `status`（仅枚举名称，忽略大小写，拒绝纯数字；非法 400 `JOB_QUERY_INVALID`）、`destinationId` / `objectId`（非空 GUID；非法 400 `JOB_QUERY_INVALID`）、`page`（默认 1，≥1 整数）、`pageSize`（默认 50，1–200 整数）、`sort`（`createdAt` 默认 desc、`statusChangedAt`、`id`，格式 `field[:asc|desc]`）；非法分页或排序 400 `JOB_QUERY_INVALID`；响应分页对象 `{ items, page, pageSize, total }` |
 | `GET /api/v1/jobs/{id}` | 返回 `JobDetailsResponse`（含 `dicomObject`、`destination`、`routing{routeRuleId, routeSnapshotHash}`、`paused`、按 `startedAt` 升序的 `attemptHistory`）；不存在 404 `JOB_NOT_FOUND` |
 | `POST /api/v1/jobs/{id}/retry` | 仅 `Failed`/`DeadLetter` → `Pending`、`Unknown` → `RetryWait`，理由 `MANUAL_RETRY`，清空 `NextRetryAt`，不立即新增 `transfer_attempt` 也不递增 `attempts`；后续实际投递生成新尝试记录；其他状态 409 `JOB_INVALID_STATE`；写入审计 `TRANSFER_JOB_RETRIED` |
 | `POST /api/v1/jobs/{id}/cancel` | 仅 `Pending`/`RetryWait` → `Cancelled`，理由 `MANUAL_CANCEL`；成功或幂等后清理暂停键并返回最新详情；其他状态 409 `JOB_INVALID_STATE`；写入审计 `TRANSFER_JOB_CANCELLED` |
 | `POST /api/v1/jobs/{id}/pause` | 仅 `Pending`/`RetryWait` 可暂停（写 `system_setting` 键 `transfer_job.paused:{id:D}`，不改状态）；重复暂停幂等返回 `Outcome=Idempotent` 不重复审计；写入审计 `TRANSFER_JOB_PAUSED` |
 | `POST /api/v1/jobs/{id}/resume` | 仅 `Pending`/`RetryWait` 可恢复（删除暂停键）；未暂停时幂等返回 `Outcome=Idempotent` 不重复审计；写入审计 `TRANSFER_JOB_RESUMED` |
 
-- 操作成功或幂等返回 200 `JobOperationResponse`（`{outcome: "Success"|"Idempotent", job: JobDetailsResponse}`）；任务不存在返回 404 `JOB_NOT_FOUND`；`JOB_INVALID_STATE` 与并发冲突 `JOB_OPERATION_CONFLICT` 返回 409；错误响应为 `ApiErrorResponse`（`errorCode`/`errorMessage`/`errors`）。
+- 操作成功或幂等返回 200 `JobOperationResponse`（`{outcome: "Success"|"Idempotent", job: JobDetailsResponse}`）；任务不存在返回 404 `JOB_NOT_FOUND`；`JOB_INVALID_STATE` 与并发冲突 `JOB_OPERATION_CONFLICT` 返回 409；错误响应为统一错误体 `ApiErrorResponse`（`{ code, message, details }`，见 2.3.7）。
 - 审计操作者来自当前请求主体名称（`HttpContext.User.Identity?.Name`），空白时回退 `API`，否则去除首尾空白并截断至 200 字符；空操作者抛出 `ArgumentException`。
 - 暂停/恢复审计动作：`TRANSFER_JOB_PAUSED`、`TRANSFER_JOB_RESUMED`，Resource 为 `transfer_job:{JobId}`，Outcome 为 `Success`。
 
-### 2.3.5 路由规则与对象查询 API（M3-T5）
+### 2.3.5 路由规则与对象查询 API（M3-T5 / M4-T2）
 
 路由规则 API（`/api/v1/routes`）：
 
 | 端点 | 语义 |
 |---|---|
-| `GET /api/v1/routes` | 返回路由规则数组（按 `Priority`、`Id` 排序） |
+| `GET /api/v1/routes` | 查询参数 `page`（默认 1）、`pageSize`（默认 50，1–200）、`sort`（`priority` 默认 asc、`id`）；非法参数 400 `QUERY_INVALID`；响应分页对象 `{ items, page, pageSize, total }` |
 | `GET /api/v1/routes/{id}` | 返回单条规则；不存在 404 `ROUTE_NOT_FOUND` |
 | `POST /api/v1/routes` | 创建规则（`priority`、`conditions`、`destinationIds`、`enabled` 默认 true）；成功 201 并带 `Location`；校验失败 400 `VALIDATION_FAILED`；优先级被其他规则占用 409 `ROUTE_PRIORITY_CONFLICT` |
 | `PATCH /api/v1/routes/{id}` | 部分更新（未提供字段保持原值）；成功 200；不存在 404 `ROUTE_NOT_FOUND`；校验失败 400 `VALIDATION_FAILED`；优先级冲突 409 `ROUTE_PRIORITY_CONFLICT` |
 | `DELETE /api/v1/routes/{id}` | 成功 204；不存在 404 `ROUTE_NOT_FOUND` |
 
 规则校验：`priority >= 0`；`destinationIds` 非空、不含空 GUID 并去重；`conditions` 必须为合法 JSON 对象且只含条件白名单字段（类型正确、非空对象、`default: true` 不可与其它条件混用）；优先级全局唯一。兜底错误码 `ROUTE_OPERATION_FAILED`（400）。
+节点列表 `GET /api/v1/nodes` 同样使用 `page`/`pageSize`/`sort`（`name` 默认 asc、`id`、`aeTitle`），非法参数 400 `QUERY_INVALID`，响应 `{ items, page, pageSize, total }`。
 
 对象查询 API（`/api/v1/objects`）：
 
 | 端点 | 语义 |
 |---|---|
-| `GET /api/v1/objects` | 查询参数 `routingStatus`（`Pending`/`Routed`/`NoRoute`，忽略大小写）、`limit`（默认 50，范围 1–200）、`offset`（默认 0，≥0）；非法参数 400 `OBJECT_QUERY_INVALID`；响应 `ObjectListResponse`（`items`、`total`、`limit`、`offset`，按接收时间倒序） |
+| `GET /api/v1/objects` | 查询参数 `routingStatus`（`Pending`/`Routed`/`NoRoute`，忽略大小写）、`page`（默认 1）、`pageSize`（默认 50，1–200）、`sort`（`receivedAt` 默认 desc、`id`、`sizeBytes`）；非法参数 400 `OBJECT_QUERY_INVALID`；响应分页对象 `{ items, page, pageSize, total }` |
 | `GET /api/v1/objects/{id}` | 返回 `ObjectSummaryResponse`（UID、Modality、大小、SHA-256、来源 AE、接收时间、`routingStatus`、`routeRuleId`、`localStorageStatus`、`archiveStatus`、`jobCount`）；不存在 404 `OBJECT_NOT_FOUND` |
 
-错误响应统一为 `ApiErrorResponse`（`errorCode`/`errorMessage`/`errors`）。
+错误响应统一为 `ApiErrorResponse`（`code`/`message`/`details`，见 2.3.7）。
 
 ### 2.3.6 认证、用户与令牌 API（M4-T1）
 
@@ -277,12 +278,12 @@ C-ECHO 超时复用 `Dicom:DeliveryRequestTimeoutSeconds`（连接、Association
 | `POST /login` | 匿名 | 表单认证；成功写会话 Cookie（`HttpOnly`、`SameSite=Strict`、HTTPS 时 `Secure`）并 302 重定向 `/`；失败（含禁用/锁定）返回 401；写入 `auth.login` 审计（`Success`/`Failure`） |
 | `POST /logout` | Reader | 写 `auth.logout` 审计、清除会话 Cookie 并 302 重定向 `/login` |
 | `GET /api/v1/auth/me` | Reader | 返回当前用户名、角色、认证方式（`Cookies`/`ApiKey`）、令牌 ID（API Key 时）与 `mustChangePassword` |
-| `GET /api/v1/auth/users` | Admin | 返回用户列表（不含密码哈希） |
+| `GET /api/v1/auth/users` | Admin | 返回用户分页列表（不含密码哈希）；支持 `page`/`pageSize`/`sort`（`userName` 默认 asc、`role`、`createdAt`）；非法参数 400 `AUTH_VALIDATION_FAILED` |
 | `POST /api/v1/auth/users` | Admin | 创建用户，成功 201；重复 409 `AUTH_USER_EXISTS`；非法参数 400 `AUTH_VALIDATION_FAILED`；审计 `auth.user.create` |
 | `POST /api/v1/auth/users/{userName}/role` | Admin | 修改角色；审计 `auth.user.role_change` |
 | `POST /api/v1/auth/users/{userName}/enabled` | Admin | 启用/禁用用户；审计 `auth.user.enabled_change` |
 | `POST /api/v1/auth/users/{userName}/password` | Admin | 重置密码并解除锁定；审计 `auth.user.password_reset` |
-| `GET /api/v1/auth/tokens` | Admin | 返回令牌元数据列表（不含哈希、盐与原始令牌） |
+| `GET /api/v1/auth/tokens` | Admin | 返回令牌元数据分页列表（不含哈希、盐与原始令牌）；支持 `page`/`pageSize`/`sort`（`createdAt` 默认 desc、`name`、`expiresAt`）；非法参数 400 `AUTH_VALIDATION_FAILED` |
 | `POST /api/v1/auth/tokens` | Admin | 创建令牌，成功 201 且仅此响应返回一次原始令牌 `ifg_<prefix8>_<secret64hex>`；校验失败 400 `AUTH_VALIDATION_FAILED`；审计 `auth.token.create` |
 | `DELETE /api/v1/auth/tokens/{id}` | Admin | 吊销令牌，成功或幂等 204；不存在 404 `AUTH_TOKEN_NOT_FOUND`；审计 `auth.token.revoke` |
 
@@ -291,6 +292,28 @@ C-ECHO 超时复用 `Dicom:DeliveryRequestTimeoutSeconds`（连接、Association
 - 角色与策略：`admin` 满足全部策略；`operator` 满足 Operator/Reader；`readonly` 满足 Reader；`auditor` 满足 Reader/Auditor（Auditor 策略允许 `admin`/`auditor`）。读端点要求 Reader，写/操作端点要求 Operator，用户与令牌管理要求 Admin。
 - 密码哈希格式 `PBKDF2$SHA256$iterations$saltB64$hashB64`（默认 210000 次，可配置 10000–1000000）；连续失败达到 `Auth:LockoutMaxAttempts`（默认 5）后锁定 `Auth:LockoutMinutes`（默认 15）分钟，登录失败/锁定/禁用统一返回 401 并写 `auth.login` Failure 审计。
 - 引导管理员：仅当用户表为空且配置 `Auth:BootstrapAdminUser`/`Auth:BootstrapAdminPasswordHash` 时创建，默认 `MustChangePassword=true`，审计 `auth.bootstrap`（Actor=`system`）且后续启动不重复创建。
+
+### 2.3.7 统一 API 约定（M4-T2）
+
+- 错误响应统一为 `ApiErrorResponse` JSON：`{ "code": "<错误码>", "message": "<描述>", "details": ["<字段错误>", ...] }`；`details` 为空时返回空数组；HTTP 状态码语义不变（400 参数/查询非法、401 未认证、403 越权、404 不存在、409 冲突、502 上游 DICOM 失败）。旧字段 `errorCode`/`errorMessage`/`errors` 已移除。
+- 列表端点统一分页参数：`page`（默认 1，≥1 整数）、`pageSize`（默认 50，1–200 整数）、`sort`（`field` 或 `field:asc|desc`，字段名与方向忽略大小写，省略方向默认 `asc`，字段必须属于端点白名单）；非法 `page`/`pageSize`（非整数、越界或 `page × pageSize` 溢出 `Int32`）、未知排序字段或非法方向均返回 400 与对应错误码，`pageSize` 超限不再截断为 200。
+- 列表响应统一为 `{ "items": [...], "page": 1, "pageSize": 50, "total": 123 }`，`total` 为过滤后的总条数（非当前页条数）；节点、路由、用户、令牌在内存排序分页，对象、任务、存储事件、清理任务与审计在持久化查询层排序分页。
+
+| 端点 | 过滤参数 | `sort` 白名单（默认） | 400 错误码 |
+|---|---|---|---|
+| `GET /api/v1/nodes` | — | `name`（asc）、`id`、`aeTitle` | `QUERY_INVALID` |
+| `GET /api/v1/routes` | — | `priority`（asc）、`id` | `QUERY_INVALID` |
+| `GET /api/v1/objects` | `routingStatus`（`Pending`/`Routed`/`NoRoute`，忽略大小写） | `receivedAt`（desc）、`id`、`sizeBytes` | `OBJECT_QUERY_INVALID` |
+| `GET /api/v1/jobs` | `status`（枚举名，忽略大小写，拒绝纯数字）、`destinationId`、`objectId`（GUID） | `createdAt`（desc）、`statusChangedAt`、`id` | `JOB_QUERY_INVALID` |
+| `GET /api/v1/storage/events` | `from`/`to`（ISO-8601，闭区间，`from <= to`）、`eventType` | `occurredAt`（desc）、`id`、`eventType` | `STORAGE_VALIDATION_FAILED` |
+| `GET /api/v1/cleanup/jobs` | — | `startedAt`（desc）、`id`、`status` | `STORAGE_VALIDATION_FAILED` |
+| `GET /api/v1/auth/users` | — | `userName`（asc）、`role`、`createdAt` | `AUTH_VALIDATION_FAILED` |
+| `GET /api/v1/auth/tokens` | — | `createdAt`（desc）、`name`、`expiresAt` | `AUTH_VALIDATION_FAILED` |
+| `GET /api/v1/audit-events` | `from`/`to`、`actor`、`action`、`resource`（去首尾空白后精确匹配）、`outcome`（`Success`/`Failure`/`Denied`） | `timestamp`（desc）、`id`、`actor`、`action` | `AUDIT_QUERY_INVALID` |
+
+- 审计查询端点 `GET /api/v1/audit-events`：要求策略 `GatewayPolicies.Auditor`（`admin`/`auditor` 可读，未认证 401，其他已认证角色 403 并写 `auth.authorization.denied` 审计）；返回 `{ items, page, pageSize, total }`，`items` 仅含元数据 `{ id, actor, action, resource, timestamp, outcome }`，不返回请求体、PHI、令牌或密码等秘密。
+- OpenAPI 文档：`GET /openapi/v1.json` 匿名可访问（OpenAPI `3.1.1`，由 `Microsoft.AspNetCore.OpenApi` 10.0.16 生成），覆盖全部 26 个 `/api/v1` 路径；契约测试校验文档可生成且包含全部端点。
+- 指标契约模型已预留（`MetricsApiContract`、`MetricsQuery`、`MetricSampleResponse`），`GET /api/v1/metrics`（`text/plain; version=0.0.4; charset=utf-8`）与错误码 `METRICS_UNAVAILABLE` 在 M4-T4 实现。
 
 ### 2.4 DICOM 状态码映射
 
@@ -379,10 +402,10 @@ Association 协商阶段（`DicomAssociationNegotiator`）：
 
 存储保护状态迁移写 `storage_protection_event`（`event_type=StateChanged`，`reason_code` 为 `CAPACITY_THRESHOLD_TRANSITION` 或 `CAPACITY_PROBE_FAILED`，含 `from_status`/`to_status`、容量/剩余/预留、阈值百分比/字节与时间戳），不写 `audit_event`；后续清理执行、策略修改与恢复操作另写审计动作。健康/容量状态查询接口：
 - `GET /api/v1/storage/status`：返回 `status`、`receptionAllowed`、`capacityBytes`、`freeBytes`、`freePercent`、`spoolUsedBytes`、`reservedBytes`、`lastCheckedAt`、`stateChangedAt`、阈值与预留明细（`initialReservationBytes`/`reservationIncrementBytes`/`receiveGuardChunkBytes`）以及最近一次拒绝摘要 `lastRejection`（`eventType`、`reasonCode`、`reasonMessage`、`occurredAt`、`sopInstanceUid`）。
-- `GET /api/v1/storage/events`：支持 `from`/`to`（时间范围，闭区间）、`eventType`（`StateChanged`/`CapacityRejected`/`ReceiveAborted`/`StartupConsistency`/`CleanupDryRun`，忽略大小写）、`limit`（默认 50，上限 200，超出按 200 返回）；按 `occurredAt` 倒序。
+- `GET /api/v1/storage/events`：支持 `from`/`to`（ISO-8601 时间范围，闭区间，`from` 不得晚于 `to`）、`eventType`（`StateChanged`/`CapacityRejected`/`ReceiveAborted`/`StartupConsistency`/`CleanupDryRun`，忽略大小写）、`page`（默认 1）、`pageSize`（默认 50，1–200）、`sort`（`occurredAt` 默认 desc、`id`、`eventType`）；响应分页对象 `{ items, page, pageSize, total }`。
 - `GET /api/v1/storage/policies`：读取或按 `Storage` 配置默认值播种单行策略；`PUT /api/v1/storage/policies`：校验 `retentionDays >= 1`、同步窗口成对且开始早于结束；`allowCleanupWithoutArchive=true` 必须携带 `confirmHighRisk=true`（否则 `400` `HIGH_RISK_CONFIRMATION_REQUIRED`），成功写入审计 `STORAGE_POLICY_CHANGED`。
 - 查询参数非法返回 `400` `STORAGE_VALIDATION_FAILED`；策略校验失败返回 `400` `STORAGE_VALIDATION_FAILED`。
-- `POST /api/v1/cleanup/dry-run`：只评估保留与清理红线，写 `cleanup_job(mode=DryRun, status=Completed, deleted_count=0)` 与 `storage_protection_event(CleanupDryRun, reason_code=CLEANUP_DRY_RUN)`，不删除文件；`GET /api/v1/cleanup/jobs` 返回最近 dry-run 记录（默认 50、上限 200）。
+- `POST /api/v1/cleanup/dry-run`：只评估保留与清理红线，写 `cleanup_job(mode=DryRun, status=Completed, deleted_count=0)` 与 `storage_protection_event(CleanupDryRun, reason_code=CLEANUP_DRY_RUN)`，不删除文件；`GET /api/v1/cleanup/jobs` 返回清理任务分页列表，支持 `page`/`pageSize`/`sort`（`startedAt` 默认 desc、`id`、`status`），响应 `{ items, page, pageSize, total }`。
 
 ## 4. 配置校验错误
 

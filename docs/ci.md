@@ -34,7 +34,7 @@
 1. `dotnet build ImagingFlowGateway.sln --configuration Release --warnaserror` 零警告通过（`Directory.Build.props` 已启用 `TreatWarningsAsErrors`、`EnforceCodeStyleInBuild`、`AnalysisLevel=latest-recommended`）。
 2. `dotnet format ImagingFlowGateway.sln --verify-no-changes --no-restore` 通过（`.editorconfig` 的格式、命名、文件头与编码规则）。
 3. 单元测试全部通过，且覆盖率门禁通过。
-4. 集成测试全部通过（Testcontainers PostgreSQL 16）。
+4. 集成测试全部通过（Testcontainers PostgreSQL 16）；集成测试包含管理 API 契约（分页/排序/统一错误体）、认证/RBAC 矩阵与 `/openapi/v1.json` 文档生成校验。
 5. 其余测试项目（E2E/Reliability/Research/Security）可执行且通过。
 6. 不提交 `.env`、密钥、证书、真实患者数据或真实环境配置。
 
