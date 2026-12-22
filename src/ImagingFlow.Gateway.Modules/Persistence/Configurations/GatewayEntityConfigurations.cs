@@ -54,6 +54,8 @@ internal sealed class DicomObjectConfiguration : IEntityTypeConfiguration<DicomO
         builder.Property(item => item.Checksum).HasColumnName("checksum").HasMaxLength(128).IsRequired();
         builder.Property(item => item.SourceAeTitle).HasColumnName("source_ae_title").HasMaxLength(16);
         builder.Property(item => item.ReceivedAt).HasColumnName("received_at");
+        builder.Property(item => item.RoutingStatus).HasColumnName("routing_status").HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(item => item.RouteRuleId).HasColumnName("route_rule_id");
         builder.HasIndex(item => item.SopInstanceUid).IsUnique();
         builder.HasIndex(item => item.StudyUid);
         builder.HasIndex(item => item.SeriesUid);

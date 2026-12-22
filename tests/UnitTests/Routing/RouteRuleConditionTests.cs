@@ -71,4 +71,80 @@ public sealed class RouteRuleConditionTests
     {
         Assert.Throws<JsonException>(() => RouteRuleCondition.Parse("[1,2]"));
     }
+
+    [Fact]
+    public void TryValidate_NormalizesAndTrimsSupportedFields()
+    {
+        var valid = RouteRuleCondition.TryValidate(
+            "{\"sourceAeTitle\":\" SCU \",\"sopClassUid\":\" 1.2.3 \",\"modality\":\" CT \",\"studyDescription\":\" Head \",\"default\":false}",
+            out var condition,
+            out var errors);
+
+        Assert.True(valid);
+        Assert.Empty(errors);
+        Assert.Equal("SCU", condition.SourceAeTitle);
+        Assert.Equal("1.2.3", condition.SopClassUid);
+        Assert.Equal("CT", condition.Modality);
+        Assert.Equal("Head", condition.StudyDescription);
+        Assert.False(condition.IsDefault);
+    }
+
+    [Fact]
+    public void TryValidate_AllowsDefaultOnlyRule()
+    {
+        var valid = RouteRuleCondition.TryValidate("{\"default\":true}", out var condition, out var errors);
+
+        Assert.True(valid);
+        Assert.Empty(errors);
+        Assert.True(condition.IsDefault);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    [InlineData("not-json")]
+    [InlineData("[1,2]")]
+    [InlineData("{}")]
+    [InlineData("{\"unknown\":\"x\"}")]
+    [InlineData("{\"modality\":42}")]
+    [InlineData("{\"default\":\"true\"}")]
+    [InlineData("{\"modality\":\"CT\",\"default\":true}")]
+    [InlineData("{\"modality\":\"   \"}")]
+    public void TryValidate_RejectsInvalidConditions(string? json)
+    {
+        var valid = RouteRuleCondition.TryValidate(json, out _, out var errors);
+
+        Assert.False(valid);
+        Assert.NotEmpty(errors);
+    }
+
+    [Fact]
+    public void ToCanonicalJson_OrdersFieldsAndOmitsNulls()
+    {
+        var condition = new RouteRuleCondition("SCU", null, "CT", null, false);
+
+        Assert.Equal("{\"modality\":\"CT\",\"sourceAeTitle\":\"SCU\"}", condition.ToCanonicalJson());
+
+        var defaultCondition = new RouteRuleCondition(null, null, null, null, true);
+        Assert.Equal("{\"default\":true}", defaultCondition.ToCanonicalJson());
+    }
+
+    [Fact]
+    public void ComputeSnapshotHash_IsStableAcrossFieldOrderAndWhitespace()
+    {
+        Assert.True(RouteRuleCondition.TryValidate(
+            "{\"sourceAeTitle\":\"SCU\",\"modality\":\"CT\"}",
+            out var first,
+            out _));
+        Assert.True(RouteRuleCondition.TryValidate(
+            "{ \"modality\" : \" CT \" , \"sourceAeTitle\" : \"SCU\" }",
+            out var second,
+            out _));
+        Assert.True(RouteRuleCondition.TryValidate("{\"modality\":\"MR\"}", out var different, out _));
+
+        var firstHash = first.ComputeSnapshotHash();
+        Assert.Equal(firstHash, second.ComputeSnapshotHash());
+        Assert.Equal(64, firstHash.Length);
+        Assert.NotEqual(firstHash, different.ComputeSnapshotHash());
+    }
 }

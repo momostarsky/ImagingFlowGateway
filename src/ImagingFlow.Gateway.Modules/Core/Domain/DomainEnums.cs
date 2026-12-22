@@ -56,6 +56,13 @@ public enum LocalStorageStatus
     Missing,
 }
 
+public enum RoutingStatus
+{
+    Pending,
+    Routed,
+    NoRoute,
+}
+
 public enum ArchiveStatus
 {
     NotArchived,

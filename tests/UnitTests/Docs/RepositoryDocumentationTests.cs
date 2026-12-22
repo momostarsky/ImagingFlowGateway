@@ -145,6 +145,10 @@ public sealed class RepositoryDocumentationTests
     [InlineData("DUPLICATE_ENDPOINT")]
     [InlineData("NODE_OPERATION_FAILED")]
     [InlineData("PERMISSIVE_PARSING_USED")]
+    [InlineData("ROUTE_NOT_FOUND")]
+    [InlineData("ROUTE_PRIORITY_CONFLICT")]
+    [InlineData("ROUTE_OPERATION_FAILED")]
+    [InlineData("OBJECT_QUERY_INVALID")]
     public void LoggingAndErrorCodesDoc_ShouldDocumentEveryErrorCodeAndAuditAction(string code)
     {
         var documentation = ReadRepositoryFile("docs", "logging-and-error-codes.md");
@@ -222,6 +226,10 @@ public sealed class RepositoryDocumentationTests
             "DUPLICATE_ENDPOINT",
             "NODE_OPERATION_FAILED",
             "PERMISSIVE_PARSING_USED",
+            "ROUTE_NOT_FOUND",
+            "ROUTE_PRIORITY_CONFLICT",
+            "ROUTE_OPERATION_FAILED",
+            "OBJECT_QUERY_INVALID",
         ];
 
         foreach (var code in expectedCodes)

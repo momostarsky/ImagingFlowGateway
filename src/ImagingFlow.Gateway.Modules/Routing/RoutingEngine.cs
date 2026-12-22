@@ -4,6 +4,7 @@ namespace ImagingFlow.Gateway.Routing;
 
 /// <summary>
 /// Selects destination nodes for a received object using enabled rules ordered by priority.
+/// Non-default rules are evaluated first; default rules only apply when no other rule matched.
 /// </summary>
 public sealed class RoutingEngine : IRoutingEngine
 {
@@ -21,42 +22,76 @@ public sealed class RoutingEngine : IRoutingEngine
         var rules = await _store.GetEnabledRulesAsync(cancellationToken).ConfigureAwait(false);
         if (rules.Count == 0)
         {
-            return RoutingDecision.NoRoute("NO_ROUTE_RULES");
+            return RoutingDecision.NoRoute(CStoreErrorCodes.NoRouteRules);
         }
 
         var nodes = await _store.GetEnabledNodesAsync(cancellationToken).ConfigureAwait(false);
         var enabledNodeIds = nodes.Select(node => node.Id).ToHashSet();
 
-        foreach (var rule in rules.OrderBy(rule => rule.Priority).ThenBy(rule => rule.Id))
+        var orderedRules = rules
+            .OrderBy(rule => rule.Priority)
+            .ThenBy(rule => rule.Id)
+            .ToArray();
+
+        foreach (var rule in orderedRules)
         {
-            RouteRuleCondition condition;
-            try
-            {
-                condition = RouteRuleCondition.Parse(rule.Conditions);
-            }
-            catch (System.Text.Json.JsonException)
+            if (!RouteRuleCondition.TryValidate(rule.Conditions, out var condition, out _)
+                || condition.IsDefault)
             {
                 continue;
             }
 
-            if (!RouteMatcher.Matches(condition, metadata))
+            var decision = TryMatch(rule, condition, metadata, enabledNodeIds);
+            if (decision is not null)
             {
-                continue;
+                return decision;
             }
-
-            var destinations = rule.DestinationIds
-                .Where(enabledNodeIds.Contains)
-                .Distinct()
-                .ToArray();
-
-            if (destinations.Length == 0)
-            {
-                continue;
-            }
-
-            return new RoutingDecision(true, destinations, rule.Id, null);
         }
 
-        return RoutingDecision.NoRoute("NO_MATCHING_RULE");
+        foreach (var rule in orderedRules)
+        {
+            if (!RouteRuleCondition.TryValidate(rule.Conditions, out var condition, out _)
+                || !condition.IsDefault)
+            {
+                continue;
+            }
+
+            var decision = TryMatch(rule, condition, metadata, enabledNodeIds);
+            if (decision is not null)
+            {
+                return decision;
+            }
+        }
+
+        return RoutingDecision.NoRoute(CStoreErrorCodes.NoMatchingRule);
+    }
+
+    private static RoutingDecision? TryMatch(
+        RouteRuleData rule,
+        RouteRuleCondition condition,
+        CStoreMetadata metadata,
+        HashSet<Guid> enabledNodeIds)
+    {
+        if (!RouteMatcher.Matches(condition, metadata))
+        {
+            return null;
+        }
+
+        var destinations = rule.DestinationIds
+            .Where(enabledNodeIds.Contains)
+            .Distinct()
+            .ToArray();
+
+        if (destinations.Length == 0)
+        {
+            return null;
+        }
+
+        return new RoutingDecision(
+            true,
+            destinations,
+            rule.Id,
+            null,
+            condition.ComputeSnapshotHash());
     }
 }

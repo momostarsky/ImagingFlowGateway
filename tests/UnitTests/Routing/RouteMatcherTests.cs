@@ -109,6 +109,41 @@ public sealed class RouteMatcherTests
     }
 
     [Fact]
+    public void Matches_RequiresSopClassUidToBeCaseInsensitive()
+    {
+        var condition = new RouteRuleCondition(null, "1.2.840.10008.5.1.4.1.1.7", null, null, false);
+        var metadata = Metadata with { SopClassUid = " 1.2.840.10008.5.1.4.1.1.7 " };
+
+        Assert.True(RouteMatcher.Matches(condition, metadata));
+    }
+
+    [Fact]
+    public void Matches_CombinesAllConditions()
+    {
+        var condition = new RouteRuleCondition("scu", "1.2.840.10008.5.1.4.1.1.7", "ct", "head", false);
+
+        Assert.True(RouteMatcher.Matches(condition, Metadata));
+    }
+
+    [Fact]
+    public void Matches_IgnoresFieldsNotDeclaredInCondition()
+    {
+        var condition = new RouteRuleCondition(null, null, "CT", null, false);
+        var metadata = Metadata with { SourceAeTitle = null, StudyDescription = null };
+
+        Assert.True(RouteMatcher.Matches(condition, metadata));
+    }
+
+    [Fact]
+    public void Matches_ReturnsFalse_WhenSopClassUidMissingOnMetadata()
+    {
+        var condition = new RouteRuleCondition(null, "1.2.840.10008.5.1.4.1.1.7", null, null, false);
+        var metadata = Metadata with { SopClassUid = null! };
+
+        Assert.False(RouteMatcher.Matches(condition, metadata));
+    }
+
+    [Fact]
     public void Matches_Throws_ForNullArguments()
     {
         Assert.Throws<ArgumentNullException>(() => RouteMatcher.Matches(null!, Metadata));

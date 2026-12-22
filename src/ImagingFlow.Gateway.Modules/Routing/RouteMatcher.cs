@@ -31,7 +31,7 @@ public static class RouteMatcher
         if (!string.IsNullOrWhiteSpace(condition.SopClassUid))
         {
             hasAnyCondition = true;
-            if (!string.Equals(condition.SopClassUid.Trim(), metadata.SopClassUid, StringComparison.Ordinal))
+            if (!string.Equals(condition.SopClassUid.Trim(), metadata.SopClassUid?.Trim(), StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }

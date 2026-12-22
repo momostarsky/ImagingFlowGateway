@@ -1,3 +1,4 @@
+using ImagingFlow.Gateway.Core.Contracts;
 using ImagingFlow.Gateway.Core.Domain;
 using ImagingFlow.Gateway.Persistence;
 using ImagingFlow.Gateway.Persistence.Entities;
@@ -59,5 +60,75 @@ public sealed class RouteRuleStoreTests
         Assert.Equal("127.0.0.1", node.Host);
         Assert.Equal(11112, node.Port);
         Assert.True(node.Enabled);
+    }
+
+    [Fact]
+    public async Task ListAsync_OrdersByPriorityThenId()
+    {
+        await using var database = new CStorePersistenceTests.InMemoryGatewayDatabase();
+        var firstId = new Guid("00000000-0000-0000-0000-000000000001");
+        var secondId = new Guid("00000000-0000-0000-0000-000000000002");
+        await using (var context = database.CreateDbContext())
+        {
+            context.RouteRules.AddRange(
+                new RouteRule { Id = secondId, Priority = 5, Conditions = "{\"modality\":\"CT\"}", DestinationIds = [Guid.NewGuid()], Enabled = true },
+                new RouteRule { Id = firstId, Priority = 5, Conditions = "{\"modality\":\"MR\"}", DestinationIds = [Guid.NewGuid()], Enabled = true },
+                new RouteRule { Id = Guid.NewGuid(), Priority = 1, Conditions = "{\"default\":true}", DestinationIds = [Guid.NewGuid()], Enabled = false });
+            await context.SaveChangesAsync();
+        }
+
+        var store = new RouteRuleStore(database);
+        var rules = await store.ListAsync(CancellationToken.None);
+
+        Assert.Equal(3, rules.Count);
+        Assert.Equal(1, rules[0].Priority);
+        Assert.False(rules[0].Enabled);
+        Assert.Equal(5, rules[1].Priority);
+        Assert.Equal(firstId, rules[1].Id);
+        Assert.Equal(secondId, rules[2].Id);
+    }
+
+    [Fact]
+    public async Task AddGetUpdateFindByPriorityAndDelete_RoundTrip()
+    {
+        await using var database = new CStorePersistenceTests.InMemoryGatewayDatabase();
+        var store = new RouteRuleStore(database);
+        var id = Guid.NewGuid();
+        var destinationA = Guid.NewGuid();
+        var destinationB = Guid.NewGuid();
+        var created = await store.AddAsync(
+            new RouteRuleDetails(id, 10, "{\"modality\":\"CT\"}", [destinationA], true),
+            CancellationToken.None);
+
+        Assert.Equal(id, created.Id);
+        Assert.Equal(id, (await store.GetAsync(id, CancellationToken.None))!.Id);
+        Assert.Equal(id, (await store.FindByPriorityAsync(10, CancellationToken.None))!.Id);
+        Assert.Null(await store.FindByPriorityAsync(11, CancellationToken.None));
+
+        var updated = await store.UpdateAsync(
+            new RouteRuleDetails(id, 20, "{\"modality\":\"MR\"}", [destinationA, destinationB], false),
+            CancellationToken.None);
+        Assert.NotNull(updated);
+        Assert.Equal(20, updated!.Priority);
+        Assert.Equal("{\"modality\":\"MR\"}", updated.Conditions);
+        Assert.Equal([destinationA, destinationB], updated.DestinationIds);
+        Assert.False(updated.Enabled);
+        Assert.Null(await store.UpdateAsync(
+            new RouteRuleDetails(Guid.NewGuid(), 1, "{\"default\":true}", [destinationA], true),
+            CancellationToken.None));
+
+        Assert.True(await store.DeleteAsync(id, CancellationToken.None));
+        Assert.False(await store.DeleteAsync(id, CancellationToken.None));
+        Assert.Null(await store.GetAsync(id, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task AddAsync_Throws_ForNullRule()
+    {
+        await using var database = new CStorePersistenceTests.InMemoryGatewayDatabase();
+        var store = new RouteRuleStore(database);
+
+        await Assert.ThrowsAsync<ArgumentNullException>(() => store.AddAsync(null!, CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => store.UpdateAsync(null!, CancellationToken.None));
     }
 }

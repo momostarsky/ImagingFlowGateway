@@ -33,9 +33,10 @@ public sealed class CStorePersistenceTests
         var objectId = Guid.NewGuid();
         var destinationA = Guid.NewGuid();
         var destinationB = Guid.NewGuid();
+        var routeRuleId = Guid.NewGuid();
 
         var result = await persistence.PersistAsync(
-            new PersistedObjectData(objectId, Metadata, "spool/objects/ab/cd/x.dcm", 1024, "ABCDEF", [destinationA, destinationB], Guid.NewGuid()),
+            new PersistedObjectData(objectId, Metadata, "spool/objects/ab/cd/x.dcm", 1024, "ABCDEF", [destinationA, destinationB], routeRuleId, "SNAP-HASH"),
             CancellationToken.None);
 
         Assert.True(result.Success);
@@ -45,6 +46,8 @@ public sealed class CStorePersistenceTests
         await using var context = database.CreateDbContext();
         var dicomObject = await context.DicomObjects.SingleAsync();
         Assert.Equal(objectId, dicomObject.Id);
+        Assert.Equal(RoutingStatus.Routed, dicomObject.RoutingStatus);
+        Assert.Equal(routeRuleId, dicomObject.RouteRuleId);
         Assert.Equal(Metadata.SopInstanceUid, dicomObject.SopInstanceUid);
         Assert.Equal(Metadata.SopClassUid, dicomObject.SopClassUid);
         Assert.Equal(Metadata.StudyInstanceUid, dicomObject.StudyUid);
@@ -72,6 +75,8 @@ public sealed class CStorePersistenceTests
             Assert.Equal(TransferJobStatus.Pending, job.Status);
             Assert.Equal(0, job.Attempts);
             Assert.Null(job.NextRetryAt);
+            Assert.Equal(routeRuleId, job.RouteRuleId);
+            Assert.Equal("SNAP-HASH", job.RouteSnapshotHash);
         });
         Assert.Equal(
             new[] { destinationA, destinationB }.OrderBy(id => id).ToArray(),
@@ -81,6 +86,36 @@ public sealed class CStorePersistenceTests
         Assert.Equal("C_STORE_RECEIVED", audit.Action);
         Assert.Equal(AuditOutcome.Success, audit.Outcome);
         Assert.Equal($"dicom_object:{objectId:D}", audit.Resource);
+    }
+
+    [Fact]
+    public async Task PersistAsync_PersistsObjectWithoutJobs_WhenNoRoute()
+    {
+        await using var database = new InMemoryGatewayDatabase();
+        var persistence = new CStorePersistence(database);
+        var objectId = Guid.NewGuid();
+
+        var result = await persistence.PersistAsync(
+            new PersistedObjectData(objectId, Metadata, "spool/objects/ab/cd/no-route.dcm", 1024, "ABCDEF", [], Guid.NewGuid(), "IGNORED-HASH"),
+            CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal(0, result.JobCount);
+
+        await using var context = database.CreateDbContext();
+        var dicomObject = await context.DicomObjects.SingleAsync();
+        Assert.Equal(objectId, dicomObject.Id);
+        Assert.Equal(RoutingStatus.NoRoute, dicomObject.RoutingStatus);
+        Assert.Null(dicomObject.RouteRuleId);
+
+        var storageObject = await context.StorageObjects.SingleAsync();
+        Assert.Equal(objectId, storageObject.ObjectId);
+        Assert.Equal(LocalStorageStatus.Persisted, storageObject.LocalStorageStatus);
+        Assert.Equal(0, await context.TransferJobs.CountAsync());
+
+        var audit = await context.AuditEvents.SingleAsync();
+        Assert.Equal("C_STORE_RECEIVED", audit.Action);
+        Assert.Equal(AuditOutcome.Success, audit.Outcome);
     }
 
     [Fact]

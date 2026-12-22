@@ -62,7 +62,7 @@ public sealed class NoFalseSuccessTests
     }
 
     [Fact]
-    public async Task Storescu_ReceivesFailure_WhenNoRoute_AndQuarantinesObject()
+    public async Task Storescu_ReceivesSuccess_WhenNoRoute_AndPersistsObject()
     {
         var workRoot = Path.Combine(Path.GetTempPath(), $"ifgw-noroute-{Guid.NewGuid():N}");
         var dataRoot = Path.Combine(workRoot, "data");
@@ -80,10 +80,13 @@ public sealed class NoFalseSuccessTests
                 ["-aet", "TEST_SCU", "-aec", "IMAGINGFLOW", "127.0.0.1", server.Port.ToString(CultureInfo.InvariantCulture), sourcePath],
                 TimeSpan.FromSeconds(30));
 
-            Assert.NotEqual(0, result.ExitCode);
-            Assert.Equal(0, persistence.CallCount);
-            Assert.Empty(Directory.GetFiles(spool.Layout.ObjectsPath, "*", SearchOption.AllDirectories));
-            Assert.NotEmpty(Directory.GetFiles(spool.Layout.QuarantinePath));
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal(1, persistence.CallCount);
+            Assert.NotNull(persistence.LastData);
+            Assert.Empty(persistence.LastData!.DestinationIds);
+            Assert.Null(persistence.LastData.RuleId);
+            Assert.NotEmpty(Directory.GetFiles(spool.Layout.ObjectsPath, "*", SearchOption.AllDirectories));
+            Assert.Empty(Directory.GetFiles(spool.Layout.QuarantinePath));
         }
         finally
         {
@@ -149,9 +152,12 @@ public sealed class NoFalseSuccessTests
     {
         public int CallCount { get; private set; }
 
+        public PersistedObjectData? LastData { get; private set; }
+
         public Task<PersistedObjectResult> PersistAsync(PersistedObjectData data, CancellationToken cancellationToken)
         {
             CallCount++;
+            LastData = data;
             return Task.FromResult(PersistedObjectResult.Succeeded(data.ObjectId, data.DestinationIds.Length));
         }
     }

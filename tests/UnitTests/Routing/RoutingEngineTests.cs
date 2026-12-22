@@ -102,6 +102,85 @@ public sealed class RoutingEngineTests
     }
 
     [Fact]
+    public async Task RouteAsync_PrefersNonDefaultRule_EvenWhenDefaultHasHigherPriority()
+    {
+        var defaultNode = Guid.NewGuid();
+        var modalityNode = Guid.NewGuid();
+        var defaultRule = new RouteRuleData(Guid.NewGuid(), 1, "{\"default\":true}", [defaultNode], true);
+        var modalityRule = new RouteRuleData(Guid.NewGuid(), 50, "{\"modality\":\"CT\"}", [modalityNode], true);
+        var engine = new RoutingEngine(new FakeStore(
+            [defaultRule, modalityRule],
+            [Node(defaultNode), Node(modalityNode)]));
+
+        var decision = await engine.RouteAsync(Metadata, CancellationToken.None);
+
+        Assert.True(decision.Matched);
+        Assert.Equal(modalityRule.Id, decision.RuleId);
+        Assert.Equal([modalityNode], decision.DestinationIds);
+    }
+
+    [Fact]
+    public async Task RouteAsync_FallsBackToDefaultRule_WhenNoOtherRuleMatches()
+    {
+        var defaultNode = Guid.NewGuid();
+        var defaultRule = new RouteRuleData(Guid.NewGuid(), 99, "{\"default\":true}", [defaultNode], true);
+        var modalityRule = new RouteRuleData(Guid.NewGuid(), 1, "{\"modality\":\"MR\"}", [defaultNode], true);
+        var engine = new RoutingEngine(new FakeStore([modalityRule, defaultRule], [Node(defaultNode)]));
+
+        var decision = await engine.RouteAsync(Metadata, CancellationToken.None);
+
+        Assert.True(decision.Matched);
+        Assert.Equal(defaultRule.Id, decision.RuleId);
+        Assert.Equal([defaultNode], decision.DestinationIds);
+    }
+
+    [Fact]
+    public async Task RouteAsync_TieBreaksSamePriorityByRuleId()
+    {
+        var firstId = new Guid("00000000-0000-0000-0000-000000000001");
+        var secondId = new Guid("00000000-0000-0000-0000-000000000002");
+        var node = Guid.NewGuid();
+        var second = new RouteRuleData(secondId, 10, "{\"modality\":\"CT\"}", [node], true);
+        var first = new RouteRuleData(firstId, 10, "{\"modality\":\"CT\"}", [node], true);
+        var engine = new RoutingEngine(new FakeStore([second, first], [Node(node)]));
+
+        var decision = await engine.RouteAsync(Metadata, CancellationToken.None);
+
+        Assert.True(decision.Matched);
+        Assert.Equal(firstId, decision.RuleId);
+    }
+
+    [Fact]
+    public async Task RouteAsync_IncludesStableSnapshotHash_ForMatchedRule()
+    {
+        var node = Guid.NewGuid();
+        var rule = new RouteRuleData(Guid.NewGuid(), 1, "{\"sourceAeTitle\":\"SCU\",\"modality\":\"CT\"}", [node], true);
+        var engine = new RoutingEngine(new FakeStore([rule], [Node(node)]));
+
+        var first = await engine.RouteAsync(Metadata, CancellationToken.None);
+        var second = await engine.RouteAsync(Metadata, CancellationToken.None);
+
+        Assert.NotNull(first.RouteSnapshotHash);
+        Assert.Equal(64, first.RouteSnapshotHash!.Length);
+        Assert.Equal(first.RouteSnapshotHash, second.RouteSnapshotHash);
+    }
+
+    [Fact]
+    public async Task RouteAsync_SkipsRuleFailingValidation()
+    {
+        var node = Guid.NewGuid();
+        var invalid = new RouteRuleData(Guid.NewGuid(), 1, "{\"modality\":\"CT\",\"default\":true}", [node], true);
+        var empty = new RouteRuleData(Guid.NewGuid(), 2, "{}", [node], true);
+        var valid = new RouteRuleData(Guid.NewGuid(), 3, "{\"modality\":\"CT\"}", [node], true);
+        var engine = new RoutingEngine(new FakeStore([invalid, empty, valid], [Node(node)]));
+
+        var decision = await engine.RouteAsync(Metadata, CancellationToken.None);
+
+        Assert.True(decision.Matched);
+        Assert.Equal(valid.Id, decision.RuleId);
+    }
+
+    [Fact]
     public async Task RouteAsync_Throws_ForNullMetadata()
     {
         var engine = new RoutingEngine(new FakeStore([], []));

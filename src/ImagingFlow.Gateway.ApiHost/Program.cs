@@ -9,6 +9,7 @@ using ImagingFlow.Gateway.Jobs;
 using ImagingFlow.Gateway.Lifecycle;
 using ImagingFlow.Gateway.Nodes;
 using ImagingFlow.Gateway.Persistence;
+using ImagingFlow.Gateway.Routing;
 using ImagingFlow.Gateway.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -52,6 +53,10 @@ builder.Services.AddSingleton<ITransferJobTransitionService, TransferJobTransiti
 builder.Services.AddSingleton<ITransferJobPauseStore, JobPauseStore>();
 builder.Services.AddSingleton<ITransferJobQueryService, TransferJobQueryStore>();
 builder.Services.AddSingleton<ITransferJobOperations, TransferJobOperations>();
+builder.Services.AddSingleton<RouteRuleStore>();
+builder.Services.AddSingleton<IRouteRuleRepository>(services => services.GetRequiredService<RouteRuleStore>());
+builder.Services.AddSingleton<IRouteRuleService, RouteRuleService>();
+builder.Services.AddSingleton<IDicomObjectQueryService, DicomObjectQueryStore>();
 
 var app = builder.Build();
 
@@ -256,6 +261,115 @@ app.MapPost("/api/v1/nodes/{id:guid}/echo", async (
                 result.ErrorMessage ?? "The C-ECHO request failed.",
                 []),
             statusCode: StatusCodes.Status502BadGateway);
+});
+
+app.MapGet("/api/v1/routes", async (IRouteRuleService routeService, CancellationToken cancellationToken) =>
+{
+    var rules = await routeService.ListAsync(cancellationToken);
+    return Results.Ok(rules.Select(RouteApiMapper.ToResponse).ToArray());
+});
+
+app.MapGet("/api/v1/routes/{id:guid}", async (
+    Guid id,
+    IRouteRuleService routeService,
+    CancellationToken cancellationToken) =>
+{
+    var rule = await routeService.GetAsync(id, cancellationToken);
+    return rule is null
+        ? Results.NotFound(new ApiErrorResponse(RouteApiErrorCodes.RouteNotFound, "The route rule was not found.", []))
+        : Results.Ok(RouteApiMapper.ToResponse(rule));
+});
+
+app.MapPost("/api/v1/routes", async (
+    RouteWriteRequest request,
+    IRouteRuleService routeService,
+    CancellationToken cancellationToken) =>
+{
+    if (!RouteApiMapper.TryMapCreate(request, out var registration, out var mapErrors))
+    {
+        return Results.BadRequest(new ApiErrorResponse(
+            RouteApiErrorCodes.ValidationFailed,
+            "Route rule configuration is invalid.",
+            mapErrors));
+    }
+
+    var result = await routeService.CreateAsync(registration!, cancellationToken);
+    return result.Status switch
+    {
+        RouteRuleOperationStatus.Success => Results.Created(
+            $"/api/v1/routes/{result.Rule!.Id}",
+            RouteApiMapper.ToResponse(result.Rule)),
+        RouteRuleOperationStatus.Conflict => Results.Conflict(RouteApiMapper.ToError(result)),
+        _ => Results.BadRequest(RouteApiMapper.ToError(result)),
+    };
+});
+
+app.MapPatch("/api/v1/routes/{id:guid}", async (
+    Guid id,
+    RouteWriteRequest request,
+    IRouteRuleService routeService,
+    CancellationToken cancellationToken) =>
+{
+    if (!RouteApiMapper.TryMapUpdate(request, out var update, out var mapErrors))
+    {
+        return Results.BadRequest(new ApiErrorResponse(
+            RouteApiErrorCodes.ValidationFailed,
+            "Route rule configuration is invalid.",
+            mapErrors));
+    }
+
+    var result = await routeService.UpdateAsync(id, update!, cancellationToken);
+    return result.Status switch
+    {
+        RouteRuleOperationStatus.Success => Results.Ok(RouteApiMapper.ToResponse(result.Rule!)),
+        RouteRuleOperationStatus.NotFound => Results.NotFound(RouteApiMapper.ToError(result)),
+        RouteRuleOperationStatus.Conflict => Results.Conflict(RouteApiMapper.ToError(result)),
+        _ => Results.BadRequest(RouteApiMapper.ToError(result)),
+    };
+});
+
+app.MapDelete("/api/v1/routes/{id:guid}", async (
+    Guid id,
+    IRouteRuleService routeService,
+    CancellationToken cancellationToken) =>
+{
+    var deleted = await routeService.DeleteAsync(id, cancellationToken);
+    return deleted
+        ? Results.NoContent()
+        : Results.NotFound(new ApiErrorResponse(RouteApiErrorCodes.RouteNotFound, "The route rule was not found.", []));
+});
+
+app.MapGet("/api/v1/objects", async (
+    string? routingStatus,
+    int? limit,
+    int? offset,
+    IDicomObjectQueryService queryService,
+    CancellationToken cancellationToken) =>
+{
+    if (!ObjectApiMapper.TryParseListQuery(routingStatus, limit, offset, out var query, out var errors))
+    {
+        return Results.BadRequest(new ApiErrorResponse(
+            ObjectApiErrorCodes.InvalidQuery,
+            "Object query parameters are invalid.",
+            errors));
+    }
+
+    var result = await queryService.QueryAsync(query!, cancellationToken);
+    return Results.Ok(ObjectApiMapper.ToListResponse(result, query!.Limit, query.Offset));
+});
+
+app.MapGet("/api/v1/objects/{id:guid}", async (
+    Guid id,
+    IDicomObjectQueryService queryService,
+    CancellationToken cancellationToken) =>
+{
+    var summary = await queryService.GetAsync(id, cancellationToken);
+    return summary is null
+        ? Results.NotFound(new ApiErrorResponse(
+            ObjectApiErrorCodes.ObjectNotFound,
+            $"DICOM object '{id:D}' was not found.",
+            []))
+        : Results.Ok(ObjectApiMapper.ToSummaryResponse(summary));
 });
 
 app.MapGet("/api/v1/jobs", async (

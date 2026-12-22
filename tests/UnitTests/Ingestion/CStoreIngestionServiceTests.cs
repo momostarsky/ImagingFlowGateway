@@ -181,19 +181,47 @@ public sealed class CStoreIngestionServiceTests
     }
 
     [Fact]
-    public async Task IngestAsync_FailsRouting_AndQuarantines_WhenNoRoute()
+    public async Task IngestAsync_PersistsAndSucceeds_WhenNoRoute()
     {
         var spool = new FakeSpool();
         var routing = new FakeRouting { Decision = RoutingDecision.NoRoute("NO_MATCHING_RULE") };
-        var service = new CStoreIngestionService(spool, routing, new FakePersistence());
+        var persistence = new FakePersistence();
+        var service = new CStoreIngestionService(spool, routing, persistence);
 
         var result = await service.IngestAsync(CreateRequest(), CancellationToken.None);
 
-        Assert.False(result.Success);
-        Assert.Equal(CStoreFailureKind.Routing, result.FailureKind);
-        Assert.Equal("NO_ROUTE", result.ErrorCode);
-        Assert.Equal(1, spool.QuarantineCount);
+        Assert.True(result.Success);
+        Assert.Equal(CStoreFailureKind.None, result.FailureKind);
+        Assert.Equal(0, result.JobCount);
+        Assert.Equal(1, persistence.PersistCount);
         Assert.Equal(1, spool.WriteCount);
+        Assert.Equal(0, spool.QuarantineCount);
+        Assert.NotNull(persistence.LastData);
+        Assert.Empty(persistence.LastData!.DestinationIds);
+        Assert.Null(persistence.LastData.RuleId);
+        Assert.Null(persistence.LastData.RouteSnapshotHash);
+    }
+
+    [Fact]
+    public async Task IngestAsync_PassesRouteDecisionSnapshot_WhenRouted()
+    {
+        var spool = new FakeSpool();
+        var ruleId = Guid.NewGuid();
+        var destinationId = Guid.NewGuid();
+        var routing = new FakeRouting
+        {
+            Decision = new RoutingDecision(true, [destinationId], ruleId, null, "SNAPSHOT-HASH"),
+        };
+        var persistence = new FakePersistence();
+        var service = new CStoreIngestionService(spool, routing, persistence);
+
+        var result = await service.IngestAsync(CreateRequest(), CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal(1, result.JobCount);
+        Assert.Equal(ruleId, persistence.LastData!.RuleId);
+        Assert.Equal([destinationId], persistence.LastData.DestinationIds);
+        Assert.Equal("SNAPSHOT-HASH", persistence.LastData.RouteSnapshotHash);
     }
 
     [Fact]
@@ -299,9 +327,12 @@ public sealed class CStoreIngestionServiceTests
 
         public int PersistCount { get; private set; }
 
+        public PersistedObjectData? LastData { get; private set; }
+
         public Task<PersistedObjectResult> PersistAsync(PersistedObjectData data, CancellationToken cancellationToken)
         {
             PersistCount++;
+            LastData = data;
             return Task.FromResult(Result ?? PersistedObjectResult.Succeeded(data.ObjectId, data.DestinationIds.Length));
         }
     }

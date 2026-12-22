@@ -95,11 +95,19 @@ public sealed record DicomNodeData(
     int Port,
     bool Enabled);
 
+public static class CStoreErrorCodes
+{
+    public const string NoRoute = "NO_ROUTE";
+    public const string NoRouteRules = "NO_ROUTE_RULES";
+    public const string NoMatchingRule = "NO_MATCHING_RULE";
+}
+
 public sealed record RoutingDecision(
     bool Matched,
     Guid[] DestinationIds,
     Guid? RuleId,
-    string? Reason)
+    string? Reason,
+    string? RouteSnapshotHash = null)
 {
     public static RoutingDecision NoRoute(string reason)
         => new(false, [], null, reason);
@@ -124,7 +132,8 @@ public sealed record PersistedObjectData(
     long SizeBytes,
     string Sha256,
     Guid[] DestinationIds,
-    Guid? RuleId);
+    Guid? RuleId,
+    string? RouteSnapshotHash = null);
 
 public sealed record PersistedObjectResult(
     bool Success,

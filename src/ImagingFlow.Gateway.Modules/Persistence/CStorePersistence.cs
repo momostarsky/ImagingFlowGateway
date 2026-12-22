@@ -34,6 +34,9 @@ public sealed class CStorePersistence : ICStorePersistence
         }
 
         var now = DateTimeOffset.UtcNow;
+        var destinations = data.DestinationIds.Distinct().ToArray();
+        var isRouted = destinations.Length > 0;
+        var routeRuleId = isRouted ? data.RuleId : null;
         var dicomObject = new DicomObject
         {
             Id = data.ObjectId,
@@ -47,6 +50,8 @@ public sealed class CStorePersistence : ICStorePersistence
             Checksum = data.Sha256,
             SourceAeTitle = data.Metadata.SourceAeTitle,
             ReceivedAt = now,
+            RoutingStatus = isRouted ? RoutingStatus.Routed : RoutingStatus.NoRoute,
+            RouteRuleId = routeRuleId,
         };
 
         var storageObject = new StorageObject
@@ -62,8 +67,7 @@ public sealed class CStorePersistence : ICStorePersistence
             LocalCreatedAt = now,
         };
 
-        var jobs = data.DestinationIds
-            .Distinct()
+        var jobs = destinations
             .Select(destinationId => new TransferJob
             {
                 Id = Guid.NewGuid(),
@@ -74,6 +78,8 @@ public sealed class CStorePersistence : ICStorePersistence
                 NextRetryAt = null,
                 StatusChangedAt = now,
                 CreatedAt = now,
+                RouteRuleId = routeRuleId,
+                RouteSnapshotHash = isRouted ? data.RouteSnapshotHash : null,
             })
             .ToArray();
 

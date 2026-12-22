@@ -412,6 +412,16 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("received_at");
 
+                    b.Property<Guid?>("RouteRuleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("route_rule_id");
+
+                    b.Property<string>("RoutingStatus")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("routing_status");
+
                     b.Property<string>("SeriesUid")
                         .IsRequired()
                         .HasMaxLength(64)

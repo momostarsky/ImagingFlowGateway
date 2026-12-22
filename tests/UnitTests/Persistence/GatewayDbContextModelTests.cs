@@ -87,6 +87,8 @@ public sealed class GatewayDbContextModelTests
     [InlineData("route_rule", "conditions", "jsonb")]
     [InlineData("route_rule", "destination_ids", "uuid[]")]
     [InlineData("dicom_object", "sop_instance_uid", "character varying(64)")]
+    [InlineData("dicom_object", "routing_status", "character varying(16)")]
+    [InlineData("dicom_object", "route_rule_id", "uuid")]
     [InlineData("transfer_job", "status", "character varying(16)")]
     [InlineData("transfer_job", "lease_owner", "character varying(200)")]
     [InlineData("transfer_job", "lease_expires_at", "timestamp with time zone")]
@@ -146,6 +148,7 @@ public sealed class GatewayDbContextModelTests
     [InlineData("export_job", "status")]
     [InlineData("export_item", "status")]
     [InlineData("deident_mapping", "entity_type")]
+    [InlineData("dicom_object", "routing_status")]
     public void Model_ConvertsEnumsToStrings(string tableName, string columnName)
     {
         using var context = CreateContext();

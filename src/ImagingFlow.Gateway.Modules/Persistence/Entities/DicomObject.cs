@@ -1,3 +1,5 @@
+using ImagingFlow.Gateway.Core.Domain;
+
 namespace ImagingFlow.Gateway.Persistence.Entities;
 
 public sealed class DicomObject
@@ -23,4 +25,8 @@ public sealed class DicomObject
     public string? SourceAeTitle { get; set; }
 
     public DateTimeOffset ReceivedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public RoutingStatus RoutingStatus { get; set; } = RoutingStatus.Pending;
+
+    public Guid? RouteRuleId { get; set; }
 }

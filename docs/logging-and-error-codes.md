@@ -86,7 +86,7 @@
 
 - 错误码为大写 `SNAKE_CASE` 字符串，稳定、可检索、可映射到 UI 与告警。
 - 错误码表示**失败原因分类**，不包含 PHI 或动态值。
-- 失败时不得返回成功响应；持久化失败、路由失败、存储失败均返回 DICOM 失败状态并隔离对象。
+- 失败时不得返回成功响应；持久化失败、路由失败（异常）、存储失败均返回 DICOM 失败状态并隔离对象；无匹配路由（`NO_ROUTE`）不视为接收失败，按 2.2.2 持久化并返回成功。
 - 重试策略由错误码/状态码的可重试性决定（见 2.4）。
 
 ### 2.2 接收与入库（Ingestion / Storage / Routing / Persistence）
@@ -101,7 +101,7 @@
 | `CAPACITY_EXHAUSTED` | Storage Admission/Receive | 增量预留不足或接收期间击穿应急预留 | 否 | 中止写入/关联，清理临时文件并释放预留，写事件 |
 | `VOLUME_LOCK_NOT_HELD` | Storage Admission | 未持有 Spool 卷锁，准入控制禁用 | 否 | 拒绝接收 |
 | `ROUTING_FAILED` | Routing | 路由引擎异常 | 否 | 隔离对象，返回失败 |
-| `NO_ROUTE` | Routing | 无匹配路由或目标节点不可用 | 否 | 隔离对象，返回失败 |
+| `NO_ROUTE` | Routing | 无匹配路由（`RoutingDecision` 非命中；M3-T5 起不隔离） | 否 | 对象与 `storage_object` 正常持久化，`dicom_object.routing_status=NoRoute`，不创建 `transfer_job`，C-STORE 返回成功并写 `C_STORE_RECEIVED` 审计 |
 | `NO_ROUTE_RULES` | Routing | 未配置任何启用路由规则（`RoutingDecision.Reason`） | 否 | 作为 `NO_ROUTE` 原因记录 |
 | `NO_MATCHING_RULE` | Routing | 规则存在但无匹配（`RoutingDecision.Reason`） | 否 | 作为 `NO_ROUTE` 原因记录 |
 | `PERSISTENCE_FAILED` | Persistence | 数据库事务失败 | 否 | 隔离对象，返回 `ProcessingFailure`（`0110`），释放预留并写事件 |
@@ -138,6 +138,14 @@
 | `ReceiveAborted` | 接收中途触及应急预留被中止 |
 | `StartupConsistency` | 启动扫描一致性结果（缺失对象 `MISSING_OBJECT_FILE`、隔离的残留/孤儿文件等） |
 | `CleanupDryRun` | 保留策略 dry-run 评估记录 |
+
+### 2.2.2 路由决策与 NO_ROUTE（M3-T5）
+
+- 规则条件字段（JSON 对象）：`sourceAeTitle`、`sopClassUid`、`modality`、`studyDescription`、`default`；匹配忽略大小写并去首尾空白，多条件按 AND 组合，元数据缺失时该条件不匹配；`default` 不可与其它条件混用。
+- 决策顺序：先非默认规则（按 `Priority` 升序、同优先级按 `Id` 稳定排序），全部未命中后再按同样排序尝试 `default` 规则；命中第一条即决策，不合并多规则；非法条件规则被跳过。
+- 命中写入：`transfer_job.route_rule_id` 与 `transfer_job.route_snapshot_hash`（规范化条件 JSON 的 SHA-256 大写十六进制，`varchar(128)`；规范化省略 null 值并按字段名排序）；`dicom_object.routing_status=Routed`、`dicom_object.route_rule_id`。多目标为每个目标生成独立任务。
+- 无匹配时 `RoutingEngine` 返回 `NoRoute`（原因 `NO_ROUTE_RULES` 或 `NO_MATCHING_RULE`），`CStoreIngestionService` 仍持久化对象与 `storage_object`（`local_storage_status=Persisted`），`dicom_object.routing_status=NoRoute`、`route_rule_id=NULL`，不创建 `transfer_job`、不隔离文件，C-STORE 返回成功，正常写 `C_STORE_RECEIVED` 审计事件。
+- 规则修改/停用只影响后续接收，既有 `transfer_job` 的 `route_rule_id` 与快照哈希保持不变。
 
 ### 2.3 投递（Delivery / Dicom SCU）
 
@@ -235,6 +243,29 @@ C-ECHO 超时复用 `Dicom:DeliveryRequestTimeoutSeconds`（连接、Association
 - 操作成功或幂等返回 200 `JobOperationResponse`（`{outcome: "Success"|"Idempotent", job: JobDetailsResponse}`）；任务不存在返回 404 `JOB_NOT_FOUND`；`JOB_INVALID_STATE` 与并发冲突 `JOB_OPERATION_CONFLICT` 返回 409；错误响应为 `ApiErrorResponse`（`errorCode`/`errorMessage`/`errors`）。
 - 审计操作者来自当前请求主体名称（`HttpContext.User.Identity?.Name`），空白时回退 `API`，否则去除首尾空白并截断至 200 字符；空操作者抛出 `ArgumentException`。
 - 暂停/恢复审计动作：`TRANSFER_JOB_PAUSED`、`TRANSFER_JOB_RESUMED`，Resource 为 `transfer_job:{JobId}`，Outcome 为 `Success`。
+
+### 2.3.5 路由规则与对象查询 API（M3-T5）
+
+路由规则 API（`/api/v1/routes`）：
+
+| 端点 | 语义 |
+|---|---|
+| `GET /api/v1/routes` | 返回路由规则数组（按 `Priority`、`Id` 排序） |
+| `GET /api/v1/routes/{id}` | 返回单条规则；不存在 404 `ROUTE_NOT_FOUND` |
+| `POST /api/v1/routes` | 创建规则（`priority`、`conditions`、`destinationIds`、`enabled` 默认 true）；成功 201 并带 `Location`；校验失败 400 `VALIDATION_FAILED`；优先级被其他规则占用 409 `ROUTE_PRIORITY_CONFLICT` |
+| `PATCH /api/v1/routes/{id}` | 部分更新（未提供字段保持原值）；成功 200；不存在 404 `ROUTE_NOT_FOUND`；校验失败 400 `VALIDATION_FAILED`；优先级冲突 409 `ROUTE_PRIORITY_CONFLICT` |
+| `DELETE /api/v1/routes/{id}` | 成功 204；不存在 404 `ROUTE_NOT_FOUND` |
+
+规则校验：`priority >= 0`；`destinationIds` 非空、不含空 GUID 并去重；`conditions` 必须为合法 JSON 对象且只含条件白名单字段（类型正确、非空对象、`default: true` 不可与其它条件混用）；优先级全局唯一。兜底错误码 `ROUTE_OPERATION_FAILED`（400）。
+
+对象查询 API（`/api/v1/objects`）：
+
+| 端点 | 语义 |
+|---|---|
+| `GET /api/v1/objects` | 查询参数 `routingStatus`（`Pending`/`Routed`/`NoRoute`，忽略大小写）、`limit`（默认 50，范围 1–200）、`offset`（默认 0，≥0）；非法参数 400 `OBJECT_QUERY_INVALID`；响应 `ObjectListResponse`（`items`、`total`、`limit`、`offset`，按接收时间倒序） |
+| `GET /api/v1/objects/{id}` | 返回 `ObjectSummaryResponse`（UID、Modality、大小、SHA-256、来源 AE、接收时间、`routingStatus`、`routeRuleId`、`localStorageStatus`、`archiveStatus`、`jobCount`）；不存在 404 `OBJECT_NOT_FOUND` |
+
+错误响应统一为 `ApiErrorResponse`（`errorCode`/`errorMessage`/`errors`）。
 
 ### 2.4 DICOM 状态码映射
 

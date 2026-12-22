@@ -72,15 +72,7 @@ public sealed class CStoreIngestionService : ICStoreIngestionService
             return CStoreIngestionResult.Failed(CStoreFailureKind.Routing, "ROUTING_FAILED", exception.Message);
         }
 
-        if (!decision.Matched || decision.DestinationIds.Length == 0)
-        {
-            await QuarantineAsync(spoolResult.FullPath, decision.Reason ?? "NO_ROUTE", cancellationToken).ConfigureAwait(false);
-            return CStoreIngestionResult.Failed(
-                CStoreFailureKind.Routing,
-                "NO_ROUTE",
-                decision.Reason ?? "No routing rule matched the received object.");
-        }
-
+        var matched = decision.Matched && decision.DestinationIds.Length > 0;
         var persisted = await _persistence.PersistAsync(
             new PersistedObjectData(
                 objectId,
@@ -88,8 +80,9 @@ public sealed class CStoreIngestionService : ICStoreIngestionService
                 spoolResult.RelativePath,
                 spoolResult.SizeBytes,
                 spoolResult.Sha256,
-                decision.DestinationIds,
-                decision.RuleId),
+                matched ? decision.DestinationIds : [],
+                matched ? decision.RuleId : null,
+                matched ? decision.RouteSnapshotHash : null),
             cancellationToken).ConfigureAwait(false);
 
         if (!persisted.Success)
