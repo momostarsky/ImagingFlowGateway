@@ -42,7 +42,6 @@ public sealed class MultiTargetPartialFailureIntegrationTests(PostgresContainerF
         SyntheticDicomFixtureGenerator.Save(new SyntheticDicomFixtureSpec { FixtureKey = fixtureKey }, sourcePath);
         var sourceUids = SyntheticDicomFixtureGenerator.CreateUids(fixtureKey);
         var sourceFile = DicomFile.Open(sourcePath);
-        var sourceFileSize = new FileInfo(sourcePath).Length;
 
         try
         {
@@ -175,7 +174,8 @@ public sealed class MultiTargetPartialFailureIntegrationTests(PostgresContainerF
                 Assert.True(File.Exists(spoolPath), $"Spool file not found at '{spoolPath}'.");
                 var spoolBytes = new FileInfo(spoolPath).Length;
                 var spoolSha256 = ProcessHelpers.ComputeSha256(spoolPath);
-                Assert.Equal(sourceFileSize, stored.Size);
+                // DICOM File Meta (Group 0002) is rebuilt on receive, so whole-file bytes differ from the source file;
+                // object size integrity is spool vs database vs storage_object, while content equality is asserted on the dataset below.
                 Assert.Equal(stored.Size, spoolBytes);
                 Assert.Equal(spoolBytes, storage.LocalSize);
                 Assert.Equal(stored.Checksum, spoolSha256);

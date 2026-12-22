@@ -9,7 +9,7 @@ public sealed class ObjectApiMapperTests
     [Fact]
     public void TryParseListQuery_UsesDefaults_WhenParametersOmitted()
     {
-        var parsed = ObjectApiMapper.TryParseListQuery(null, null, null, out var query, out var errors);
+        var parsed = ObjectApiMapper.TryParseListQuery(null, (int?)null, (int?)null, out var query, out var errors);
 
         Assert.True(parsed);
         Assert.Empty(errors);
@@ -39,6 +39,39 @@ public sealed class ObjectApiMapperTests
     public void TryParseListQuery_RejectsInvalidInput(string? routingStatus, int? limit, int? offset)
     {
         var parsed = ObjectApiMapper.TryParseListQuery(routingStatus, limit, offset, out var query, out var errors);
+
+        Assert.False(parsed);
+        Assert.Null(query);
+        Assert.NotEmpty(errors);
+    }
+
+    [Fact]
+    public void TryParseListQuery_StringOverload_ParsesPaginationAndDefaults()
+    {
+        var parsed = ObjectApiMapper.TryParseListQuery(" noroute ", "10", "5", out var query, out var errors);
+
+        Assert.True(parsed);
+        Assert.Empty(errors);
+        Assert.Equal(RoutingStatus.NoRoute, query!.RoutingStatus);
+        Assert.Equal(10, query.Limit);
+        Assert.Equal(5, query.Offset);
+
+        var defaults = ObjectApiMapper.TryParseListQuery(null, " ", null, out var defaultQuery, out var defaultErrors);
+        Assert.True(defaults);
+        Assert.Empty(defaultErrors);
+        Assert.Equal(ObjectApiMapper.DefaultListLimit, defaultQuery!.Limit);
+        Assert.Equal(0, defaultQuery.Offset);
+    }
+
+    [Theory]
+    [InlineData("abc", null)]
+    [InlineData(null, "abc")]
+    [InlineData("0", null)]
+    [InlineData("201", null)]
+    [InlineData(null, "-1")]
+    public void TryParseListQuery_StringOverload_RejectsInvalidPagination(string? limit, string? offset)
+    {
+        var parsed = ObjectApiMapper.TryParseListQuery(null, limit, offset, out var query, out var errors);
 
         Assert.False(parsed);
         Assert.Null(query);

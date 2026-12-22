@@ -12,7 +12,7 @@ public sealed class JobApiMapperTests
     [Fact]
     public void TryParseListQuery_DefaultsAndParsesFilters()
     {
-        var ok = JobApiMapper.TryParseListQuery(null, null, null, null, null, out var query, out var errors);
+        var ok = JobApiMapper.TryParseListQuery(null, null, null, (int?)null, (int?)null, out var query, out var errors);
 
         Assert.True(ok);
         Assert.Empty(errors);
@@ -60,6 +60,39 @@ public sealed class JobApiMapperTests
         int? offset)
     {
         var ok = JobApiMapper.TryParseListQuery(status, destinationId, objectId, limit, offset, out var query, out var errors);
+
+        Assert.False(ok);
+        Assert.Null(query);
+        Assert.NotEmpty(errors);
+    }
+
+    [Fact]
+    public void TryParseListQuery_StringOverload_ParsesPaginationAndDefaults()
+    {
+        var ok = JobApiMapper.TryParseListQuery("retrywait", null, null, "25", "10", out var query, out var errors);
+
+        Assert.True(ok);
+        Assert.Empty(errors);
+        Assert.NotNull(query);
+        Assert.Equal(TransferJobStatus.RetryWait, query!.Status);
+        Assert.Equal(25, query.Limit);
+        Assert.Equal(10, query.Offset);
+
+        var defaults = JobApiMapper.TryParseListQuery(null, null, null, " ", null, out var defaultQuery, out var defaultErrors);
+        Assert.True(defaults);
+        Assert.Empty(defaultErrors);
+        Assert.Equal(TransferJobOperationLimits.DefaultListLimit, defaultQuery!.Limit);
+        Assert.Equal(0, defaultQuery.Offset);
+    }
+
+    [Theory]
+    [InlineData("abc", null)]
+    [InlineData(null, "abc")]
+    [InlineData("0", null)]
+    [InlineData(null, "-1")]
+    public void TryParseListQuery_StringOverload_RejectsInvalidPagination(string? limit, string? offset)
+    {
+        var ok = JobApiMapper.TryParseListQuery(null, null, null, limit, offset, out var query, out var errors);
 
         Assert.False(ok);
         Assert.Null(query);

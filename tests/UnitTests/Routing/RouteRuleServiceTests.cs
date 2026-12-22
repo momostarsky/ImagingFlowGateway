@@ -187,6 +187,21 @@ public sealed class RouteRuleServiceTests
     }
 
     [Fact]
+    public async Task ListAndGet_NormalizeStoredConditionsToCanonicalJson()
+    {
+        var id = Guid.NewGuid();
+        var repository = new FakeRepository();
+        repository.Rules[id] = new RouteRuleDetails(id, 1, "{ \"default\" : true }", [Guid.NewGuid()], true);
+        var service = new RouteRuleService(repository);
+
+        var list = await service.ListAsync(CancellationToken.None);
+        Assert.Equal("{\"default\":true}", Assert.Single(list).Conditions);
+
+        var fetched = await service.GetAsync(id, CancellationToken.None);
+        Assert.Equal("{\"default\":true}", fetched!.Conditions);
+    }
+
+    [Fact]
     public async Task CreateAsync_Throws_ForNullRegistration()
     {
         var service = new RouteRuleService(new FakeRepository());

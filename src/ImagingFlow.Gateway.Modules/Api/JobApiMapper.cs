@@ -12,6 +12,36 @@ public static class JobApiMapper
     /// <summary>未配置认证主体时使用的默认操作者。</summary>
     public const string DefaultActor = "API";
 
+    /// <summary>解析任务列表查询参数（查询字符串形式），非法参数返回错误列表。</summary>
+    public static bool TryParseListQuery(
+        string? status,
+        string? destinationId,
+        string? objectId,
+        string? limit,
+        string? offset,
+        out TransferJobQuery? query,
+        out IReadOnlyList<string> errors)
+    {
+        var parseErrors = new List<string>();
+        var parsedLimit = ParseOptionalInt(limit, "limit", parseErrors);
+        var parsedOffset = ParseOptionalInt(offset, "offset", parseErrors);
+        if (parseErrors.Count > 0)
+        {
+            query = null;
+            errors = parseErrors;
+            return false;
+        }
+
+        return TryParseListQuery(
+            status,
+            destinationId,
+            objectId,
+            parsedLimit,
+            parsedOffset,
+            out query,
+            out errors);
+    }
+
     /// <summary>解析任务列表查询参数，非法参数返回错误列表。</summary>
     public static bool TryParseListQuery(
         string? status,
@@ -162,6 +192,26 @@ public static class JobApiMapper
             result.ErrorCode ?? TransferJobOperationErrorCodes.NotFound,
             result.Message ?? "The transfer job operation failed.",
             []);
+    }
+
+    private static int? ParseOptionalInt(string? value, string name, List<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        if (int.TryParse(
+            value.Trim(),
+            System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out var parsed))
+        {
+            return parsed;
+        }
+
+        errors.Add($"{name} must be an integer.");
+        return null;
     }
 
     private static TransferJobStatus? ParseStatus(string? value, List<string> errors)

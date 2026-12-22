@@ -341,8 +341,8 @@ app.MapDelete("/api/v1/routes/{id:guid}", async (
 
 app.MapGet("/api/v1/objects", async (
     string? routingStatus,
-    int? limit,
-    int? offset,
+    string? limit,
+    string? offset,
     IDicomObjectQueryService queryService,
     CancellationToken cancellationToken) =>
 {
@@ -376,8 +376,8 @@ app.MapGet("/api/v1/jobs", async (
     string? status,
     string? destinationId,
     string? objectId,
-    int? limit,
-    int? offset,
+    string? limit,
+    string? offset,
     ITransferJobQueryService queryService,
     CancellationToken cancellationToken) =>
 {

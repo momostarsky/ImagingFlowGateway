@@ -207,7 +207,7 @@ public sealed class JobApiIntegrationTests(PostgresContainerFixture fixture)
                 .AsNoTracking()
                 .Where(audit => audit.Resource == $"transfer_job:{seed.PendingJobId:D}")
                 .ToListAsync();
-            Assert.Single(audits, audit => audit.Action == TransferJobOperationAuditActions.Paused && audit.Actor == "API");
+            Assert.Equal(2, audits.Count(audit => audit.Action == TransferJobOperationAuditActions.Paused && audit.Actor == "API"));
             Assert.Single(audits, audit => audit.Action == TransferJobOperationAuditActions.Resumed && audit.Actor == "API");
             Assert.Single(audits, audit => audit.Action == TransferJobAuditActions.Cancelled && audit.Actor == "API");
 

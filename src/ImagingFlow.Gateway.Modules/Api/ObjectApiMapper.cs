@@ -12,6 +12,26 @@ public static class ObjectApiMapper
 
     public static bool TryParseListQuery(
         string? routingStatus,
+        string? limit,
+        string? offset,
+        out DicomObjectQuery? query,
+        out IReadOnlyList<string> errors)
+    {
+        var parseErrors = new List<string>();
+        var parsedLimit = ParseOptionalInt(limit, "limit", parseErrors);
+        var parsedOffset = ParseOptionalInt(offset, "offset", parseErrors);
+        if (parseErrors.Count > 0)
+        {
+            query = null;
+            errors = parseErrors;
+            return false;
+        }
+
+        return TryParseListQuery(routingStatus, parsedLimit, parsedOffset, out query, out errors);
+    }
+
+    public static bool TryParseListQuery(
+        string? routingStatus,
         int? limit,
         int? offset,
         out DicomObjectQuery? query,
@@ -76,6 +96,26 @@ public static class ObjectApiMapper
             summary.LocalStorageStatus?.ToString(),
             summary.ArchiveStatus?.ToString(),
             summary.JobCount);
+    }
+
+    private static int? ParseOptionalInt(string? value, string name, List<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        if (int.TryParse(
+            value.Trim(),
+            System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out var parsed))
+        {
+            return parsed;
+        }
+
+        errors.Add($"{name} must be an integer.");
+        return null;
     }
 
     private static RoutingStatus? ParseRoutingStatus(string? value, List<string> errors)

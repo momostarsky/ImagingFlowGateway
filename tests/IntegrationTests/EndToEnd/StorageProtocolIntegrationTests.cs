@@ -139,6 +139,7 @@ public sealed class StorageProtocolIntegrationTests(PostgresContainerFixture fix
                 [
                     "-aet", "TEST_SCU",
                     "-aec", "IMAGINGFLOW",
+                    "-v",
                     "127.0.0.1",
                     gatewayPort.ToString(CultureInfo.InvariantCulture),
                     sourcePath,
@@ -147,7 +148,7 @@ public sealed class StorageProtocolIntegrationTests(PostgresContainerFixture fix
 
             Assert.NotEqual(0, storescu.ExitCode);
             Assert.True(
-                Regex.IsMatch(storescu.Output, "(0x)?A700|Out of Resources", RegexOptions.IgnoreCase),
+                Regex.IsMatch(storescu.Output, "(0x)?A700|Out\\s*of\\s*Resources", RegexOptions.IgnoreCase),
                 $"storescu output did not report 0xA700: {storescu.Output}");
             Assert.DoesNotMatch(new Regex("Status: (Success|0x0000)"), storescu.Output);
 

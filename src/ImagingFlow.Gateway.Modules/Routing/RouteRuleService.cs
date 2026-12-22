@@ -14,11 +14,17 @@ public sealed class RouteRuleService : IRouteRuleService
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
     }
 
-    public Task<IReadOnlyList<RouteRuleDetails>> ListAsync(CancellationToken cancellationToken)
-        => _repository.ListAsync(cancellationToken);
+    public async Task<IReadOnlyList<RouteRuleDetails>> ListAsync(CancellationToken cancellationToken)
+    {
+        var rules = await _repository.ListAsync(cancellationToken).ConfigureAwait(false);
+        return rules.Select(NormalizeConditions).ToArray();
+    }
 
-    public Task<RouteRuleDetails?> GetAsync(Guid id, CancellationToken cancellationToken)
-        => _repository.GetAsync(id, cancellationToken);
+    public async Task<RouteRuleDetails?> GetAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var rule = await _repository.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        return rule is null ? null : NormalizeConditions(rule);
+    }
 
     public async Task<RouteRuleOperationResult> CreateAsync(
         RouteRuleRegistration registration,
@@ -137,6 +143,11 @@ public sealed class RouteRuleService : IRouteRuleService
 
         return errors;
     }
+
+    private static RouteRuleDetails NormalizeConditions(RouteRuleDetails rule)
+        => RouteRuleCondition.TryValidate(rule.Conditions, out var condition, out _)
+            ? rule with { Conditions = condition.ToCanonicalJson() }
+            : rule;
 
     private static RouteRuleOperationResult PriorityConflict(int priority)
         => RouteRuleOperationResult.Conflict(

@@ -124,7 +124,7 @@
 
 | 场景 | Gateway 响应 | 错误码 | 发送端实测行为 |
 |---|---|---|---|
-| 卷状态 Critical/Recovery/Offline 或探针不可用 | C-STORE `0xA700` Out of Resources | `STORAGE_PROTECTION_CRITICAL` | DCMTK `storescu` 退出码非 0，输出 `0xA700`，无成功状态 |
+| 卷状态 Critical/Recovery/Offline 或探针不可用 | C-STORE `0xA700` Out of Resources | `STORAGE_PROTECTION_CRITICAL` | DCMTK `storescu` 退出码非 0，输出 `Refused: OutOfResources`（对应状态码 `0xA700`），无成功状态 |
 | 初始预留不足 | C-STORE `0xA700` | `CAPACITY_RESERVATION_FAILED` | `storescu` 退出码非 0 |
 | 写入中途增量预留不足/击穿应急预留 | C-STORE `0xA700`（关联内正常返回） | `CAPACITY_EXHAUSTED` | `storescu` 退出码非 0，临时文件清理、预留归零 |
 | 接收流容量保护命中 | Association Abort（无 C-STORE 成功响应） | `RECEIVE_GUARD_ABORTED` | `storescu` 报连接中止/失败，无成功语义 |

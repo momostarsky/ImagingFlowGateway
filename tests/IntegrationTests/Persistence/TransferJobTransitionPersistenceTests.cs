@@ -27,7 +27,7 @@ public sealed class TransferJobTransitionPersistenceTests(PostgresContainerFixtu
 
         var (jobId, objectId, destinationId) = await SeedInProgressJobAsync();
         var store = new TransferJobTransitionStore(new TestContextFactory(CreateContext));
-        var occurredAt = DateTimeOffset.UtcNow;
+        var occurredAt = TruncateToMicroseconds(DateTimeOffset.UtcNow);
 
         var delivered = new TransferJobTransitionUpdate(
             jobId,
@@ -104,7 +104,7 @@ public sealed class TransferJobTransitionPersistenceTests(PostgresContainerFixtu
 
         var (jobId, _, _) = await SeedInProgressJobAsync();
         var store = new TransferJobTransitionStore(new TestContextFactory(CreateContext));
-        var occurredAt = DateTimeOffset.UtcNow;
+        var occurredAt = TruncateToMicroseconds(DateTimeOffset.UtcNow);
         var nextRetryAt = occurredAt.AddMinutes(2);
 
         var applied = await store.TryApplyAsync(
@@ -185,6 +185,9 @@ public sealed class TransferJobTransitionPersistenceTests(PostgresContainerFixtu
         await context.SaveChangesAsync();
         return (jobId, objectId, nodeId);
     }
+
+    private static DateTimeOffset TruncateToMicroseconds(DateTimeOffset value)
+        => new(value.Ticks - value.Ticks % TimeSpan.TicksPerMicrosecond, value.Offset);
 
     private sealed class TestContextFactory(Func<GatewayDbContext> createContext) : IDbContextFactory<GatewayDbContext>
     {

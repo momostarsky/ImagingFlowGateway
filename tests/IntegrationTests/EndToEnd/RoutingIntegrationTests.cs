@@ -97,8 +97,8 @@ public sealed class RoutingIntegrationTests(PostgresContainerFixture fixture)
         var factory = new TestDbContextFactory(fixture.ConnectionString);
         var routeStore = new RouteRuleStore(factory);
         var service = new RouteRuleService(routeStore);
-        var preferredNode = await SeedNodeAsync("ROUTE002_PREFERRED");
-        var fallbackNode = await SeedNodeAsync("ROUTE002_FALLBACK");
+        var preferredNode = await SeedNodeAsync("ROUTE2_PREF");
+        var fallbackNode = await SeedNodeAsync("ROUTE2_FALLBACK");
         var preferredRule = await CreateRuleAsync(service, 150, "{\"modality\":\"OT\"}", preferredNode);
         var fallbackRule = await CreateRuleAsync(service, 200, "{\"modality\":\"OT\"}", fallbackNode);
 

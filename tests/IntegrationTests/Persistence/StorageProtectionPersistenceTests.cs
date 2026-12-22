@@ -34,7 +34,7 @@ public sealed class StorageProtectionPersistenceTests(PostgresContainerFixture f
         Assert.Equal(first.Id, second.Id);
         Assert.Equal(StorageVolumeKind.Local, first.Kind);
 
-        var checkedAt = DateTimeOffset.UtcNow;
+        var checkedAt = TruncateToMicroseconds(DateTimeOffset.UtcNow);
         var stateChangedAt = checkedAt.AddSeconds(-5);
         await store.UpdateSnapshotAsync(
             first.Id,
@@ -67,7 +67,7 @@ public sealed class StorageProtectionPersistenceTests(PostgresContainerFixture f
         }
 
         var writer = new StorageProtectionEventWriter(new TestContextFactory(CreateContext));
-        var occurredAt = DateTimeOffset.UtcNow;
+        var occurredAt = TruncateToMicroseconds(DateTimeOffset.UtcNow);
         await writer.WriteAsync(
             new StorageProtectionEventEntry(
                 VolumeId: null,
@@ -112,7 +112,7 @@ public sealed class StorageProtectionPersistenceTests(PostgresContainerFixture f
         }
 
         var store = new CleanupJobStore(new TestContextFactory(CreateContext));
-        var startedAt = DateTimeOffset.UtcNow;
+        var startedAt = TruncateToMicroseconds(DateTimeOffset.UtcNow);
         var job = await store.CreateAsync(
             CleanupJobMode.DryRun,
             candidateCount: 3,
@@ -168,7 +168,7 @@ public sealed class StorageProtectionPersistenceTests(PostgresContainerFixture f
             await context.SaveChangesAsync();
         }
 
-        var detectedAt = DateTimeOffset.UtcNow;
+        var detectedAt = TruncateToMicroseconds(DateTimeOffset.UtcNow);
         var index = new SpoolObjectIndex(new TestContextFactory(CreateContext));
         var missing = await index.MarkMissingAsync([relativePath], detectedAt, CancellationToken.None);
 
@@ -181,6 +181,9 @@ public sealed class StorageProtectionPersistenceTests(PostgresContainerFixture f
         Assert.Equal(StorageProtectionEventType.StartupConsistency, consistencyEvent.EventType);
         Assert.Equal("2.25." + objectId.ToString("N"), consistencyEvent.SopInstanceUid);
     }
+
+    private static DateTimeOffset TruncateToMicroseconds(DateTimeOffset value)
+        => new(value.Ticks - value.Ticks % TimeSpan.TicksPerMicrosecond, value.Offset);
 
     private sealed class TestContextFactory(Func<GatewayDbContext> factory) : IDbContextFactory<GatewayDbContext>
     {

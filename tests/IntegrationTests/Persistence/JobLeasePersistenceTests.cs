@@ -64,7 +64,10 @@ public sealed class JobLeasePersistenceTests(PostgresContainerFixture fixture)
         Assert.Equal(total, claims.GroupBy(claim => claim.JobId).Count(group => group.Count() == 1));
 
         await using var verification = CreateContext();
-        var jobs = await verification.TransferJobs.AsNoTracking().ToListAsync();
+        var jobs = await verification.TransferJobs
+            .AsNoTracking()
+            .Where(job => jobIds.Contains(job.Id))
+            .ToListAsync();
         Assert.Equal(total, jobs.Count);
         Assert.All(jobs, job =>
         {
@@ -77,9 +80,10 @@ public sealed class JobLeasePersistenceTests(PostgresContainerFixture fixture)
             Assert.Null(job.LastErrorMessage);
         });
 
+        var resources = jobIds.Select(jobId => $"transfer_job:{jobId:D}").ToArray();
         var audits = await verification.AuditEvents
             .AsNoTracking()
-            .Where(audit => audit.Action == TransferJobAuditActions.Claimed)
+            .Where(audit => audit.Action == TransferJobAuditActions.Claimed && resources.Contains(audit.Resource))
             .ToListAsync();
         Assert.Equal(total, audits.Count);
         foreach (var jobId in jobIds)
