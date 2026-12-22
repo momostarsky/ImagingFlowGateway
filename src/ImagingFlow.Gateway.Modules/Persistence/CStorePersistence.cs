@@ -72,6 +72,8 @@ public sealed class CStorePersistence : ICStorePersistence
                 Status = TransferJobStatus.Pending,
                 Attempts = 0,
                 NextRetryAt = null,
+                StatusChangedAt = now,
+                CreatedAt = now,
             })
             .ToArray();
 

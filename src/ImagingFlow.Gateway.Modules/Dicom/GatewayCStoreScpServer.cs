@@ -18,6 +18,9 @@ public sealed class GatewayCStoreScpServer : DicomServer<GatewayCStoreScp>
     private readonly DicomResourceLimiter _resourceLimiter;
     private readonly IAuditEventWriter? _auditEventWriter;
     private readonly IIngestionValidator _ingestionValidator;
+    private readonly IStorageAdmissionControl? _admissionControl;
+    private readonly Func<INetworkStream, INetworkStream>? _networkStreamWrapper;
+    private readonly IStorageProtectionEventWriter? _storageEventWriter;
 
     public GatewayCStoreScpServer(
         DicomServerDependencies dependencies,
@@ -26,7 +29,10 @@ public sealed class GatewayCStoreScpServer : DicomServer<GatewayCStoreScp>
         DicomOptions options,
         DicomResourceLimiter? resourceLimiter = null,
         IAuditEventWriter? auditEventWriter = null,
-        IIngestionValidator? ingestionValidator = null)
+        IIngestionValidator? ingestionValidator = null,
+        IStorageAdmissionControl? admissionControl = null,
+        Func<INetworkStream, INetworkStream>? networkStreamWrapper = null,
+        IStorageProtectionEventWriter? storageEventWriter = null)
         : base(dependencies)
     {
         ArgumentNullException.ThrowIfNull(ingestionService);
@@ -39,13 +45,17 @@ public sealed class GatewayCStoreScpServer : DicomServer<GatewayCStoreScp>
         _resourceLimiter = resourceLimiter ?? new DicomResourceLimiter(options.MaxConcurrentStores);
         _auditEventWriter = auditEventWriter;
         _ingestionValidator = ingestionValidator ?? new DicomIngestionValidator(options);
+        _admissionControl = admissionControl;
+        _networkStreamWrapper = networkStreamWrapper;
+        _storageEventWriter = storageEventWriter;
     }
 
     protected override GatewayCStoreScp CreateScp(INetworkStream stream)
     {
         var dependencies = ServiceScope.ServiceProvider.GetRequiredService<DicomServiceDependencies>();
+        var effectiveStream = _networkStreamWrapper?.Invoke(stream) ?? stream;
         return new GatewayCStoreScp(
-            stream,
+            effectiveStream,
             Encoding.ASCII,
             Logger,
             dependencies,
@@ -54,6 +64,8 @@ public sealed class GatewayCStoreScpServer : DicomServer<GatewayCStoreScp>
             _options,
             _resourceLimiter,
             _auditEventWriter,
-            _ingestionValidator);
+            _ingestionValidator,
+            _admissionControl,
+            _storageEventWriter);
     }
 }

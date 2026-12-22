@@ -16,7 +16,8 @@ public sealed record CStoreIngestionRequest(
     string TempFilePath,
     CStoreMetadata Metadata,
     long SizeBytes,
-    string Sha256);
+    string Sha256,
+    IStorageReservationLease? ReservationLease = null);
 
 public enum CStoreFailureKind
 {
@@ -58,6 +59,14 @@ public sealed record SpoolWriteResult(
 public interface ISpoolStorage
 {
     Task<SpoolWriteResult> WriteAsync(string sourcePath, Guid objectId, string sopInstanceUid, CancellationToken cancellationToken);
+
+    Task<SpoolWriteResult> WriteAsync(
+        string sourcePath,
+        Guid objectId,
+        string sopInstanceUid,
+        IStorageReservationLease? reservationLease,
+        CancellationToken cancellationToken)
+        => WriteAsync(sourcePath, objectId, sopInstanceUid, cancellationToken);
 
     Task QuarantineAsync(string sourcePath, string reason, CancellationToken cancellationToken);
 

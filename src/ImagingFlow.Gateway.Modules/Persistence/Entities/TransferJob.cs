@@ -15,4 +15,20 @@ public sealed class TransferJob
     public int Attempts { get; set; }
 
     public DateTimeOffset? NextRetryAt { get; set; }
+
+    public string? LeaseOwner { get; set; }
+
+    public DateTimeOffset? LeaseExpiresAt { get; set; }
+
+    public string? LastErrorCode { get; set; }
+
+    public string? LastErrorMessage { get; set; }
+
+    public DateTimeOffset StatusChangedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public Guid? RouteRuleId { get; set; }
+
+    public string? RouteSnapshotHash { get; set; }
 }

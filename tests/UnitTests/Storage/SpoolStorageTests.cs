@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using ImagingFlow.Gateway.Core.Configuration;
+using ImagingFlow.Gateway.Core.Contracts;
 using ImagingFlow.Gateway.Storage;
 
 namespace ImagingFlow.Gateway.UnitTests.Storage;
@@ -111,6 +112,38 @@ public sealed class SpoolStorageTests : IDisposable
     }
 
     [Fact]
+    public async Task WriteAsync_WithLease_ReportsWrittenBytesIncrementally()
+    {
+        var storage = new SpoolStorage(_root);
+        var source = CreateSourceFile([1, 2, 3, 4, 5, 6]);
+        var lease = new FakeLease { AllowAll = true };
+
+        var result = await storage.WriteAsync(source, Guid.NewGuid(), "1.2.3", lease, CancellationToken.None);
+
+        Assert.Equal(6, result.SizeBytes);
+        Assert.Contains(6, lease.RequestedBytes);
+        Assert.True(File.Exists(result.FullPath));
+        Assert.Empty(Directory.GetFiles(storage.Layout.TempPath));
+    }
+
+    [Fact]
+    public async Task WriteAsync_WhenLeaseRejects_CleansTempFileAndThrowsCapacityException()
+    {
+        var storage = new SpoolStorage(_root);
+        var source = CreateSourceFile([1, 2, 3, 4, 5]);
+        var objectId = Guid.NewGuid();
+        var lease = new FakeLease { AllowAll = false };
+
+        var exception = await Assert.ThrowsAsync<ImagingFlow.Gateway.Core.Contracts.StorageCapacityException>(
+            () => storage.WriteAsync(source, objectId, "1.2.3", lease, CancellationToken.None));
+
+        Assert.Equal("CAPACITY_EXHAUSTED", exception.ErrorCode);
+        Assert.Empty(Directory.GetFiles(storage.Layout.TempPath));
+        var targetPath = storage.Layout.ResolvePath(SpoolLayout.GetObjectRelativePath(objectId));
+        Assert.False(File.Exists(targetPath));
+    }
+
+    [Fact]
     public async Task QuarantineAsync_MovesFile_AndWritesReason()
     {
         var storage = new SpoolStorage(_root);
@@ -159,5 +192,36 @@ public sealed class SpoolStorageTests : IDisposable
         var path = Path.Combine(_root, "source-" + Guid.NewGuid().ToString("N") + ".dcm");
         File.WriteAllBytes(path, content);
         return path;
+    }
+
+    private sealed class FakeLease : IStorageReservationLease
+    {
+        public bool AllowAll { get; init; } = true;
+
+        public List<long> RequestedBytes { get; } = [];
+
+        public Guid LeaseId { get; } = Guid.NewGuid();
+
+        public long ReservedBytes => 0;
+
+        public long WrittenBytes => 0;
+
+        public bool IsActive => true;
+
+        public Task<bool> EnsureCapacityAsync(long totalWrittenBytes, CancellationToken cancellationToken)
+        {
+            RequestedBytes.Add(totalWrittenBytes);
+            return Task.FromResult(AllowAll);
+        }
+
+        public void Commit(long actualBytes)
+        {
+        }
+
+        public void Release()
+        {
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

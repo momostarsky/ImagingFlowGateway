@@ -5,8 +5,10 @@ using ImagingFlow.Gateway.Core.Contracts;
 using ImagingFlow.Gateway.Core.Hosting;
 using ImagingFlow.Gateway.Dicom;
 using ImagingFlow.Gateway.Infrastructure.Hosting;
+using ImagingFlow.Gateway.Lifecycle;
 using ImagingFlow.Gateway.Nodes;
 using ImagingFlow.Gateway.Persistence;
+using ImagingFlow.Gateway.Storage;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -28,6 +30,19 @@ builder.Services.AddSingleton(storageOptions);
 
 builder.Services.AddDbContextFactory<GatewayDbContext>(
     options => options.UseGatewayPostgres(databaseOptions.ConnectionString));
+builder.Services.AddSingleton(services => new SpoolLayout(services.GetRequiredService<GatewayOptions>().DataRootPath));
+builder.Services.AddSingleton<StorageVolumeStore>();
+builder.Services.AddSingleton<IStorageVolumeStore>(services => services.GetRequiredService<StorageVolumeStore>());
+builder.Services.AddSingleton<IStorageProtectionEventQueryStore, StorageProtectionEventStore>();
+builder.Services.AddSingleton<IStorageProtectionEventWriter, StorageProtectionEventWriter>();
+builder.Services.AddSingleton<IAuditEventWriter, AuditEventWriter>();
+builder.Services.AddSingleton<IStoragePolicyStore, StoragePolicyStore>();
+builder.Services.AddSingleton<ICleanupFactProvider, CleanupFactStore>();
+builder.Services.AddSingleton<CleanupJobStore>();
+builder.Services.AddSingleton<ICleanupJobRepository>(services => services.GetRequiredService<CleanupJobStore>());
+builder.Services.AddSingleton<CleanupCandidateCalculator>();
+builder.Services.AddSingleton<CleanupDryRunService>();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<INodeStore, DicomNodeStore>();
 builder.Services.AddSingleton<INodeRegistry, NodeRegistry>();
 builder.Services.AddSingleton<IDicomEchoScu, DicomEchoScu>();
@@ -49,6 +64,100 @@ app.MapGet("/", () => Results.Ok(new
 }));
 app.MapGet("/health/live", () => Results.Ok(new { status = "ok", service = descriptor.ServiceName }));
 app.MapGet("/health/ready", () => Results.Ok(new { status = "ready", service = descriptor.ServiceName }));
+
+app.MapGet("/api/v1/storage/status", async (
+    IStorageVolumeStore volumeStore,
+    IStorageProtectionEventQueryStore eventStore,
+    SpoolLayout layout,
+    StorageOptions options,
+    CancellationToken cancellationToken) =>
+{
+    var snapshot = await volumeStore.GetSnapshotByPathAsync(layout.SpoolPath, cancellationToken);
+    if (snapshot is null)
+    {
+        return Results.NotFound(new ApiErrorResponse(
+            StorageApiErrorCodes.VolumeNotFound,
+            "Storage volume status is not available yet.",
+            []));
+    }
+
+    var latestRejection = await eventStore.GetLatestRejectionAsync(cancellationToken);
+    return Results.Ok(StorageApiMapper.ToStatusResponse(snapshot, options, latestRejection));
+});
+
+app.MapGet("/api/v1/storage/events", async (
+    DateTimeOffset? from,
+    DateTimeOffset? to,
+    string? eventType,
+    int? limit,
+    IStorageProtectionEventQueryStore eventStore,
+    CancellationToken cancellationToken) =>
+{
+    if (!StorageApiMapper.TryParseEventQuery(from, to, eventType, limit, out var query, out var errors))
+    {
+        return Results.BadRequest(new ApiErrorResponse(
+            StorageApiErrorCodes.ValidationFailed,
+            "Storage event query parameters are invalid.",
+            errors));
+    }
+
+    var events = await eventStore.QueryAsync(query, cancellationToken);
+    return Results.Ok(events.Select(StorageApiMapper.ToEventResponse).ToArray());
+});
+
+app.MapGet("/api/v1/storage/policies", async (
+    IStoragePolicyStore policyStore,
+    CancellationToken cancellationToken) =>
+{
+    var policy = await policyStore.GetOrCreateAsync(cancellationToken);
+    return Results.Ok(StorageApiMapper.ToPolicyResponse(policy));
+});
+
+app.MapPut("/api/v1/storage/policies", async (
+    StoragePolicyWriteRequest request,
+    IStoragePolicyStore policyStore,
+    CancellationToken cancellationToken) =>
+{
+    var candidate = StorageApiMapper.ToPolicySnapshot(request);
+    var result = await policyStore.UpdateAsync(candidate, request.ConfirmHighRisk, cancellationToken);
+    return result.Status switch
+    {
+        StoragePolicyUpdateStatus.Success => Results.Ok(StorageApiMapper.ToPolicyResponse(result.Policy!)),
+        StoragePolicyUpdateStatus.HighRiskConfirmationRequired => Results.BadRequest(new ApiErrorResponse(
+            StorageApiErrorCodes.HighRiskConfirmationRequired,
+            result.ErrorMessage ?? "High-risk policy changes require confirmation.",
+            [])),
+        _ => Results.BadRequest(new ApiErrorResponse(
+            StorageApiErrorCodes.ValidationFailed,
+            result.ErrorMessage ?? "Storage policy is invalid.",
+            [])),
+    };
+});
+
+app.MapGet("/api/v1/cleanup/jobs", async (
+    int? limit,
+    ICleanupJobRepository jobRepository,
+    CancellationToken cancellationToken) =>
+{
+    if (!CleanupApiMapper.TryParseJobsLimit(limit, out var parsedLimit, out var errors))
+    {
+        return Results.BadRequest(new ApiErrorResponse(
+            CleanupApiErrorCodes.ValidationFailed,
+            "Cleanup jobs query parameters are invalid.",
+            errors));
+    }
+
+    var jobs = await jobRepository.ListRecentAsync(parsedLimit, cancellationToken);
+    return Results.Ok(jobs.Select(CleanupApiMapper.ToJobResponse).ToArray());
+});
+
+app.MapPost("/api/v1/cleanup/dry-run", async (
+    CleanupDryRunService service,
+    CancellationToken cancellationToken) =>
+{
+    var result = await service.RunAsync(cancellationToken);
+    return Results.Ok(CleanupApiMapper.ToDryRunResponse(result));
+});
 
 app.MapGet("/api/v1/nodes", async (INodeRegistry registry, CancellationToken cancellationToken) =>
 {

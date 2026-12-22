@@ -3,7 +3,7 @@
 **依据文档：** [ImagingFlowGatway技术方案.md](./ImagingFlowGatway技术方案.md)（V2.2）  
 **台账版本：** V1.0（基线）  
 **基线日期：** 2026-12-19  
-**当前状态：** 技术方案 V2.2 已完成；本机开发环境已就绪（.NET 10.0.405、Docker 29.10.2、Compose v5.8.1、DCMTK 3.6.6、dotnet-ef 10.0.16）；M0 已完成（M0-T1、M0-T2、M0-T3、M0-T4、M0-T5、M0-T6、M0-T7 已完成）；M1 已完成（M1-T1、M1-T2、M1-T3、M1-T4、M1-T5、M1-T6 已完成）；M2 进行中（M2-T1 已完成）；源码开发完成度 14/20（M0 7/7 + M1 6/6 + M2 1/7）；下一任务 M2-T2  
+**当前状态：** 技术方案 V2.2 已完成；本机开发环境已就绪（.NET 10.0.405、Docker 29.10.2、Compose v5.8.1、DCMTK 3.6.6、dotnet-ef 10.0.16）；M0 已完成（7/7）；M1 已完成（6/6）；M2 已完成（7/7）；M3 进行中（M3-T1 任务状态机与统一迁移服务已完成，单元测试 1000/1000、Release 构建零警告、格式检查通过；PostgreSQL 并发迁移集成测试已编写，因当前执行环境无 Docker 权限/无可用 PostgreSQL 待 CI 环境复核；M2 T3–T7 与 M3-T1 提交及 tag 待明确授权）；源码开发完成度 21/26（M0 7/7 + M1 6/6 + M2 7/7 + M3 1/6）；下一任务 M3-T2  
 **适用范围：** 开发、测试、代码审查、里程碑验收与客户试用跟踪
 
 ---
@@ -16,8 +16,8 @@
 |---|---|---|---:|---:|---:|---|---|
 | M0 项目初始化与基础工程建设 | 0.1 | 已完成 | 100% | 7 | 7 | 仓库与开发环境准备（.NET 10 SDK、Docker、PostgreSQL、DCMTK） | 进入 M1（DICOM 通信） |
 | M1 DICOM 通信 | 0.1 | 已完成 | 100% | 6 | 6 | M0；已安装 DCMTK | 进入 M2（可靠接收与存储容量保护） |
-| M2 可靠接收与存储容量保护 | 0.2 | 进行中 | 14% | 7 | 1 | M1 | M2-T2 元数据校验与存储实体持久化 |
-| M3 持久化队列与路由转发 | 0.3 | 未开始 | 0% | 6 | 0 | M2 | 任务状态机与 Delivery Worker |
+| M2 可靠接收与存储容量保护 | 0.2 | 已完成 | 100% | 7 | 7 | M1 | 进入 M3-T1（多进程集成/DCMTK 拒绝证据待有 Docker 环境复核） |
+| M3 持久化队列与路由转发 | 0.3 | 进行中 | 17% | 6 | 1 | M2 | M3-T2 调度与租约（M3-T1 已完成） |
 | M4 管理运维与可观测性 | 0.4 | 未开始 | 0% | 5 | 0 | M3 | 认证授权、API、UI、指标与备份恢复 |
 | M4B 安全增强、TLS、授权边界与诊断包 | 0.4 | 未开始 | 0% | 5 | 0 | M4 | TLS/mTLS、License 边界、脱敏诊断包 |
 | M5 存储生命周期与远程归档（V1.1） | 1.1 | 未开始 | 0% | 7 | 0 | M2、M3、M4、M4B；远端存储测试环境 | StorageSyncWorker 与远端校验 |
@@ -25,7 +25,7 @@
 | M7 客户试用 | 0.9 | 未开始 | 0% | 4 | 0 | M0–M6 可运行版本 | 兼容性矩阵与故障演练 |
 | M8 V1.0 发布 | 1.0 | 未开始 | 0% | 3 | 0 | M7 缺陷修复与发布准入验收 | 发布候选冻结与最终审查 |
 
-**当前总体进度：** 方案基线 100%；源码与测试 14/20（M0 7/7 + M1 6/6 + M2 1/7，2/10 里程碑完成）；当前处于 **M2 进行中**（M2-T1 已完成，下一任务 M2-T2）。  
+**当前总体进度：** 方案基线 100%；源码与测试 21/26（M0 7/7 + M1 6/6 + M2 7/7 + M3 1/6，3/10 里程碑完成）；当前处于 **M3 进行中阶段**（M3-T1 已完成，下一任务 M3-T2；M2 集成/DCMTK 拒绝证据与 M3-T1 PostgreSQL 并发迁移证据待有 Docker 环境复核）。  
 **开发顺序：** M0 → M1 → M2 → M3 → M4 → M4B → M5 → M6 → M7 → M8。  
 **版本说明：** M5 的功能归属 V1.1，但按技术方案顺序在 M6 前建设；V1.0 发布验收不包含远程归档完整功能，但包含 M2 本地保留策略基础与 M6 科研导出。  
 **计划基线（2026-12-22 依赖审计修订）：** M2–M8 任务计划已同步修订并回写本台账：M6-T4 拆分 T4a（映射加密存储，先于 T3）/T4b（授权/重标识边界，后于 T3）；M6-T6 为独立校验器且含烧录纯规则、M6-T7 仅做放行授权与审计、M6-T5 在 T6/T7 之后编排；M4B 的 SEC-005 验收按“当时已存在能力”关闭，Verified-before-Cleanup 与脱敏 Fail-Closed 在 M5-T5/M6-T6 追加 License 失效回归、M8 汇总；启动扫描归 M2、保留判定归 M2-T7（M5 只执行）；`cleanup_job` 统一使用 `mode`；告警使用独立 `alert_event`；M2-T4 提供卷无关预留抽象；M4-T4 增加 DICOM 监听心跳；合规边界文档唯一来源 M6-T9 → M7-T4 → M8-T2。任务状态与完成度不变。
@@ -204,17 +204,17 @@
 
 **目标版本：** 0.2  
 **前置依赖：** M1  
-**状态：** 进行中
+**状态：** 已完成（M2-T1 ～ M2-T7；多进程集成/DCMTK 拒绝证据待有 Docker 环境复核）
 
 | 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
 |---|---|---|---|---|---|
 | M2-T1 | Spool 目录布局与原子写入；临时文件、隔离区、启动扫描与孤儿文件恢复；路径安全 | `Storage.Spool` 模块；Spool 布局与目录权限；启动扫描报告 | 写入 temp → fsync → 原子 rename；进程中断后可恢复/隔离；路径穿越被拒绝 | 原子写入/rename 逻辑、路径生成与穿越防护、扫描分类、异常清理单测 | 已完成（[验证记录](./verification/m2-t1-spool-startup.md)） |
-| M2-T2 | DICOM 元数据提取与校验（UID/SOP Class/Transfer Syntax）、SHA-256；对象与存储实体持久化（`dicom_object`、`storage_volume`、`storage_object`、`storage_protection_event`）；`cleanup_job.mode` 唯一模式字段；缺失对象标记与孤儿隔离（文件级一致性唯一归属，供 M3 复用） | `Ingestion.Validator`；EF Core 存储实体迁移；对象元数据与存储保护事件记录 | DICOM-002；对象落盘后记录 PERSISTED；哈希与文件一致；DB 失败不返回成功；缺失对象标记 `Missing` 且事件可查（REC-002/003） | 元数据提取、UID/TS 校验、哈希计算、状态字段计算、启动扫描缺失/孤儿边界单测 | 未开始 |
-| M2-T3 | StorageMonitorService：10 秒刷新；Warning 20%、Critical 10%、Minimum Free Space、Emergency Reserve；启动首次采样 | `StorageMonitorService`；容量快照与采集指标 | 阈值触发与状态查询 API 正确；磁盘采样与配置变更生效 | 阈值判定（百分比/绝对容量任一触发）、状态计算、配置边界单测 | 未开始 |
-| M2-T4 | Admission Control 原子预留/核销/释放：`MaxObjectSize` 上限、初始预留、分块写入增量检查、卷级排他锁、并发控制；卷无关预留抽象（`IVolumeCapacityProvider`/`StorageVolumeKey`，供 M5/M6 复用） | Admission Control 与 Reservation 模块（含卷无关 `IVolumeCapacityProvider`）；容量拒绝/预留/核销记录 | STO-003/004/006：并发不超额、失败释放、未知大小/大对象不超额、卷锁冲突拒绝；进程重启重建 | 并发预留原子性（逻辑/锁）、释放路径、增量核销、上限与边界、卷锁状态、卷无关抽象参数校验单测；PG/文件集成测试配套 | 未开始 |
-| M2-T5 | C-STORE 容量拒绝状态码与阶段行为（含 `0xA700`）；发送端识别验证 | 拒绝状态码映射；DCMTK `storescu` 识别验证记录 | STO-001/006；DCMTK 能正确识别 Failure；拒绝不留成功记录与临时文件 | 状态码阶段映射、拒绝路径、临时文件清理单测 | 未开始 |
-| M2-T6 | Normal/Warning/Critical/Recovery 滞回状态机；存储保护事件日志与 API | 存储保护状态机；事件日志；`/storage/status`、`/storage/events`、`/storage/policies` API | STO-002/005/007；状态变化、拒绝原因、阈值与时间戳可查询；滞回正确 | 全部状态迁移、滞回边界、重复事件/并发更新单测 | 未开始 |
-| M2-T7 | 保留策略评估、清理候选计算与 dry-run 审计；实现清理红线（无已验证远端副本默认不自动清理）；判定逻辑唯一归属 M2-T7，M5 仅复用执行不重写 | `Lifecycle.Retention` 模块；清理候选与 dry-run 记录（`cleanup_job.mode=DryRun`）；策略 API | LIFE-001/002/005；无归档不自动删除；保留期/转发状态不符不清理；审计可查 | 保留期计算、转发状态门禁、清理红线判定、dry-run 记录（`mode=DryRun`）单测 | 未开始 |
+| M2-T2 | DICOM 元数据提取与校验（UID/SOP Class/Transfer Syntax）、SHA-256；对象与存储实体持久化（`dicom_object`、`storage_volume`、`storage_object`、`storage_protection_event`）；`cleanup_job.mode` 唯一模式字段；缺失对象标记与孤儿隔离（文件级一致性唯一归属，供 M3 复用） | `Ingestion.Validator`；EF Core 存储实体迁移；对象元数据与存储保护事件记录 | DICOM-002；对象落盘后记录 PERSISTED；哈希与文件一致；DB 失败不返回成功；缺失对象标记 `Missing` 且事件可查（REC-002/003） | 元数据提取、UID/TS 校验、哈希计算、状态字段计算、启动扫描缺失/孤儿边界单测 | 已完成（[验证记录](./verification/m2-t2-ingestion-persistence.md)） |
+| M2-T3 | StorageMonitorService：10 秒刷新；Warning 20%、Critical 10%、Minimum Free Space、Emergency Reserve；启动首次采样 | `StorageMonitorService`；容量快照与采集指标 | 阈值触发与状态查询 API 正确；磁盘采样与配置变更生效 | 阈值判定（百分比/绝对容量任一触发）、状态计算、配置边界单测 | 已完成（[验证记录](./verification/m2-t3-storage-monitor.md)） |
+| M2-T4 | Admission Control 原子预留/核销/释放：`MaxObjectSize` 上限、初始预留、分块写入增量检查、卷级排他锁、并发控制；卷无关预留抽象（`IVolumeCapacityProvider`/`StorageVolumeKey`，供 M5/M6 复用） | Admission Control 与 Reservation 模块（含卷无关 `IVolumeCapacityProvider`）；容量拒绝/预留/核销记录 | STO-003/004/006：并发不超额、失败释放、未知大小/大对象不超额、卷锁冲突拒绝；进程重启重建 | 并发预留原子性（逻辑/锁）、释放路径、增量核销、上限与边界、卷锁状态、卷无关抽象参数校验单测；PG/文件集成测试配套 | 已完成（[验证记录](./verification/m2-t4-admission-control.md)） |
+| M2-T5 | C-STORE 容量拒绝状态码与阶段行为（含 `0xA700`）；发送端识别验证 | 拒绝状态码映射；DCMTK `storescu` 识别验证记录 | STO-001/006；DCMTK 能正确识别 Failure；拒绝不留成功记录与临时文件 | 状态码阶段映射、拒绝路径、临时文件清理单测 | 已完成（[验证记录](./verification/m2-t5-capacity-status.md)；DCMTK 闭环待有 Docker/PostgreSQL 环境执行） |
+| M2-T6 | Normal/Warning/Critical/Recovery 滞回状态机；存储保护事件日志与 API | 存储保护状态机；事件日志；`/storage/status`、`/storage/events`、`/storage/policies` API | STO-002/005/007；状态变化、拒绝原因、阈值与时间戳可查询；滞回正确 | 全部状态迁移、滞回边界、重复事件/并发更新单测 | 已完成（[验证记录](./verification/m2-t6-storage-apis.md)） |
+| M2-T7 | 保留策略评估、清理候选计算与 dry-run 审计；实现清理红线（无已验证远端副本默认不自动清理）；判定逻辑唯一归属 M2-T7，M5 仅复用执行不重写 | `Lifecycle.Retention` 模块；清理候选与 dry-run 记录（`cleanup_job.mode=DryRun`）；策略 API | LIFE-001/002/005；无归档不自动删除；保留期/转发状态不符不清理；审计可查 | 保留期计算、转发状态门禁、清理红线判定、dry-run 记录（`mode=DryRun`）单测 | 已完成（[验证记录](./verification/m2-t7-retention-dryrun.md)） |
 
 **里程碑交付物：** `Storage.Spool`、`Storage.CapacityProtection`、`Ingestion.Validator`、`Lifecycle.Retention`；存储实体迁移；存储状态/事件/策略/清理 API；STO-001~007、REC-001~004、LIFE-001/002/005 测试报告；RAID 部署与容量规划文档；部署包。  
 **里程碑验收：** 空间不足明确 Failure 且无成功记录；并发不超额；失败释放；滞回正确；成功响应严格建立在落盘+DB 提交；无归档默认不自动删除；DCMTK 正确识别拒绝结果。  
@@ -224,11 +224,11 @@
 
 **目标版本：** 0.3  
 **前置依赖：** M2  
-**状态：** 未开始
+**状态：** 进行中（M3-T1 已完成，下一任务 M3-T2）
 
 | 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
 |---|---|---|---|---|---|
-| M3-T1 | `transfer_job`/`transfer_attempt` 状态机与统一状态迁移服务；任务与路由实体迁移 | `Data.Persistence`；任务/尝试实体；统一状态迁移服务 | 合法迁移成功、非法迁移拒绝；状态迁移记录可追踪；迁移测试通过 | 全部状态迁移矩阵、非法迁移抛出/拒绝、重复迁移幂等/审计单测 | 未开始 |
+| M3-T1 | `transfer_job`/`transfer_attempt` 状态机与统一状态迁移服务；任务与路由实体迁移 | `Data.Persistence`；任务/尝试实体；统一状态迁移服务 | 合法迁移成功、非法迁移拒绝；状态迁移记录可追踪；迁移测试通过 | 全部状态迁移矩阵、非法迁移抛出/拒绝、重复迁移幂等/审计单测 | 已完成（[验证记录](./verification/m3-t1-job-state-machine.md)） |
 | M3-T2 | Queue Scheduler 原子领取（PostgreSQL 并发安全或租约） | Scheduler 与领取逻辑 | 多 Worker 并发领取不重复；崩溃/超时后任务可回收；DB 集成测试 | 领取/续租/释放逻辑（仓储抽象）、时间边界单测；PG 并发集成测试 | 未开始 |
 | M3-T3 | Delivery Worker（C-STORE SCU）；错误分类（可恢复/永久/UNKNOWN）；指数退避+抖动、最大尝试、Dead Letter | `Delivery.Worker`；错误分类与重试策略；Dead Letter 状态 | SEND-001~004、REC-001；目标离线进入 RETRY_WAIT、永久错误 FAILED、UNKNOWN 可重试、人工重试生成新尝试 | 错误分类、退避时间与抖动边界、最大尝试、Dead Letter 转换、UNKNOWN 处理单测 | 未开始 |
 | M3-T4 | 人工重试/暂停/恢复；崩溃恢复与启动 reconciliation（仅任务级：`InProgress` 过期租约回收；复用 M2 启动扫描报告，不重复扫描/标记/隔离） | 任务操作 API/服务；启动恢复逻辑；恢复报告 | REC-001~003；进程终止重启后任务恢复；M2 已标记的缺失对象在报告中可见且无重复事件 | reconciliation 分类、重试/暂停/恢复权限与状态前置条件单测 | 未开始 |
@@ -392,5 +392,13 @@
 | 2026-12-21 | M1-T5 完成 | 未开始 → 已完成 | `src/ImagingFlow.Gateway.Modules/Core/Configuration/DicomOptions.cs`/`DicomOptionsValidator.cs`（`DicomCompatibilityOptions` 默认关闭、白名单/UID 校验）、`Core/Contracts/AuditContracts.cs`（`AuditEntry`、`IAuditEventWriter`）、`Persistence/AuditEventWriter.cs`（`audit_event` 持久化）、`Dicom/DicomCompatibilityPolicy.cs`（严格矩阵 + 按 Calling AE Title 限定的宽容策略、`PERMISSIVE_PARSING_USED`）、`Dicom/DicomAssociationNegotiator.cs`、`Dicom/DicomObjectValidator.cs`、`Dicom/DicomTransferSyntaxSupport.cs`、`Dicom/GatewayCStoreScp.cs`（宽容协商/对象校验、关联与对象级审计、审计失败 fail-closed）、`Dicom/GatewayCStoreScpServer.cs`、`WorkerHost/DicomScpHostedService.cs`、`WorkerHost/Program.cs`、`WorkerHost/appsettings.json`、`tests/UnitTests/Dicom/DicomCompatibilityTests.cs`、`tests/UnitTests/Configuration/`（兼容配置默认值/绑定/校验）、`tests/UnitTests/Persistence/AuditEventWriterTests.cs`、`tests/IntegrationTests/EndToEnd/DicomCompatibilityAndBidirectionalTests.cs`（COMPAT-001 默认关闭拒绝、白名单调用方接受并审计、非白名单拒绝且无审计）、`docs/dicom-support-matrix.md`、`docs/dicom-support-matrix.en.md`、`docs/verification/m1-t5-compatibility.md`、`artifacts/verification/m1-t5-compatibility.json` | `dotnet build` 零警告；`dotnet format --verify-no-changes` 通过；单元测试 756/756 通过（新增兼容策略默认关闭/白名单/显式语法覆盖、Association 协商、对象校验、SCP 接受与审计、审计失败 fail-closed、审计持久化与配置校验用例）；覆盖率门禁通过（总体行 2668/2731 97.7%、分支 976/1044 93.5%；Dicom 803/808 99.4%/317/326 97.2%、Core 318/323 98.5%、Persistence 554/574 96.5%）；集成测试 30/30 通过（新增 COMPAT-001：默认关闭时 DCMTK `storescu` 仅提议 Deflated Explicit VR LE 被拒绝且无入库/无审计；白名单 `LEGACY_SCU` 接受并写入 `PERMISSIVE_PARSING_USED` 审计（`association:LEGACY_SCU` 与 `dicom_object:{SopInstanceUid}`）；非白名单调用方拒绝且无审计）；`verify-hosts.sh` 通过；`verify-docker.sh` 通过（使用本机缓存镜像覆盖因 `mcr.microsoft.com` 连接重置失败的外部镜像拉取） |
 | 2026-12-21 | M1-T6 完成 | 未开始 → 已完成 | `src/ImagingFlow.Gateway.Modules/Dicom/GatewayCStoreScp.cs`（全部日志模板含 `CorrelationId`、PHI 脱敏、失败日志 `FailureKind`/`ErrorCode`、拒绝关联含 `CallingAE`）、`Dicom/DicomStoreScu.cs`/`DicomEchoScu.cs`（每次发送生成 `CorrelationId` 并写入状态失败/Association 拒绝/超时/异常日志模板）、`tests/UnitTests/Dicom/DicomStructuredLoggingTests.cs`（关联 ID 跨 C-ECHO/C-STORE、PHI 脱敏、错误码/失败分类、拒绝关联日志）、`docs/logging-and-error-codes.md`（日志字段、错误码、状态码映射、审计动作与配置校验规范）、`docs/dicom-support-matrix.md`/`docs/dicom-support-matrix.en.md`、`README.md`、`.env.example`（兼容模式环境变量占位）、`tests/IntegrationTests/EndToEnd/DicomCompatibilityAndBidirectionalTests.cs`（fo-dicom SCU → Gateway SCP、Gateway SCU → DCMTK `storescp`）、`docs/verification/m1-t6-protocol-report.md`、`artifacts/verification/m1-t6-protocol-report.json`、`deployment/docker/Dockerfile` 与 Docker 镜像重建 | `dotnet build` 零警告；`dotnet format --verify-no-changes` 通过；单元测试 756/756 通过（含 3 个结构化日志/PHI 脱敏/错误码/拒绝关联日志用例与文档一致性检查）；覆盖率门禁通过（总体行 2668/2731 97.7%、分支 976/1044 93.5%）；集成测试 30/30 通过（fo-dicom SCU → Gateway C-STORE、Gateway C-STORE SCU → DCMTK `storescp`、DCMTK → Gateway → DCMTK 全链路、C-ECHO 双向与异常路径、DICOM-001~005、并发上限、COMPAT-001）；宿主验证 API `/health/live` 与 Worker 启动/DICOM SCP 监听通过；Docker Compose 构建 `api`/`worker` 镜像，`api`/`worker`/`postgres` 容器均 healthy，`/health/live` 与 `/health/ready` 正常，`verify-docker.sh` 通过 |
 | 2026-12-22 | 计划依赖审计与 M2–M8 任务计划修订 | 文档同步（任务状态不变） | `docs/M2里程碑开发任务计划.md` 至 `docs/M8里程碑开发任务计划.md`、本文件 1.1/4.3–4.10 | 修复 4 处隐性循环依赖（M6-T3↔T4、T5↔T6、T6↔T7、M4B 验收↔M5/M6）与重复/边界冲突；同步 M2–M8 前置依赖、执行顺序与验收断言切分；当前进度仍为 M2 进行中（M2-T1 已完成，下一任务 M2-T2） |
+| 2026-12-22 | M2-T2 元数据校验与存储实体持久化 | 未开始 → 已完成 | `Dicom/DicomIngestionValidator.cs`、`Storage/SpoolStartupScanner.cs`、存储保护 schema 迁移 `20261222004705_AddStorageProtectionSchema`、`Persistence/StorageProtectionEventWriter.cs`、`CleanupJobStore.cs`、`docs/verification/m2-t2-ingestion-persistence.md` | 单元测试 807/807 通过；新增校验器边界/启动一致性/配置/迁移与持久化测试；多进程集成测试已编写，因无 Docker 未执行 |
+| 2026-12-22 | M2-T3 StorageMonitorService 与状态查询 | 未开始 → 已完成 | `Storage/StorageProtectionStateMachine.cs`、`FileSystemDiskCapacityProbe.cs`、`SpoolCapacityState.cs`、`StorageMonitorService.cs`、`Api/StorageApiMapper.cs`、`GET /api/v1/storage/status`、`docs/verification/m2-t3-storage-monitor.md` | 单元测试 839/839 通过；状态机滞回/探针/监控首采/状态映射覆盖；多进程环境测试待 CI |
+| 2026-12-22 | M2-T4 Admission Control 原子预留 | 未开始 → 已完成 | `Storage/StorageReservationManager.cs`、`StorageReservationLease.cs`、`ReceiveCapacityGuard.cs`、`CapacityGuardNetworkStream.cs`、`SpoolStorage` 增量回调、SCP 接入、`docs/verification/m2-t4-admission-control.md` | 单元测试 863/863 通过；并发不超额/增量向上取整/幂等释放/接收期保护流/SCP 拒绝与提交覆盖；集成待 CI |
+| 2026-12-22 | M2-T5 拒绝状态码与 DCMTK 识别 | 未开始 → 已完成（DCMTK 闭环待环境） | `Dicom/DicomStatusMapper.cs`（拒绝原因与 `0x0110` 细化）、`GatewayCStoreScp` 阶段行为与事件、`scripts/test/m2-capacity-rejection.sh`、`docs/dicom-support-matrix.md` 4.1、`docs/verification/m2-t5-capacity-status.md` | 单元测试 877/877 通过；脚本 `bash -n` 通过且本机 `storescu` 可用；因无 Docker/PostgreSQL 未执行真实 DCMTK 拒绝闭环 |
+| 2026-12-22 | M2-T6 事件与存储 API | 未开始 → 已完成 | `Persistence/StorageProtectionEventStore.cs`、`StoragePolicyStore.cs`、`GET/PUT /api/v1/storage/policies`、`GET /api/v1/storage/events`、`/storage/status` 拒绝摘要、`StorageMonitorService` 采样串行化、`docs/verification/m2-t6-storage-apis.md` | 单元测试 898/898 通过；InMemory 验证策略播种/校验/高风险确认/审计与事件过滤分页；PostgreSQL 集成待 CI |
+| 2026-12-22 | M2-T7 保留策略与 dry-run | 未开始 → 已完成 | `Lifecycle/RetentionEvaluator.cs`、`CleanupCandidateCalculator.cs`、`CleanupDryRunService.cs`、`Persistence/CleanupFactStore.cs`、`POST /api/v1/cleanup/dry-run`、`GET /api/v1/cleanup/jobs`、`docs/storage-capacity-planning.md`、`docs/verification/m2-t7-retention-dryrun.md` | 单元测试 923/923 通过；保留红线/边界/高风险仅标记/dry-run 不删文件与事件记录覆盖；PostgreSQL 集成待 CI |
+| 2026-12-22 | M2 整体验收与台账同步 | 进行中 → 已完成（待集成环境复核） | `docs/verification/m2-acceptance.md`、本文件 1.1/4.3/6 | Release 构建零警告、`dotnet format --verify-no-changes` 通过、单元测试 923/923 通过；STO-001~007、REC-001~004、LIFE-001/002/005 已映射；多进程集成与 DCMTK 拒绝闭环受当前环境无 Docker/PostgreSQL 限制待 CI 执行；Git 提交/tag `v0.2-m2` 待明确授权后执行；下一任务 M3-T1 |
+| 2026-12-22 | M3-T1 任务状态机与统一迁移服务 | 未开始 → 已完成 | `Core/Domain/DomainEnums.cs`（`DeadLetter`）、`Core/Contracts/JobContracts.cs`、`Jobs/TransferJobStateMachine.cs`、`Jobs/TransferJobTransitionService.cs`、`Persistence/TransferJobTransitionStore.cs`、`Persistence/TransferJobStore.cs`（改经统一迁移服务）、`transfer_job` 新字段与迁移 `20261222020047_AddTransferJobStateMachine`、`docs/logging-and-error-codes.md`、`docs/verification/m3-t1-job-state-machine.md` | Release 构建零警告、`dotnet format --verify-no-changes` 通过、单元测试 1000/1000 通过（新增 77：全量迁移矩阵/非法拒绝/幂等/并发冲突/审计字段/DeadLetter/条件更新/模型与文档一致性）；核心模块覆盖率 Jobs 99.3%/91.2%、Core 97.8%/95.9%；PostgreSQL 并发迁移集成测试已编写，因无 Docker 环境待 CI 执行；Git 提交待明确授权；下一任务 M3-T2 |
 
 **后续更新模板：** 每次完成任务后在本表追加记录，并在 1.1 看板中更新完成度；里程碑完成时必须同步更新状态、Git tag、测试报告与验收证据链接。

@@ -4,7 +4,9 @@ using FellowOakDicom;
 using FellowOakDicom.Network;
 using ImagingFlow.Gateway.Core.Configuration;
 using ImagingFlow.Gateway.Core.Contracts;
+using ImagingFlow.Gateway.Core.Domain;
 using ImagingFlow.Gateway.Dicom;
+using ImagingFlow.Gateway.Ingestion;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -139,7 +141,7 @@ public sealed class GatewayCStoreScpTests
     [Theory]
     [InlineData(CStoreFailureKind.Validation, (ushort)0xC000)]
     [InlineData(CStoreFailureKind.Capacity, (ushort)0xA700)]
-    [InlineData(CStoreFailureKind.Storage, (ushort)0xA700)]
+    [InlineData(CStoreFailureKind.Storage, (ushort)0x0110)]
     [InlineData(CStoreFailureKind.Routing, (ushort)0x0110)]
     [InlineData(CStoreFailureKind.Persistence, (ushort)0x0110)]
     public async Task OnCStoreRequestAsync_MapsIngestionFailure_ToDicomStatus(CStoreFailureKind kind, ushort expectedCode)
@@ -177,6 +179,212 @@ public sealed class GatewayCStoreScpTests
 
         Assert.Equal(DicomPresentationContextResult.Proposed, association.PresentationContexts.Single().Result);
         Assert.NotEmpty(stream.Bytes);
+    }
+
+    [Fact]
+    public async Task OnCStoreRequestAsync_RejectsWithOutOfResourcesAndDeletesTemp_WhenAdmissionDenied()
+    {
+        var admission = new FakeAdmissionControl
+        {
+            Result = StorageAdmissionResult.Rejected(new StorageAdmissionRejection(
+                StorageAdmissionRejectionReason.StorageProtectionCritical,
+                "STORAGE_PROTECTION_CRITICAL",
+                "Storage protection status is Critical; reception is rejected.")),
+        };
+        var ingestion = new FakeIngestionService();
+        var scp = CreateScp(out _, ingestion, admissionControl: admission);
+        var path = CreateSyntheticFile();
+        try
+        {
+            var response = await scp.OnCStoreRequestAsync(CreateCStoreRequest(path));
+
+            Assert.Equal(DicomState.Failure, response.Status.State);
+            Assert.Equal(0xA700, response.Status.Code);
+            Assert.Contains("Storage protection status is Critical", response.Status.ErrorComment, StringComparison.Ordinal);
+            Assert.Equal(0, ingestion.CallCount);
+            Assert.False(File.Exists(path));
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task OnCStoreRequestAsync_CommitsLease_WhenIngestionSucceeds()
+    {
+        var lease = new FakeLease();
+        var admission = new FakeAdmissionControl
+        {
+            Result = StorageAdmissionResult.Allowed(lease),
+        };
+        var ingestion = new FakeIngestionService
+        {
+            Result = CStoreIngestionResult.Succeeded(Guid.NewGuid(), 1),
+        };
+        var scp = CreateScp(out _, ingestion, admissionControl: admission);
+        var path = CreateSyntheticFile();
+        try
+        {
+            var response = await scp.OnCStoreRequestAsync(CreateCStoreRequest(path));
+
+            Assert.Equal(DicomState.Success, response.Status.State);
+            Assert.Same(lease, ingestion.LastRequest!.ReservationLease);
+            Assert.Equal(new FileInfo(path).Length, lease.CommittedBytes);
+            Assert.Equal(0, lease.ReleaseCount);
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task OnCStoreRequestAsync_ReleasesLease_WhenIngestionFails()
+    {
+        var lease = new FakeLease();
+        var admission = new FakeAdmissionControl
+        {
+            Result = StorageAdmissionResult.Allowed(lease),
+        };
+        var ingestion = new FakeIngestionService
+        {
+            Result = CStoreIngestionResult.Failed(CStoreFailureKind.Capacity, "CAPACITY_EXHAUSTED", "capacity exhausted"),
+        };
+        var scp = CreateScp(out _, ingestion, admissionControl: admission);
+        var path = CreateSyntheticFile();
+        try
+        {
+            var response = await scp.OnCStoreRequestAsync(CreateCStoreRequest(path));
+
+            Assert.Equal(DicomState.Failure, response.Status.State);
+            Assert.Equal(0xA700, response.Status.Code);
+            Assert.Equal(0, lease.CommittedBytes);
+            Assert.Equal(1, lease.ReleaseCount);
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task OnCStoreRequestAsync_MaxObjectSize_WritesEventDeletesTempAndReleasesLease()
+    {
+        var lease = new FakeLease();
+        var admission = new FakeAdmissionControl { Result = StorageAdmissionResult.Allowed(lease) };
+        var storageEvents = new FakeStorageEventWriter();
+        var options = new DicomOptions { MaxObjectSizeBytes = 10 };
+        var ingestion = new FakeIngestionService();
+        var scp = CreateScp(
+            out _,
+            ingestion,
+            options: options,
+            admissionControl: admission,
+            storageEventWriter: storageEvents);
+        var path = CreateSyntheticFile();
+        try
+        {
+            var response = await scp.OnCStoreRequestAsync(CreateCStoreRequest(path));
+
+            Assert.Equal(DicomState.Failure, response.Status.State);
+            Assert.Equal(0xA700, response.Status.Code);
+            Assert.Equal(0, ingestion.CallCount);
+            Assert.False(File.Exists(path));
+            Assert.Equal(1, lease.ReleaseCount);
+            var entry = Assert.Single(storageEvents.Entries);
+            Assert.Equal(StorageProtectionEventType.CapacityRejected, entry.EventType);
+            Assert.Equal(DicomIngestionValidator.MaxObjectSizeExceededErrorCode, entry.ReasonCode);
+            Assert.NotNull(entry.SopInstanceUid);
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(CStoreFailureKind.Persistence, "PERSISTENCE_FAILED", (ushort)0x0110)]
+    [InlineData(CStoreFailureKind.Storage, "SPOOL_WRITE_FAILED", (ushort)0x0110)]
+    public async Task OnCStoreRequestAsync_StorageOrPersistenceFailure_WritesEventAndReleasesLease(
+        CStoreFailureKind kind,
+        string errorCode,
+        ushort expectedStatus)
+    {
+        var lease = new FakeLease();
+        var admission = new FakeAdmissionControl { Result = StorageAdmissionResult.Allowed(lease) };
+        var storageEvents = new FakeStorageEventWriter();
+        var ingestion = new FakeIngestionService
+        {
+            Result = CStoreIngestionResult.Failed(kind, errorCode, "failure"),
+        };
+        var scp = CreateScp(
+            out _,
+            ingestion,
+            admissionControl: admission,
+            storageEventWriter: storageEvents);
+        var path = CreateSyntheticFile();
+        try
+        {
+            var response = await scp.OnCStoreRequestAsync(CreateCStoreRequest(path));
+
+            Assert.Equal(DicomState.Failure, response.Status.State);
+            Assert.Equal(expectedStatus, response.Status.Code);
+            Assert.Equal(1, lease.ReleaseCount);
+            var entry = Assert.Single(storageEvents.Entries);
+            Assert.Equal(StorageProtectionEventType.CapacityRejected, entry.EventType);
+            Assert.Equal(errorCode, entry.ReasonCode);
+            Assert.NotNull(entry.SopInstanceUid);
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task OnCStoreRequestAsync_CapacityFailure_DeletesTempAndReleasesLease()
+    {
+        var lease = new FakeLease();
+        var admission = new FakeAdmissionControl { Result = StorageAdmissionResult.Allowed(lease) };
+        var ingestion = new FakeIngestionService
+        {
+            Result = CStoreIngestionResult.Failed(CStoreFailureKind.Capacity, "CAPACITY_EXHAUSTED", "capacity exhausted"),
+        };
+        var scp = CreateScp(out _, ingestion, admissionControl: admission);
+        var path = CreateSyntheticFile();
+        try
+        {
+            var response = await scp.OnCStoreRequestAsync(CreateCStoreRequest(path));
+
+            Assert.Equal(DicomState.Failure, response.Status.State);
+            Assert.Equal(0xA700, response.Status.Code);
+            Assert.False(File.Exists(path));
+            Assert.Equal(1, lease.ReleaseCount);
+            Assert.Equal(0, lease.CommittedBytes);
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
     }
 
     [Fact]
@@ -633,7 +841,9 @@ public sealed class GatewayCStoreScpTests
         ICStoreIngestionService? ingestion = null,
         ISpoolStorage? spool = null,
         DicomOptions? options = null,
-        DicomResourceLimiter? resourceLimiter = null)
+        DicomResourceLimiter? resourceLimiter = null,
+        IStorageAdmissionControl? admissionControl = null,
+        IStorageProtectionEventWriter? storageEventWriter = null)
     {
         DicomRuntime.EnsureInitialized();
         stream = new FakeNetworkStream();
@@ -646,7 +856,9 @@ public sealed class GatewayCStoreScpTests
             ingestion ?? new FakeIngestionService(),
             spool ?? new FakeSpoolStorage(),
             options ?? DefaultOptions,
-            resourceLimiter);
+            resourceLimiter,
+            admissionControl: admissionControl,
+            storageEventWriter: storageEventWriter);
     }
 
     private static string CreateSyntheticFile()
@@ -674,6 +886,60 @@ public sealed class GatewayCStoreScpTests
             : base(dataset)
         {
             File = file;
+        }
+    }
+
+    private sealed class FakeStorageEventWriter : IStorageProtectionEventWriter
+    {
+        public List<StorageProtectionEventEntry> Entries { get; } = [];
+
+        public Task WriteAsync(StorageProtectionEventEntry entry, CancellationToken cancellationToken)
+        {
+            Entries.Add(entry);
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FakeAdmissionControl : IStorageAdmissionControl
+    {
+        public StorageAdmissionResult Result { get; set; } = StorageAdmissionResult.Rejected(new StorageAdmissionRejection(
+            StorageAdmissionRejectionReason.InsufficientCapacity,
+            "CAPACITY_RESERVATION_FAILED",
+            "rejected"));
+
+        public long ReservedBytes => 0;
+
+        public bool IsEnabled => true;
+
+        public Task<StorageAdmissionResult> TryBeginAsync(string? sopInstanceUid, CancellationToken cancellationToken)
+            => Task.FromResult(Result);
+    }
+
+    private sealed class FakeLease : IStorageReservationLease
+    {
+        public Guid LeaseId { get; } = Guid.NewGuid();
+
+        public long ReservedBytes => 0;
+
+        public long WrittenBytes => 0;
+
+        public bool IsActive => true;
+
+        public int ReleaseCount { get; private set; }
+
+        public long CommittedBytes { get; private set; }
+
+        public Task<bool> EnsureCapacityAsync(long totalWrittenBytes, CancellationToken cancellationToken)
+            => Task.FromResult(true);
+
+        public void Commit(long actualBytes) => CommittedBytes = actualBytes;
+
+        public void Release() => ReleaseCount++;
+
+        public ValueTask DisposeAsync()
+        {
+            Release();
+            return ValueTask.CompletedTask;
         }
     }
 

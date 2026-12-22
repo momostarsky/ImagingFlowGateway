@@ -1,3 +1,4 @@
+using ImagingFlow.Gateway.Core.Contracts;
 using ImagingFlow.Gateway.Core.Domain;
 using ImagingFlow.Gateway.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +8,7 @@ namespace ImagingFlow.Gateway.Persistence;
 /// <summary>
 /// Persists storage volume snapshots keyed by volume path.
 /// </summary>
-public sealed class StorageVolumeStore
+public sealed class StorageVolumeStore : IStorageVolumeStore
 {
     private readonly IDbContextFactory<GatewayDbContext> _contextFactory;
 
@@ -50,6 +51,32 @@ public sealed class StorageVolumeStore
                 .SingleAsync(volume => volume.Path == normalizedPath, cancellationToken)
                 .ConfigureAwait(false);
         }
+    }
+
+    public async Task<StorageVolumeRef> EnsureVolumeAsync(string path, CancellationToken cancellationToken)
+    {
+        var volume = await EnsureLocalVolumeAsync(path, cancellationToken).ConfigureAwait(false);
+        return new StorageVolumeRef(volume.Id, volume.Path);
+    }
+
+    public async Task<StorageVolumeSnapshot?> GetSnapshotByPathAsync(string path, CancellationToken cancellationToken)
+    {
+        var volume = await GetByPathAsync(path, cancellationToken).ConfigureAwait(false);
+        if (volume is null)
+        {
+            return null;
+        }
+
+        return new StorageVolumeSnapshot(
+            volume.Id,
+            volume.Path,
+            volume.Status,
+            volume.Capacity,
+            volume.FreeBytes,
+            volume.SpoolUsedBytes,
+            volume.ReservedBytes,
+            volume.LastCheckedAt,
+            volume.StateChangedAt);
     }
 
     public async Task<StorageVolume?> GetByPathAsync(string path, CancellationToken cancellationToken)

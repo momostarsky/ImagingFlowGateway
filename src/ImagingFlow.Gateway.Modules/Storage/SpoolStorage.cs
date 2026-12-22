@@ -23,10 +23,18 @@ public sealed class SpoolStorage : ISpoolStorage
 
     public SpoolLayout Layout { get; }
 
+    public Task<SpoolWriteResult> WriteAsync(
+        string sourcePath,
+        Guid objectId,
+        string sopInstanceUid,
+        CancellationToken cancellationToken)
+        => WriteAsync(sourcePath, objectId, sopInstanceUid, reservationLease: null, cancellationToken);
+
     public async Task<SpoolWriteResult> WriteAsync(
         string sourcePath,
         Guid objectId,
         string sopInstanceUid,
+        IStorageReservationLease? reservationLease,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
@@ -50,7 +58,7 @@ public sealed class SpoolStorage : ISpoolStorage
 
         try
         {
-            (sizeBytes, sha256) = await CopyAndHashAsync(sourcePath, tempPath, cancellationToken).ConfigureAwait(false);
+            (sizeBytes, sha256) = await CopyAndHashAsync(sourcePath, tempPath, reservationLease, cancellationToken).ConfigureAwait(false);
             File.Move(tempPath, targetPath, overwrite: true);
             SpoolFileSystem.SyncDirectory(targetDirectory);
         }
@@ -94,6 +102,7 @@ public sealed class SpoolStorage : ISpoolStorage
     private static async Task<(long SizeBytes, string Sha256)> CopyAndHashAsync(
         string sourcePath,
         string tempPath,
+        IStorageReservationLease? reservationLease,
         CancellationToken cancellationToken)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -121,6 +130,13 @@ public sealed class SpoolStorage : ISpoolStorage
                 await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                 hash.AppendData(buffer, 0, read);
                 total += read;
+                if (reservationLease is not null
+                    && !await reservationLease.EnsureCapacityAsync(total, cancellationToken).ConfigureAwait(false))
+                {
+                    throw new StorageCapacityException(
+                        "CAPACITY_EXHAUSTED",
+                        "Storage capacity reservation was exhausted while writing the spool object.");
+                }
             }
 
             await destination.FlushAsync(cancellationToken).ConfigureAwait(false);

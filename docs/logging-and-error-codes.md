@@ -78,12 +78,17 @@
 | 错误码 | 阶段 | 含义 | 可重试 | 处理 |
 |---|---|---|---|---|
 | `VALIDATION_FAILED` | Ingestion | 请求字段或 UID 校验失败 | 否 | 隔离临时文件，返回失败 |
-| `SPOOL_WRITE_FAILED` | Storage | Spool 原子写入失败（IO/权限） | 否 | 隔离临时文件，返回失败 |
+| `SPOOL_WRITE_FAILED` | Storage | Spool 原子写入失败（IO/权限） | 否 | 隔离临时文件，返回 `ProcessingFailure`（`0110`），释放预留并写事件 |
+| `RECEIVE_GUARD_ABORTED` | Storage Receive | 接收期间容量保护流中止关联 | 否 | Association Abort（不返回成功），清理残留、释放预留 |
+| `STORAGE_PROTECTION_CRITICAL` | Storage Admission | 卷状态 Critical/Recovery/Offline 或容量探针不可用 | 否 | 拒绝 C-STORE（`0xA700`）并清理临时文件，写 `CapacityRejected` 事件 |
+| `CAPACITY_RESERVATION_FAILED` | Storage Admission | 有效可用空间不足初始预留 | 否 | 拒绝 C-STORE（`0xA700`），写 `CapacityRejected` 事件 |
+| `CAPACITY_EXHAUSTED` | Storage Admission/Receive | 增量预留不足或接收期间击穿应急预留 | 否 | 中止写入/关联，清理临时文件并释放预留，写事件 |
+| `VOLUME_LOCK_NOT_HELD` | Storage Admission | 未持有 Spool 卷锁，准入控制禁用 | 否 | 拒绝接收 |
 | `ROUTING_FAILED` | Routing | 路由引擎异常 | 否 | 隔离对象，返回失败 |
 | `NO_ROUTE` | Routing | 无匹配路由或目标节点不可用 | 否 | 隔离对象，返回失败 |
 | `NO_ROUTE_RULES` | Routing | 未配置任何启用路由规则（`RoutingDecision.Reason`） | 否 | 作为 `NO_ROUTE` 原因记录 |
 | `NO_MATCHING_RULE` | Routing | 规则存在但无匹配（`RoutingDecision.Reason`） | 否 | 作为 `NO_ROUTE` 原因记录 |
-| `PERSISTENCE_FAILED` | Persistence | 数据库事务失败 | 否 | 隔离对象，返回失败 |
+| `PERSISTENCE_FAILED` | Persistence | 数据库事务失败 | 否 | 隔离对象，返回 `ProcessingFailure`（`0110`），释放预留并写事件 |
 | `DUPLICATE_SOP_INSTANCE` | Persistence | SOP Instance UID 已存在 | 否 | 隔离对象，返回失败 |
 | `C_STORE_PARSE_FAILED` | Dicom | 接收的 DICOM 数据集解析失败 | 否 | 隔离临时文件，返回 `ProcessingFailure` |
 | `INVALID_DICOM_FILE` | Dicom | 文件不是合法 DICOM 文件（SCU 发送前校验） | 否 | 返回失败，不发起 Association |
@@ -94,6 +99,19 @@
 | `INVALID_UID` | Ingestion | 数据集 UID 语法非法 | 否 | 删除临时文件，返回 `ProcessingFailure`（`0110`） |
 | `SOP_INSTANCE_UID_MISMATCH` | Ingestion | `MediaStorageSOPInstanceUID` 与数据集 `SOPInstanceUID` 不一致 | 否 | 删除临时文件，返回 `ProcessingFailure`（`0110`） |
 | `OBJECT_FILE_READ_FAILED` | Ingestion | 读取临时文件失败（IO/权限） | 否 | 删除临时文件，返回 `ProcessingFailure`（`0110`） |
+
+### 2.2.0 分阶段容量拒绝矩阵（M2）
+
+| 阶段 | 触发 | DICOM 状态 | 错误码 | 副作用 |
+|---|---|---|---|---|
+| C-STORE 请求开始 | 状态 Critical/Recovery/Offline 或探针不可用 | `0xA700` Out of Resources | `STORAGE_PROTECTION_CRITICAL` | 无落盘、无记录、写 `CapacityRejected` 事件、删除临时文件 |
+| C-STORE 请求开始 | 初始预留失败（有效可用不足） | `0xA700` | `CAPACITY_RESERVATION_FAILED` | 无落盘、无记录、写事件、删除临时文件 |
+| 接收中途 | 增量预留不足 / 击穿 Emergency Reserve（spool 写入回调） | `0xA700`（关联内正常返回） | `CAPACITY_EXHAUSTED` | 清理临时文件、释放预留、写事件 |
+| 接收中途 | 网络流容量保护命中（`CapacityGuardNetworkStream`） | Association Abort（无成功） | `RECEIVE_GUARD_ABORTED` | 清理残留、释放预留、写 `ReceiveAborted` 事件 |
+| 接收完成 | 超过 `MaxObjectSizeBytes` | `0xA700` | `MAX_OBJECT_SIZE_EXCEEDED` | 删除临时文件、释放预留、写事件 |
+| 落盘/DB 失败 | IO 或事务失败 | `0x0110` Processing Failure | `SPOOL_WRITE_FAILED` / `PERSISTENCE_FAILED` | 隔离文件、释放预留、写事件 |
+
+所有拒绝路径不返回成功、不产生 `dicom_object`/`storage_object`/`transfer_job` 记录；日志包含 `CorrelationId` 且不记录 PHI。
 
 ### 2.2.1 存储保护事件（`storage_protection_event.event_type`）
 
@@ -134,7 +152,29 @@
 
 C-ECHO 超时复用 `Dicom:DeliveryRequestTimeoutSeconds`（连接、Association 请求/释放与请求超时统一使用该值）。`POST /api/v1/nodes/{id}/echo` 成功返回 200 与 `NodeEchoResponse`；节点不存在返回 404 `NODE_NOT_FOUND`；节点为本地/禁用/缺少 Host 或 Port 返回 400 `VALIDATION_FAILED`；C-ECHO 失败返回 502 与 `ApiErrorResponse`（`ErrorCode` 为上述错误码）。
 
-### 2.3.2 节点管理 API（Nodes.Registry）
+### 2.3.2 任务状态迁移（Jobs/TransferJobStateMachine 与统一迁移服务）
+
+`transfer_job` 的状态只能通过 `ITransferJobTransitionService` 迁移：先校验状态机矩阵，再以 `WHERE id = @id AND status = @expected` 条件更新（受影响行数 0 视为并发冲突），并在同一事务写入 `transfer_attempt`（投递场景）与 `audit_event`，刷新 `status_changed_at`。重复提交到当前状态视为幂等（不重复写尝试/审计）；非法迁移返回结构化失败，不抛未处理异常。
+
+| 当前状态 | 允许迁移 |
+|---|---|
+| `Pending` | `InProgress`、`Cancelled` |
+| `InProgress` | `Delivered`、`RetryWait`、`Failed`、`Unknown`、`DeadLetter`、`Pending`（租约过期回收） |
+| `RetryWait` | `InProgress`、`Cancelled`、`DeadLetter` |
+| `Unknown` | `RetryWait`、`Delivered`、`Failed` |
+| `Failed` | `Pending`（人工重试） |
+| `DeadLetter` | `Pending`（人工重放，需授权与限流） |
+| `Delivered` / `Cancelled` | 终态，不可迁移 |
+
+| 错误码 | 阶段 | 含义 | 处理 |
+|---|---|---|---|
+| `JOB_NOT_FOUND` | Jobs | 目标 `transfer_job` 不存在 | 返回结构化失败，不写尝试/审计 |
+| `INVALID_STATE_TRANSITION` | Jobs | 当前状态到目标状态不在允许矩阵内（含终态迁移） | 返回结构化失败，不修改状态、不写尝试/审计 |
+| `CONCURRENCY_CONFLICT` | Jobs | 条件更新受影响行数为 0（状态已被其他 Worker/操作并发修改） | 返回结构化失败，由调用方决定重试或放弃 |
+
+迁移服务同时维护 `transfer_job` 字段：`status`、`status_changed_at`、`attempts`（仅投递尝试递增）、`next_retry_at`、`last_error_code`（截断至 64 字符）、`last_error_message`、清空 `lease_owner`/`lease_expires_at`；并新增 `created_at`、`route_rule_id`、`route_snapshot_hash`（路由决策快照，M3-T5 写入）。`DeadLetter` 不删除源对象。
+
+### 2.3.3 节点管理 API（Nodes.Registry）
 
 | 错误码 | HTTP | 含义 |
 |---|---|---|
@@ -196,19 +236,33 @@ Association 协商阶段（`DicomAssociationNegotiator`）：
 
 - 指数退避：`BaseRetryDelay * 2^(attempts-1)`，上限 `MaxRetryDelay`（默认 5 秒起，上限 5 分钟）。
 - 最大尝试次数：`Dicom:DeliveryMaxAttempts`（默认 5）。
-- 可重试失败进入 `RetryWait` 并设置 `NextRetryAt`；不可重试或达到上限进入 `Failed`。
-- 每次尝试记录 `TransferAttempt` 与审计事件。
+- 可重试失败进入 `RetryWait` 并设置 `NextRetryAt`；不可重试或达到上限进入 `Failed`（M3-T3 起按错误分类与最大尝试接入 `DeadLetter`）。
+- 每次尝试记录 `TransferAttempt` 与审计事件；状态迁移经统一迁移服务完成并受状态机矩阵约束。
 
 ## 3. 审计动作
 
 | Action | 触发 | Actor | Resource |
 |---|---|---|---|
 | `C_STORE_RECEIVED` | 对象、存储记录与传输任务在同一事务提交 | 来源 AE Title（缺失为 `UNKNOWN`） | `dicom_object:{ObjectId}` |
-| `C_STORE_DELIVERED` | 投递成功 | `WORKER` | `transfer_job:{JobId}` |
-| `C_STORE_DELIVERY_FAILED` | 投递失败或重试等待 | `WORKER` | `transfer_job:{JobId}` |
+| `C_STORE_DELIVERED` | 投递成功（`→ Delivered`） | `WORKER` | `transfer_job:{JobId}` |
+| `C_STORE_DELIVERY_FAILED` | 投递失败、重试等待、UNKNOWN 或 Dead Letter（含尝试记录） | `WORKER` | `transfer_job:{JobId}` |
+| `TRANSFER_JOB_CLAIMED` | 任务领取（`Pending/RetryWait → InProgress`） | `WORKER` | `transfer_job:{JobId}` |
+| `TRANSFER_JOB_LEASE_EXPIRED` | 租约过期回收（`InProgress → Pending`，不增加 `attempts`） | `WORKER` | `transfer_job:{JobId}` |
+| `TRANSFER_JOB_RETRIED` | 人工重试（`Failed → Pending`） | API/主体 | `transfer_job:{JobId}` |
+| `TRANSFER_JOB_REPLAYED` | 人工重放（`DeadLetter → Pending`） | API/主体 | `transfer_job:{JobId}` |
+| `TRANSFER_JOB_CANCELLED` | 取消（`Pending/RetryWait → Cancelled`） | API/主体 | `transfer_job:{JobId}` |
+| `TRANSFER_JOB_TRANSITIONED` | 其他合法状态迁移兜底审计动作 | 调用主体 | `transfer_job:{JobId}` |
 | `PERMISSIVE_PARSING_USED` | 宽容解析模式实际接受受限 Calling AE 的补充 Transfer Syntax | Calling AE Title | `association:{CallingAe}` 或 `dicom_object:{SopInstanceUid}` |
+| `STORAGE_POLICY_CHANGED` | `PUT /api/v1/storage/policies` 校验通过并持久化策略 | `API` | `storage_policy:{PolicyId}` |
 
 审计事件字段：`Actor`、`Action`、`Resource`、`Timestamp`、`Outcome`（`Success`/`Failure`）。恢复、清理、策略变更、同步目标变更等存储管理操作必须审计（后续里程碑实现）。
+
+存储保护状态迁移写 `storage_protection_event`（`event_type=StateChanged`，`reason_code` 为 `CAPACITY_THRESHOLD_TRANSITION` 或 `CAPACITY_PROBE_FAILED`，含 `from_status`/`to_status`、容量/剩余/预留、阈值百分比/字节与时间戳），不写 `audit_event`；后续清理执行、策略修改与恢复操作另写审计动作。健康/容量状态查询接口：
+- `GET /api/v1/storage/status`：返回 `status`、`receptionAllowed`、`capacityBytes`、`freeBytes`、`freePercent`、`spoolUsedBytes`、`reservedBytes`、`lastCheckedAt`、`stateChangedAt`、阈值与预留明细（`initialReservationBytes`/`reservationIncrementBytes`/`receiveGuardChunkBytes`）以及最近一次拒绝摘要 `lastRejection`（`eventType`、`reasonCode`、`reasonMessage`、`occurredAt`、`sopInstanceUid`）。
+- `GET /api/v1/storage/events`：支持 `from`/`to`（时间范围，闭区间）、`eventType`（`StateChanged`/`CapacityRejected`/`ReceiveAborted`/`StartupConsistency`/`CleanupDryRun`，忽略大小写）、`limit`（默认 50，上限 200，超出按 200 返回）；按 `occurredAt` 倒序。
+- `GET /api/v1/storage/policies`：读取或按 `Storage` 配置默认值播种单行策略；`PUT /api/v1/storage/policies`：校验 `retentionDays >= 1`、同步窗口成对且开始早于结束；`allowCleanupWithoutArchive=true` 必须携带 `confirmHighRisk=true`（否则 `400` `HIGH_RISK_CONFIRMATION_REQUIRED`），成功写入审计 `STORAGE_POLICY_CHANGED`。
+- 查询参数非法返回 `400` `STORAGE_VALIDATION_FAILED`；策略校验失败返回 `400` `STORAGE_VALIDATION_FAILED`。
+- `POST /api/v1/cleanup/dry-run`：只评估保留与清理红线，写 `cleanup_job(mode=DryRun, status=Completed, deleted_count=0)` 与 `storage_protection_event(CleanupDryRun, reason_code=CLEANUP_DRY_RUN)`，不删除文件；`GET /api/v1/cleanup/jobs` 返回最近 dry-run 记录（默认 50、上限 200）。
 
 ## 4. 配置校验错误
 
@@ -217,5 +271,6 @@ Association 协商阶段（`DicomAssociationNegotiator`）：
 - `Invalid Gateway configuration: Gateway:InstanceName must not be empty.` 等。
 - `Invalid Database configuration: Database:ConnectionString must not be empty.`
 - `Invalid Dicom configuration: Dicom:ListenPort must be between 1 and 65535.` 等。
+- `Invalid Storage configuration: Storage:WarningFreePercent must be greater than CriticalFreePercent.` 等。
 
-校验项：`Gateway:InstanceName`/`EnvironmentName`/`DataRootPath` 非空；`Database:ConnectionString` 非空；`Dicom:ListenIpAddress` 非空、`ListenPort` 1–65535、`AeTitle` 非空且 ≤16 字符、`MaxObjectSizeBytes`/`MaxClientsAllowed`/`MaxConcurrentStores`/`DeliveryPollIntervalSeconds`/`DeliveryMaxAttempts`/`DeliveryRequestTimeoutSeconds` > 0；`Dicom:Compatibility` 非空、启用宽容解析时 `AllowedCallingAeTitles` 至少包含一个非空且 ≤16 字符的 AE Title、`AllowedTransferSyntaxUids` 中每个 UID 合法。
+校验项：`Gateway:InstanceName`/`EnvironmentName`/`DataRootPath` 非空；`Database:ConnectionString` 非空；`Dicom:ListenIpAddress` 非空、`ListenPort` 1–65535、`AeTitle` 非空且 ≤16 字符、`MaxObjectSizeBytes`/`MaxClientsAllowed`/`MaxConcurrentStores`/`DeliveryPollIntervalSeconds`/`DeliveryMaxAttempts`/`DeliveryRequestTimeoutSeconds` > 0；`Dicom:Compatibility` 非空、启用宽容解析时 `AllowedCallingAeTitles` 至少包含一个非空且 ≤16 字符的 AE Title、`AllowedTransferSyntaxUids` 中每个 UID 合法；`Storage:MonitorIntervalSeconds` > 0、`WarningFreePercent`/`CriticalFreePercent` ∈ (0,100] 且 `Warning > Critical`、`RecoveryHysteresisPercent` ≥ 0 且 `Critical + 滞回 < 100`、`MinimumFreeSpaceBytes`/`EmergencyReserveBytes`/`RecoveryBufferBytes` ≥ 0、`InitialReservationBytes`/`ReservationIncrementBytes`/`ReceiveGuardChunkBytes` > 0、`RetentionDays` ≥ 1。

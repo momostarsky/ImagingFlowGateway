@@ -1,10 +1,11 @@
+using ImagingFlow.Gateway.Core.Contracts;
 using ImagingFlow.Gateway.Core.Domain;
 using ImagingFlow.Gateway.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace ImagingFlow.Gateway.Persistence;
 
-public sealed class CleanupJobStore
+public sealed class CleanupJobStore : ICleanupJobRepository
 {
     private readonly IDbContextFactory<GatewayDbContext> _contextFactory;
 
@@ -73,4 +74,37 @@ public sealed class CleanupJobStore
             .ToArrayAsync(cancellationToken)
             .ConfigureAwait(false);
     }
+
+    public async Task<CleanupJobRecord> CreateDryRunAsync(
+        int candidateCount,
+        long candidateBytes,
+        DateTimeOffset startedAt,
+        CancellationToken cancellationToken)
+    {
+        var job = await CreateAsync(
+            CleanupJobMode.DryRun,
+            candidateCount,
+            candidateBytes,
+            CleanupJobStatus.Completed,
+            startedAt,
+            cancellationToken).ConfigureAwait(false);
+        return ToRecord(job);
+    }
+
+    public async Task<IReadOnlyList<CleanupJobRecord>> ListRecentAsync(int limit, CancellationToken cancellationToken)
+    {
+        var jobs = await ListAsync(limit, cancellationToken).ConfigureAwait(false);
+        return jobs.Select(ToRecord).ToArray();
+    }
+
+    private static CleanupJobRecord ToRecord(CleanupJob job)
+        => new(
+            job.Id,
+            job.Mode,
+            job.Status,
+            job.CandidateCount,
+            job.CandidateBytes,
+            job.DeletedCount,
+            job.StartedAt,
+            job.FinishedAt);
 }

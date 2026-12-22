@@ -20,6 +20,9 @@ public sealed partial class DicomScpHostedService : BackgroundService
     private readonly ISpoolStorage _spoolStorage;
     private readonly IAuditEventWriter _auditEventWriter;
     private readonly IIngestionValidator _ingestionValidator;
+    private readonly IStorageAdmissionControl? _admissionControl;
+    private readonly Func<INetworkStream, INetworkStream>? _networkStreamWrapper;
+    private readonly IStorageProtectionEventWriter? _storageEventWriter;
 
     public DicomScpHostedService(
         ILogger<DicomScpHostedService> logger,
@@ -27,7 +30,10 @@ public sealed partial class DicomScpHostedService : BackgroundService
         ICStoreIngestionService ingestionService,
         ISpoolStorage spoolStorage,
         IAuditEventWriter auditEventWriter,
-        IIngestionValidator ingestionValidator)
+        IIngestionValidator ingestionValidator,
+        IStorageAdmissionControl? admissionControl = null,
+        Func<INetworkStream, INetworkStream>? networkStreamWrapper = null,
+        IStorageProtectionEventWriter? storageEventWriter = null)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _options = options ?? throw new ArgumentNullException(nameof(options));
@@ -35,6 +41,9 @@ public sealed partial class DicomScpHostedService : BackgroundService
         _spoolStorage = spoolStorage ?? throw new ArgumentNullException(nameof(spoolStorage));
         _auditEventWriter = auditEventWriter ?? throw new ArgumentNullException(nameof(auditEventWriter));
         _ingestionValidator = ingestionValidator ?? throw new ArgumentNullException(nameof(ingestionValidator));
+        _admissionControl = admissionControl;
+        _networkStreamWrapper = networkStreamWrapper;
+        _storageEventWriter = storageEventWriter;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -51,7 +60,10 @@ public sealed partial class DicomScpHostedService : BackgroundService
             _spoolStorage,
             _options,
             auditEventWriter: _auditEventWriter,
-            ingestionValidator: _ingestionValidator)
+            ingestionValidator: _ingestionValidator,
+            admissionControl: _admissionControl,
+            networkStreamWrapper: _networkStreamWrapper,
+            storageEventWriter: _storageEventWriter)
         {
             ServiceScope = scope,
         };

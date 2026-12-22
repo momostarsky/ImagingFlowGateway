@@ -11,14 +11,42 @@ public static class DicomStatusMapper
 {
     public const int MaxErrorCommentLength = 64;
 
+    public const string StorageProtectionCriticalErrorCode = "STORAGE_PROTECTION_CRITICAL";
+    public const string CapacityReservationFailedErrorCode = "CAPACITY_RESERVATION_FAILED";
+    public const string CapacityExhaustedErrorCode = "CAPACITY_EXHAUSTED";
+    public const string MaxObjectSizeExceededErrorCode = "MAX_OBJECT_SIZE_EXCEEDED";
+    public const string SpoolWriteFailedErrorCode = "SPOOL_WRITE_FAILED";
+    public const string PersistenceFailedErrorCode = "PERSISTENCE_FAILED";
+    public const string ReceiveGuardAbortedErrorCode = "RECEIVE_GUARD_ABORTED";
+
     public static DicomStatus MapFailureKind(CStoreFailureKind failureKind)
         => failureKind switch
         {
             CStoreFailureKind.Capacity => DicomStatus.StorageStorageOutOfResources,
-            CStoreFailureKind.Storage => DicomStatus.StorageStorageOutOfResources,
+            CStoreFailureKind.Storage => DicomStatus.ProcessingFailure,
             CStoreFailureKind.Validation => DicomStatus.StorageCannotUnderstand,
             _ => DicomStatus.ProcessingFailure,
         };
+
+    /// <summary>
+    /// Maps a capacity/protection/limit/abort rejection reason to the C-STORE status defined in the M2 plan.
+    /// Receive guard aborts are surfaced as an association abort; this mapping is for classification only.
+    /// </summary>
+    public static DicomStatus MapRejectionReason(string? errorCode)
+        => errorCode switch
+        {
+            StorageProtectionCriticalErrorCode => DicomStatus.StorageStorageOutOfResources,
+            CapacityReservationFailedErrorCode => DicomStatus.StorageStorageOutOfResources,
+            CapacityExhaustedErrorCode => DicomStatus.StorageStorageOutOfResources,
+            MaxObjectSizeExceededErrorCode => DicomStatus.StorageStorageOutOfResources,
+            ReceiveGuardAbortedErrorCode => DicomStatus.StorageStorageOutOfResources,
+            SpoolWriteFailedErrorCode => DicomStatus.ProcessingFailure,
+            PersistenceFailedErrorCode => DicomStatus.ProcessingFailure,
+            _ => DicomStatus.ProcessingFailure,
+        };
+
+    public static bool RequiresAssociationAbort(string? errorCode)
+        => string.Equals(errorCode, ReceiveGuardAbortedErrorCode, StringComparison.Ordinal);
 
     public static bool IsSuccessStatus(DicomStatus status)
     {

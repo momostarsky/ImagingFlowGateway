@@ -135,6 +135,37 @@ public sealed class CStoreIngestionServiceTests
     }
 
     [Fact]
+    public async Task IngestAsync_FailsCapacity_AndDeletesTemp_WhenLeaseExhausted()
+    {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"ifgw-capacity-{Guid.NewGuid():N}.dcm");
+        await File.WriteAllBytesAsync(tempPath, [1, 2, 3]);
+        try
+        {
+            var spool = new FakeSpool
+            {
+                WriteException = new StorageCapacityException("CAPACITY_EXHAUSTED", "capacity exhausted"),
+            };
+            var service = new CStoreIngestionService(spool, new FakeRouting(), new FakePersistence());
+
+            var result = await service.IngestAsync(CreateRequest() with { TempFilePath = tempPath }, CancellationToken.None);
+
+            Assert.False(result.Success);
+            Assert.Equal(CStoreFailureKind.Capacity, result.FailureKind);
+            Assert.Equal("CAPACITY_EXHAUSTED", result.ErrorCode);
+            Assert.Equal(1, spool.WriteCount);
+            Assert.Equal(0, spool.QuarantineCount);
+            Assert.False(File.Exists(tempPath));
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                File.Delete(tempPath);
+            }
+        }
+    }
+
+    [Fact]
     public async Task IngestAsync_FailsRouting_AndQuarantines_WhenRoutingThrows()
     {
         var spool = new FakeSpool();

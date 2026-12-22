@@ -1,98 +1,83 @@
 using ImagingFlow.Gateway.Core.Contracts;
 using ImagingFlow.Gateway.Core.Domain;
-using ImagingFlow.Gateway.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace ImagingFlow.Gateway.Persistence;
 
 /// <summary>
-/// Claims pending/retry-wait transfer jobs and records delivery attempts and audit events.
+/// Claims pending/retry-wait transfer jobs and records delivery outcomes through the unified transition service.
 /// </summary>
 public sealed class TransferJobStore : ITransferJobStore
 {
-    private readonly IDbContextFactory<GatewayDbContext> _contextFactory;
+    private const string WorkerActor = "WORKER";
+    private const int MaxClaimAttempts = 8;
 
-    public TransferJobStore(IDbContextFactory<GatewayDbContext> contextFactory)
+    private readonly IDbContextFactory<GatewayDbContext> _contextFactory;
+    private readonly ITransferJobTransitionService _transitionService;
+
+    public TransferJobStore(
+        IDbContextFactory<GatewayDbContext> contextFactory,
+        ITransferJobTransitionService transitionService)
     {
         _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
+        _transitionService = transitionService ?? throw new ArgumentNullException(nameof(transitionService));
     }
 
     public async Task<TransferJobClaim?> ClaimNextAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
-        await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-
-        await using var transaction = await context.Database
-            .BeginTransactionAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        var job = await FindClaimableJobAsync(context, now, cancellationToken).ConfigureAwait(false);
-        if (job is null)
+        for (var attempt = 0; attempt < MaxClaimAttempts; attempt++)
         {
-            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-            return null;
+            await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+            var candidate = await FindClaimableJobAsync(context, now, cancellationToken).ConfigureAwait(false);
+            if (candidate is null)
+            {
+                return null;
+            }
+
+            var transition = await _transitionService.TransitionAsync(
+                new TransferJobTransitionRequest(
+                    candidate.JobId,
+                    TransferJobStatus.InProgress,
+                    TransferJobTransitionReasons.Claimed,
+                    WorkerActor),
+                cancellationToken).ConfigureAwait(false);
+            if (transition.Outcome != TransferJobTransitionOutcome.Success)
+            {
+                continue;
+            }
+
+            return new TransferJobClaim(
+                candidate.JobId,
+                candidate.ObjectId,
+                candidate.DestinationId,
+                candidate.Attempts,
+                candidate.SopInstanceUid,
+                candidate.FilePath,
+                candidate.Checksum,
+                candidate.SizeBytes);
         }
 
-        job.Status = TransferJobStatus.InProgress;
-        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-
-        var dicomObject = await context.DicomObjects
-            .AsNoTracking()
-            .SingleAsync(candidate => candidate.Id == job.ObjectId, cancellationToken)
-            .ConfigureAwait(false);
-
-        return new TransferJobClaim(
-            job.Id,
-            job.ObjectId,
-            job.DestinationId,
-            job.Attempts,
-            dicomObject.SopInstanceUid,
-            dicomObject.FilePath,
-            dicomObject.Checksum,
-            dicomObject.Size);
+        return null;
     }
 
     public async Task CompleteAsync(Guid jobId, TransferJobCompletion completion, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(completion);
 
-        await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-
-        var job = await context.TransferJobs
-            .SingleOrDefaultAsync(candidate => candidate.Id == jobId, cancellationToken)
-            .ConfigureAwait(false);
-        if (job is null)
-        {
-            return;
-        }
-
-        var now = DateTimeOffset.UtcNow;
-        job.Status = completion.Status;
-        job.Attempts += 1;
-        job.NextRetryAt = completion.NextRetryAt;
-
-        context.TransferAttempts.Add(new TransferAttempt
-        {
-            Id = Guid.NewGuid(),
-            JobId = jobId,
-            StartedAt = now,
-            EndedAt = now,
-            Result = completion.Result,
-            ErrorCode = completion.ErrorCode,
-            ErrorMessage = completion.ErrorMessage,
-        });
-
-        context.AuditEvents.Add(new AuditEvent
-        {
-            Id = Guid.NewGuid(),
-            Actor = "WORKER",
-            Action = completion.Status == TransferJobStatus.Delivered ? "C_STORE_DELIVERED" : "C_STORE_DELIVERY_FAILED",
-            Resource = $"transfer_job:{jobId:D}",
-            Timestamp = now,
-            Outcome = completion.Status == TransferJobStatus.Delivered ? AuditOutcome.Success : AuditOutcome.Failure,
-        });
-
-        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await _transitionService.TransitionAsync(
+            new TransferJobTransitionRequest(
+                jobId,
+                completion.Status,
+                ResolveReason(completion.Status),
+                WorkerActor,
+                completion.ErrorCode,
+                completion.ErrorMessage,
+                completion.NextRetryAt,
+                new TransferJobTransitionAttempt(
+                    completion.Result,
+                    completion.ErrorCode,
+                    completion.ErrorMessage)),
+            cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<DicomNodeData?> GetNodeAsync(Guid nodeId, CancellationToken cancellationToken)
@@ -124,33 +109,52 @@ public sealed class TransferJobStore : ITransferJobStore
             .ConfigureAwait(false);
     }
 
-    private static async Task<TransferJob?> FindClaimableJobAsync(
+    private static string ResolveReason(TransferJobStatus status) => status switch
+    {
+        TransferJobStatus.Delivered => TransferJobTransitionReasons.DeliverySucceeded,
+        TransferJobStatus.RetryWait => TransferJobTransitionReasons.DeliveryRetryable,
+        TransferJobStatus.Unknown => TransferJobTransitionReasons.DeliveryUnknown,
+        TransferJobStatus.DeadLetter => TransferJobTransitionReasons.MaxAttemptsExceeded,
+        TransferJobStatus.Pending => TransferJobTransitionReasons.LeaseExpired,
+        TransferJobStatus.Cancelled => TransferJobTransitionReasons.ManualCancel,
+        TransferJobStatus.InProgress => TransferJobTransitionReasons.Claimed,
+        _ => TransferJobTransitionReasons.DeliveryPermanent,
+    };
+
+    private static async Task<TransferJobCandidate?> FindClaimableJobAsync(
         GatewayDbContext context,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        if (context.Database.IsNpgsql())
-        {
-            return await context.TransferJobs
-                .FromSqlRaw(
-                    """
-                    SELECT * FROM transfer_job
-                    WHERE status IN ('Pending', 'RetryWait')
-                      AND (next_retry_at IS NULL OR next_retry_at <= {0})
-                    ORDER BY id
-                    FOR UPDATE SKIP LOCKED
-                    LIMIT 1
-                    """,
-                    now)
-                .SingleOrDefaultAsync(cancellationToken)
-                .ConfigureAwait(false);
-        }
-
         return await context.TransferJobs
-            .Where(job => job.Status == TransferJobStatus.Pending
-                || (job.Status == TransferJobStatus.RetryWait && (job.NextRetryAt == null || job.NextRetryAt <= now)))
+            .AsNoTracking()
+            .Where(job => (job.Status == TransferJobStatus.Pending || job.Status == TransferJobStatus.RetryWait)
+                && (job.NextRetryAt == null || job.NextRetryAt <= now))
             .OrderBy(job => job.Id)
+            .Join(
+                context.DicomObjects.AsNoTracking(),
+                job => job.ObjectId,
+                dicomObject => dicomObject.Id,
+                (job, dicomObject) => new TransferJobCandidate(
+                    job.Id,
+                    job.ObjectId,
+                    job.DestinationId,
+                    job.Attempts,
+                    dicomObject.SopInstanceUid,
+                    dicomObject.FilePath,
+                    dicomObject.Checksum,
+                    dicomObject.Size))
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
     }
+
+    private sealed record TransferJobCandidate(
+        Guid JobId,
+        Guid ObjectId,
+        Guid DestinationId,
+        int Attempts,
+        string SopInstanceUid,
+        string FilePath,
+        string Checksum,
+        long SizeBytes);
 }

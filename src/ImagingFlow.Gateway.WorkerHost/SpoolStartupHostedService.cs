@@ -12,21 +12,25 @@ public sealed partial class SpoolStartupHostedService : IHostedService
     private readonly ILogger<SpoolStartupHostedService> _logger;
     private readonly SpoolLayout _layout;
     private readonly ISpoolStartupScanner _scanner;
+    private readonly SpoolVolumeLockState? _lockState;
     private SpoolVolumeLock? _volumeLock;
 
     public SpoolStartupHostedService(
         ILogger<SpoolStartupHostedService> logger,
         SpoolLayout layout,
-        ISpoolStartupScanner scanner)
+        ISpoolStartupScanner scanner,
+        SpoolVolumeLockState? lockState = null)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _layout = layout ?? throw new ArgumentNullException(nameof(layout));
         _scanner = scanner ?? throw new ArgumentNullException(nameof(scanner));
+        _lockState = lockState;
     }
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         _volumeLock = SpoolVolumeLock.Acquire(_layout);
+        _lockState?.MarkHeld();
         LogVolumeLockAcquired(_logger, _layout.SpoolPath, _volumeLock.LockFilePath);
 
         try
@@ -44,6 +48,7 @@ public sealed partial class SpoolStartupHostedService : IHostedService
         }
         catch
         {
+            _lockState?.MarkReleased();
             _volumeLock.Dispose();
             _volumeLock = null;
             throw;
@@ -52,6 +57,7 @@ public sealed partial class SpoolStartupHostedService : IHostedService
 
     public Task StopAsync(CancellationToken cancellationToken)
     {
+        _lockState?.MarkReleased();
         _volumeLock?.Dispose();
         _volumeLock = null;
         return Task.CompletedTask;

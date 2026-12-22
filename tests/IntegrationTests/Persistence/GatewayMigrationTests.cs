@@ -103,8 +103,9 @@ public sealed class GatewayMigrationTests(PostgresContainerFixture fixture)
         var secondApplied = (await context.Database.GetAppliedMigrationsAsync()).ToArray();
 
         Assert.Equal(firstApplied, secondApplied);
-        Assert.Equal(2, secondApplied.Length);
+        Assert.Equal(3, secondApplied.Length);
         Assert.Contains(secondApplied, id => id.EndsWith("_AddStorageProtectionSchema", StringComparison.Ordinal));
+        Assert.Contains(secondApplied, id => id.EndsWith("_AddTransferJobStateMachine", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -124,6 +125,7 @@ public sealed class GatewayMigrationTests(PostgresContainerFixture fixture)
         var migrationIds = context.Database.GetMigrations().ToArray();
         Assert.Contains(migrationIds, id => id.EndsWith("_InitialCreate", StringComparison.Ordinal));
         Assert.Contains(migrationIds, id => id.EndsWith("_AddStorageProtectionSchema", StringComparison.Ordinal));
+        Assert.Contains(migrationIds, id => id.EndsWith("_AddTransferJobStateMachine", StringComparison.Ordinal));
 
         var allUpOperations = new List<MigrationOperation>();
         foreach (var migrationId in migrationIds)

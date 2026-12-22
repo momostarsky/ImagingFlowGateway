@@ -9,7 +9,7 @@ public sealed class DicomStatusMapperTests
 {
     [Theory]
     [InlineData(CStoreFailureKind.Capacity, (ushort)0xA700)]
-    [InlineData(CStoreFailureKind.Storage, (ushort)0xA700)]
+    [InlineData(CStoreFailureKind.Storage, (ushort)0x0110)]
     [InlineData(CStoreFailureKind.Validation, (ushort)0xC000)]
     [InlineData(CStoreFailureKind.Routing, (ushort)0x0110)]
     [InlineData(CStoreFailureKind.Persistence, (ushort)0x0110)]
@@ -19,6 +19,32 @@ public sealed class DicomStatusMapperTests
 
         Assert.Equal(expectedCode, status.Code);
         Assert.Equal(DicomState.Failure, status.State);
+    }
+
+    [Theory]
+    [InlineData("STORAGE_PROTECTION_CRITICAL", (ushort)0xA700)]
+    [InlineData("CAPACITY_RESERVATION_FAILED", (ushort)0xA700)]
+    [InlineData("CAPACITY_EXHAUSTED", (ushort)0xA700)]
+    [InlineData("MAX_OBJECT_SIZE_EXCEEDED", (ushort)0xA700)]
+    [InlineData("RECEIVE_GUARD_ABORTED", (ushort)0xA700)]
+    [InlineData("SPOOL_WRITE_FAILED", (ushort)0x0110)]
+    [InlineData("PERSISTENCE_FAILED", (ushort)0x0110)]
+    [InlineData("UNKNOWN_REASON", (ushort)0x0110)]
+    [InlineData(null, (ushort)0x0110)]
+    public void MapRejectionReason_MapsToExpectedDicomStatus(string? reason, ushort expectedCode)
+    {
+        var status = DicomStatusMapper.MapRejectionReason(reason);
+
+        Assert.Equal(expectedCode, status.Code);
+        Assert.Equal(DicomState.Failure, status.State);
+    }
+
+    [Fact]
+    public void RequiresAssociationAbort_IsTrueOnlyForReceiveGuardAborted()
+    {
+        Assert.True(DicomStatusMapper.RequiresAssociationAbort("RECEIVE_GUARD_ABORTED"));
+        Assert.False(DicomStatusMapper.RequiresAssociationAbort("CAPACITY_EXHAUSTED"));
+        Assert.False(DicomStatusMapper.RequiresAssociationAbort(null));
     }
 
     [Fact]

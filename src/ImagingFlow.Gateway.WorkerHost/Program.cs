@@ -1,3 +1,4 @@
+using FellowOakDicom.Network;
 using ImagingFlow.Gateway.Core.Configuration;
 using ImagingFlow.Gateway.Core.Contracts;
 using ImagingFlow.Gateway.Core.Hosting;
@@ -5,11 +6,13 @@ using ImagingFlow.Gateway.Delivery;
 using ImagingFlow.Gateway.Dicom;
 using ImagingFlow.Gateway.Infrastructure.Hosting;
 using ImagingFlow.Gateway.Ingestion;
+using ImagingFlow.Gateway.Jobs;
 using ImagingFlow.Gateway.Persistence;
 using ImagingFlow.Gateway.Routing;
 using ImagingFlow.Gateway.Storage;
 using ImagingFlow.Gateway.WorkerHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -36,11 +39,29 @@ builder.Services.AddSingleton<ISpoolObjectIndex>(services => services.GetRequire
 builder.Services.AddSingleton<ISpoolConsistencyStore>(services => services.GetRequiredService<SpoolObjectIndex>());
 builder.Services.AddSingleton<IStorageProtectionEventWriter, StorageProtectionEventWriter>();
 builder.Services.AddSingleton<StorageVolumeStore>();
+builder.Services.AddSingleton<IStorageVolumeStore>(services => services.GetRequiredService<StorageVolumeStore>());
+builder.Services.AddSingleton<IDiskCapacityProbe, FileSystemDiskCapacityProbe>();
+builder.Services.AddSingleton<ISpoolCapacityState, SpoolCapacityState>();
+builder.Services.AddSingleton<SpoolVolumeLockState>();
+builder.Services.AddSingleton<IVolumeCapacityProvider, SpoolVolumeCapacityProvider>();
+builder.Services.AddSingleton<IStorageAdmissionControl, StorageReservationManager>();
+builder.Services.AddSingleton<IReceiveCapacityGuard, ReceiveCapacityGuard>();
+builder.Services.AddSingleton<Func<INetworkStream, INetworkStream>>(
+    services =>
+    {
+        var guard = services.GetRequiredService<IReceiveCapacityGuard>();
+        var chunkBytes = services.GetRequiredService<StorageOptions>().ReceiveGuardChunkBytes;
+        Func<INetworkStream, INetworkStream> wrapper = stream => new CapacityGuardNetworkStream(stream, guard, chunkBytes);
+        return wrapper;
+    });
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<CleanupJobStore>();
 builder.Services.AddSingleton<ISpoolStartupScanner, SpoolStartupScanner>();
 builder.Services.AddSingleton<IRouteRuleStore, RouteRuleStore>();
 builder.Services.AddSingleton<ICStorePersistence, CStorePersistence>();
 builder.Services.AddSingleton<IAuditEventWriter, AuditEventWriter>();
+builder.Services.AddSingleton<ITransferJobTransitionStore, TransferJobTransitionStore>();
+builder.Services.AddSingleton<ITransferJobTransitionService, TransferJobTransitionService>();
 builder.Services.AddSingleton<ITransferJobStore, TransferJobStore>();
 builder.Services.AddSingleton<IRoutingEngine, RoutingEngine>();
 builder.Services.AddSingleton<IIngestionValidator, DicomIngestionValidator>();
@@ -61,6 +82,7 @@ builder.Services.AddSingleton<TransferDeliveryProcessor>();
 
 builder.Services.AddHostedService<GatewayWorkerService>();
 builder.Services.AddHostedService<SpoolStartupHostedService>();
+builder.Services.AddHostedService<StorageMonitorService>();
 builder.Services.AddHostedService<DicomScpHostedService>();
 builder.Services.AddHostedService<TransferDeliveryHostedService>();
 

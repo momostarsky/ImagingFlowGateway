@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="fo-dicom" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../Core/ImagingFlow.Gateway.Core.csproj" />
   </ItemGroup>
 

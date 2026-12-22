@@ -24,7 +24,7 @@ public sealed class StorageProtectionEventWriter : IStorageProtectionEventWriter
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         context.StorageProtectionEvents.Add(new StorageProtectionEvent
         {
-            Id = Guid.NewGuid(),
+            Id = entry.Id ?? Guid.NewGuid(),
             VolumeId = entry.VolumeId,
             EventType = entry.EventType,
             FromStatus = entry.FromStatus,

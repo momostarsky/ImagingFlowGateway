@@ -47,8 +47,13 @@ public sealed class CStoreIngestionService : ICStoreIngestionService
         try
         {
             spoolResult = await _spoolStorage
-                .WriteAsync(request.TempFilePath, objectId, request.Metadata.SopInstanceUid, cancellationToken)
+                .WriteAsync(request.TempFilePath, objectId, request.Metadata.SopInstanceUid, request.ReservationLease, cancellationToken)
                 .ConfigureAwait(false);
+        }
+        catch (StorageCapacityException exception)
+        {
+            TryDeleteTempFile(request.TempFilePath);
+            return CStoreIngestionResult.Failed(CStoreFailureKind.Capacity, exception.ErrorCode, exception.Message);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -98,6 +103,25 @@ public sealed class CStoreIngestionService : ICStoreIngestionService
         }
 
         return CStoreIngestionResult.Succeeded(persisted.ObjectId ?? objectId, persisted.JobCount);
+    }
+
+    private static void TryDeleteTempFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (IOException)
+        {
+            // Best-effort cleanup of a temp file.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Best-effort cleanup of a temp file.
+        }
     }
 
     private async Task QuarantineAsync(string path, string reason, CancellationToken cancellationToken)

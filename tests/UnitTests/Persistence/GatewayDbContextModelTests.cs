@@ -88,6 +88,14 @@ public sealed class GatewayDbContextModelTests
     [InlineData("route_rule", "destination_ids", "uuid[]")]
     [InlineData("dicom_object", "sop_instance_uid", "character varying(64)")]
     [InlineData("transfer_job", "status", "character varying(16)")]
+    [InlineData("transfer_job", "lease_owner", "character varying(200)")]
+    [InlineData("transfer_job", "lease_expires_at", "timestamp with time zone")]
+    [InlineData("transfer_job", "last_error_code", "character varying(64)")]
+    [InlineData("transfer_job", "last_error_message", "text")]
+    [InlineData("transfer_job", "status_changed_at", "timestamp with time zone")]
+    [InlineData("transfer_job", "created_at", "timestamp with time zone")]
+    [InlineData("transfer_job", "route_rule_id", "uuid")]
+    [InlineData("transfer_job", "route_snapshot_hash", "character varying(128)")]
     [InlineData("transfer_attempt", "result", "character varying(16)")]
     [InlineData("audit_event", "outcome", "character varying(16)")]
     [InlineData("storage_volume", "kind", "character varying(16)")]
@@ -157,6 +165,8 @@ public sealed class GatewayDbContextModelTests
     [InlineData("storage_object", "object_id", true)]
     [InlineData("dicom_object", "study_uid", false)]
     [InlineData("transfer_job", "status", false)]
+    [InlineData("transfer_job", "lease_expires_at", false)]
+    [InlineData("transfer_job", "destination_id", false)]
     [InlineData("audit_event", "timestamp", false)]
     public void Model_DefinesExpectedIndexes(string tableName, string columnName, bool expectedUnique)
     {

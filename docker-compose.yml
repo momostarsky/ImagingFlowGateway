@@ -37,6 +37,11 @@ services:
       Gateway__DataRootPath: "/var/lib/imagingflow"
       Api__ListenUrl: "http://0.0.0.0:5080"
       Database__ConnectionString: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-imagingflow_gateway};Username=${POSTGRES_USER:-imagingflow};Password=${POSTGRES_PASSWORD}"
+      Storage__WarningFreePercent: "${STORAGE_WARNING_FREE_PERCENT:-20}"
+      Storage__CriticalFreePercent: "${STORAGE_CRITICAL_FREE_PERCENT:-10}"
+      Storage__MinimumFreeSpaceBytes: "${STORAGE_MINIMUM_FREE_SPACE_BYTES:-0}"
+      Storage__EmergencyReserveBytes: "${STORAGE_EMERGENCY_RESERVE_BYTES:-268435456}"
+      Storage__InitialReservationBytes: "${STORAGE_INITIAL_RESERVATION_BYTES:-16777216}"
     ports:
       - "${GATEWAY_API_PORT:-5080}:5080"
     volumes:
@@ -65,6 +70,11 @@ services:
       Gateway__EnvironmentName: "${GATEWAY_ENVIRONMENT_NAME:-Development}"
       Gateway__DataRootPath: "/var/lib/imagingflow"
       Database__ConnectionString: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-imagingflow_gateway};Username=${POSTGRES_USER:-imagingflow};Password=${POSTGRES_PASSWORD}"
+      Storage__WarningFreePercent: "${STORAGE_WARNING_FREE_PERCENT:-20}"
+      Storage__CriticalFreePercent: "${STORAGE_CRITICAL_FREE_PERCENT:-10}"
+      Storage__MinimumFreeSpaceBytes: "${STORAGE_MINIMUM_FREE_SPACE_BYTES:-0}"
+      Storage__EmergencyReserveBytes: "${STORAGE_EMERGENCY_RESERVE_BYTES:-268435456}"
+      Storage__InitialReservationBytes: "${STORAGE_INITIAL_RESERVATION_BYTES:-16777216}"
     volumes:
       - gateway-data:/var/lib/imagingflow
     healthcheck:

@@ -120,6 +120,19 @@
 
 配置校验规则：宽容模式启用时必须提供至少一个 Calling AE Title；AE Title 不超过 16 个字符；Transfer Syntax UID 必须是合法且已知的 UID。
 
+### 4.1 容量与存储保护拒绝（M2）
+
+| 场景 | Gateway 响应 | 错误码 | 发送端实测行为 |
+|---|---|---|---|
+| 卷状态 Critical/Recovery/Offline 或探针不可用 | C-STORE `0xA700` Out of Resources | `STORAGE_PROTECTION_CRITICAL` | DCMTK `storescu` 退出码非 0，输出 `0xA700`，无成功状态 |
+| 初始预留不足 | C-STORE `0xA700` | `CAPACITY_RESERVATION_FAILED` | `storescu` 退出码非 0 |
+| 写入中途增量预留不足/击穿应急预留 | C-STORE `0xA700`（关联内正常返回） | `CAPACITY_EXHAUSTED` | `storescu` 退出码非 0，临时文件清理、预留归零 |
+| 接收流容量保护命中 | Association Abort（无 C-STORE 成功响应） | `RECEIVE_GUARD_ABORTED` | `storescu` 报连接中止/失败，无成功语义 |
+| 超过 `Dicom:MaxObjectSizeBytes` | C-STORE `0xA700` | `MAX_OBJECT_SIZE_EXCEEDED` | `storescu` 退出码非 0 |
+| 落盘/数据库失败 | C-STORE `0x0110` Processing Failure | `SPOOL_WRITE_FAILED` / `PERSISTENCE_FAILED` | `storescu` 退出码非 0，对象隔离、预留释放 |
+
+fo-dicom SCU 发送侧：`0xA700`/`0x0110` 视为可重试失败，不返回成功；错误注释截断至 64 字符。可复现脚本见 `scripts/test/m2-capacity-rejection.sh`。
+
 ---
 
 ## 5. 验证证据

@@ -127,6 +127,15 @@ public sealed class RepositoryDocumentationTests
     [InlineData("C_STORE_RECEIVED")]
     [InlineData("C_STORE_DELIVERED")]
     [InlineData("C_STORE_DELIVERY_FAILED")]
+    [InlineData("TRANSFER_JOB_CLAIMED")]
+    [InlineData("TRANSFER_JOB_LEASE_EXPIRED")]
+    [InlineData("TRANSFER_JOB_RETRIED")]
+    [InlineData("TRANSFER_JOB_REPLAYED")]
+    [InlineData("TRANSFER_JOB_CANCELLED")]
+    [InlineData("TRANSFER_JOB_TRANSITIONED")]
+    [InlineData("JOB_NOT_FOUND")]
+    [InlineData("INVALID_STATE_TRANSITION")]
+    [InlineData("CONCURRENCY_CONFLICT")]
     [InlineData("ECHO_TIMEOUT")]
     [InlineData("ECHO_ERROR")]
     [InlineData("C_ECHO_0110")]
@@ -196,6 +205,15 @@ public sealed class RepositoryDocumentationTests
             "C_STORE_RECEIVED",
             "C_STORE_DELIVERED",
             "C_STORE_DELIVERY_FAILED",
+            "TRANSFER_JOB_CLAIMED",
+            "TRANSFER_JOB_LEASE_EXPIRED",
+            "TRANSFER_JOB_RETRIED",
+            "TRANSFER_JOB_REPLAYED",
+            "TRANSFER_JOB_CANCELLED",
+            "TRANSFER_JOB_TRANSITIONED",
+            "JOB_NOT_FOUND",
+            "INVALID_STATE_TRANSITION",
+            "CONCURRENCY_CONFLICT",
             "ECHO_TIMEOUT",
             "ECHO_ERROR",
             "NODE_NOT_FOUND",

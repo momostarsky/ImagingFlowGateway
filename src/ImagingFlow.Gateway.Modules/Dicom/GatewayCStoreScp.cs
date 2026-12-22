@@ -3,6 +3,7 @@ using FellowOakDicom;
 using FellowOakDicom.Network;
 using ImagingFlow.Gateway.Core.Configuration;
 using ImagingFlow.Gateway.Core.Contracts;
+using ImagingFlow.Gateway.Core.Domain;
 using ImagingFlow.Gateway.Ingestion;
 using Microsoft.Extensions.Logging;
 
@@ -20,6 +21,8 @@ public sealed partial class GatewayCStoreScp : DicomService, IDicomServiceProvid
     private readonly DicomCompatibilityPolicy _compatibilityPolicy;
     private readonly IAuditEventWriter? _auditEventWriter;
     private readonly IIngestionValidator _ingestionValidator;
+    private readonly IStorageAdmissionControl? _admissionControl;
+    private readonly IStorageProtectionEventWriter? _storageEventWriter;
     private readonly string _correlationId = Guid.NewGuid().ToString("N");
     private string? _callingAe;
 
@@ -33,7 +36,9 @@ public sealed partial class GatewayCStoreScp : DicomService, IDicomServiceProvid
         DicomOptions options,
         DicomResourceLimiter? resourceLimiter = null,
         IAuditEventWriter? auditEventWriter = null,
-        IIngestionValidator? ingestionValidator = null)
+        IIngestionValidator? ingestionValidator = null,
+        IStorageAdmissionControl? admissionControl = null,
+        IStorageProtectionEventWriter? storageEventWriter = null)
         : base(stream, fallbackEncoding, logger, dependencies)
     {
         ArgumentNullException.ThrowIfNull(ingestionService);
@@ -47,6 +52,8 @@ public sealed partial class GatewayCStoreScp : DicomService, IDicomServiceProvid
         _compatibilityPolicy = new DicomCompatibilityPolicy(options.Compatibility);
         _auditEventWriter = auditEventWriter;
         _ingestionValidator = ingestionValidator ?? new DicomIngestionValidator(options);
+        _admissionControl = admissionControl;
+        _storageEventWriter = storageEventWriter;
     }
 
     public async Task OnReceiveAssociationRequestAsync(DicomAssociation association)
@@ -145,6 +152,8 @@ public sealed partial class GatewayCStoreScp : DicomService, IDicomServiceProvid
                 "Too many concurrent C-STORE requests are being processed.");
         }
 
+        IStorageReservationLease? reservationLease = null;
+        var reservationCommitted = false;
         try
         {
             var file = request.File;
@@ -159,6 +168,26 @@ public sealed partial class GatewayCStoreScp : DicomService, IDicomServiceProvid
                 return Failure(request, DicomStatus.ProcessingFailure, "Received DICOM file is not available on disk.");
             }
 
+            var sopInstanceUid = TryResolveSopInstanceUid(file);
+            if (_admissionControl is not null)
+            {
+                var admission = await _admissionControl
+                    .TryBeginAsync(sopInstanceUid, CancellationToken.None)
+                    .ConfigureAwait(false);
+                if (!admission.Granted || admission.Lease is null)
+                {
+                    TryDeleteTempFile(tempFilePath);
+                    var rejection = admission.Rejection;
+                    LogStorageAdmissionRejected(Logger, _correlationId, rejection?.ErrorCode, rejection?.Message);
+                    return Failure(
+                        request,
+                        DicomStatus.StorageStorageOutOfResources,
+                        rejection?.Message ?? "Storage capacity is unavailable.");
+                }
+
+                reservationLease = admission.Lease;
+            }
+
             var callerAe = ResolveCallerAe(file);
             var validation = await _ingestionValidator
                 .ValidateFileAsync(tempFilePath, callerAe, CancellationToken.None)
@@ -166,6 +195,15 @@ public sealed partial class GatewayCStoreScp : DicomService, IDicomServiceProvid
             if (!validation.Success || validation.ValidatedObject is null)
             {
                 TryDeleteTempFile(tempFilePath);
+                if (string.Equals(validation.ErrorCode, DicomIngestionValidator.MaxObjectSizeExceededErrorCode, StringComparison.Ordinal))
+                {
+                    await TryWriteStorageRejectionEventAsync(
+                        validation.ErrorCode,
+                        validation.ErrorMessage,
+                        sopInstanceUid,
+                        reservationLease?.ReservedBytes ?? 0).ConfigureAwait(false);
+                }
+
                 return Failure(
                     request,
                     MapObjectValidationStatus(validation.ErrorCode),
@@ -194,13 +232,34 @@ public sealed partial class GatewayCStoreScp : DicomService, IDicomServiceProvid
             }
 
             var result = await _ingestionService.IngestAsync(
-                new CStoreIngestionRequest(tempFilePath, metadata, validated.SizeBytes, validated.Sha256),
+                new CStoreIngestionRequest(
+                    tempFilePath,
+                    metadata,
+                    validated.SizeBytes,
+                    validated.Sha256,
+                    reservationLease),
                 CancellationToken.None).ConfigureAwait(false);
 
             if (result.Success)
             {
+                reservationLease?.Commit(validated.SizeBytes);
+                reservationCommitted = reservationLease is not null;
                 LogCStoreAccepted(Logger, _correlationId, metadata.SopInstanceUid, validated.SizeBytes, result.JobCount);
                 return new DicomCStoreResponse(request, DicomStatus.Success);
+            }
+
+            if (result.FailureKind == CStoreFailureKind.Capacity)
+            {
+                TryDeleteTempFile(tempFilePath);
+            }
+
+            if (result.FailureKind is CStoreFailureKind.Storage or CStoreFailureKind.Persistence)
+            {
+                await TryWriteStorageRejectionEventAsync(
+                    result.ErrorCode,
+                    result.ErrorMessage,
+                    metadata.SopInstanceUid,
+                    reservationLease?.ReservedBytes ?? 0).ConfigureAwait(false);
             }
 
             LogCStoreRejected(
@@ -222,6 +281,11 @@ public sealed partial class GatewayCStoreScp : DicomService, IDicomServiceProvid
         }
         finally
         {
+            if (reservationLease is not null && !reservationCommitted)
+            {
+                reservationLease.Release();
+            }
+
             _resourceLimiter.ReleaseStoreSlot();
         }
     }
@@ -249,6 +313,60 @@ public sealed partial class GatewayCStoreScp : DicomService, IDicomServiceProvid
         => Association?.CallingAE
             ?? _callingAe
             ?? (Association is null ? file.FileMetaInfo?.SourceApplicationEntityTitle : null);
+
+    private static string? TryResolveSopInstanceUid(DicomFile? file)
+    {
+        if (file?.Dataset is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var uid = file.Dataset.GetSingleValueOrDefault(DicomTag.SOPInstanceUID, string.Empty);
+            return string.IsNullOrWhiteSpace(uid) ? null : uid;
+        }
+        catch (Exception exception) when (exception is DicomDataException or DicomValidationException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    private async Task TryWriteStorageRejectionEventAsync(
+        string? reasonCode,
+        string? reasonMessage,
+        string? sopInstanceUid,
+        long reservedBytes)
+    {
+        if (_storageEventWriter is null || string.IsNullOrWhiteSpace(reasonCode))
+        {
+            return;
+        }
+
+        try
+        {
+            await _storageEventWriter.WriteAsync(
+                new StorageProtectionEventEntry(
+                    VolumeId: null,
+                    StorageProtectionEventType.CapacityRejected,
+                    FromStatus: null,
+                    ToStatus: null,
+                    reasonCode,
+                    reasonMessage,
+                    CapacityBytes: 0,
+                    FreeBytes: 0,
+                    reservedBytes,
+                    ThresholdPercent: null,
+                    ThresholdBytes: null,
+                    sopInstanceUid,
+                    DateTimeOffset.UtcNow),
+                CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            LogStorageRejectionEventWriteFailed(Logger, _correlationId, reasonCode, exception);
+        }
+    }
 
     private async Task<bool> TryAuditPermissiveParsingAsync(string? callingAe, string resource, string description)
     {
@@ -331,6 +449,16 @@ public sealed partial class GatewayCStoreScp : DicomService, IDicomServiceProvid
         string? calledAe,
         int acceptedContexts,
         int rejectedContexts);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Rejected C-STORE request CorrelationId={CorrelationId} ErrorCode={ErrorCode} ErrorMessage={ErrorMessage}: storage capacity admission denied")]
+    private static partial void LogStorageAdmissionRejected(ILogger logger, string correlationId, string? errorCode, string? errorMessage);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Failed to write storage rejection event CorrelationId={CorrelationId} ReasonCode={ReasonCode}")]
+    private static partial void LogStorageRejectionEventWriteFailed(ILogger logger, string correlationId, string? reasonCode, Exception exception);
 
     [LoggerMessage(
         Level = LogLevel.Warning,

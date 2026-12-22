@@ -72,8 +72,18 @@ internal sealed class TransferJobConfiguration : IEntityTypeConfiguration<Transf
         builder.Property(job => job.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(16).IsRequired();
         builder.Property(job => job.Attempts).HasColumnName("attempts");
         builder.Property(job => job.NextRetryAt).HasColumnName("next_retry_at");
+        builder.Property(job => job.LeaseOwner).HasColumnName("lease_owner").HasMaxLength(200);
+        builder.Property(job => job.LeaseExpiresAt).HasColumnName("lease_expires_at");
+        builder.Property(job => job.LastErrorCode).HasColumnName("last_error_code").HasMaxLength(64);
+        builder.Property(job => job.LastErrorMessage).HasColumnName("last_error_message");
+        builder.Property(job => job.StatusChangedAt).HasColumnName("status_changed_at").HasDefaultValueSql("now()");
+        builder.Property(job => job.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
+        builder.Property(job => job.RouteRuleId).HasColumnName("route_rule_id");
+        builder.Property(job => job.RouteSnapshotHash).HasColumnName("route_snapshot_hash").HasMaxLength(128);
         builder.HasIndex(job => new { job.Status, job.NextRetryAt });
         builder.HasIndex(job => job.ObjectId);
+        builder.HasIndex(job => job.DestinationId);
+        builder.HasIndex(job => job.LeaseExpiresAt);
         builder.HasOne<DicomObject>().WithMany().HasForeignKey(job => job.ObjectId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<DicomNode>().WithMany().HasForeignKey(job => job.DestinationId).OnDelete(DeleteBehavior.Restrict);
     }

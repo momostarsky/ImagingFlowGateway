@@ -15,6 +15,7 @@ public enum TransferJobStatus
     Failed,
     Unknown,
     Cancelled,
+    DeadLetter,
 }
 
 public enum TransferAttemptResult
