@@ -93,7 +93,8 @@ public sealed record DicomNodeData(
     string AeTitle,
     string? Host,
     int Port,
-    bool Enabled);
+    bool Enabled,
+    bool UseTls = false);
 
 public static class CStoreErrorCodes
 {
@@ -195,7 +196,8 @@ public sealed record DicomStoreSendRequest(
     string CallingAe,
     string CalledAe,
     string FilePath,
-    string SopInstanceUid);
+    string SopInstanceUid,
+    bool UseTls = false);
 
 public sealed record DicomStoreSendResult(
     bool Success,

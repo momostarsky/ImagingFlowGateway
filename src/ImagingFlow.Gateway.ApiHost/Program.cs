@@ -17,6 +17,7 @@ using ImagingFlow.Gateway.Observability;
 using ImagingFlow.Gateway.Observability.HealthChecks;
 using ImagingFlow.Gateway.Persistence;
 using ImagingFlow.Gateway.Routing;
+using ImagingFlow.Gateway.Security.Tls;
 using ImagingFlow.Gateway.Storage;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
@@ -60,6 +61,7 @@ builder.Services.AddSingleton(storageOptions);
 builder.Services.AddSingleton(authOptions);
 builder.Services.AddSingleton(observabilityOptions);
 builder.Services.AddSingleton(backupOptions);
+builder.Services.AddSecurityTls(builder.Configuration, includeRotationService: false);
 
 builder.Services.AddDbContextFactory<GatewayDbContext>(
     options => options.UseGatewayPostgres(databaseOptions.ConnectionString));

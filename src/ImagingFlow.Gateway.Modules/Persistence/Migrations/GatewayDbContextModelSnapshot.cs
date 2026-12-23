@@ -550,6 +550,10 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("role");
 
+                    b.Property<bool>("UseTls")
+                        .HasColumnType("boolean")
+                        .HasColumnName("use_tls");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AeTitle");

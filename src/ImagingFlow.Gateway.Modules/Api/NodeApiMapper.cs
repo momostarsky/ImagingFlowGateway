@@ -35,6 +35,7 @@ public static class NodeApiMapper
             Port = request.Port,
             Role = role,
             Enabled = request.Enabled ?? true,
+            UseTls = request.UseTls ?? false,
         };
         errors = [];
         return true;
@@ -67,6 +68,7 @@ public static class NodeApiMapper
             Port = request.Port,
             Role = role,
             Enabled = request.Enabled ?? true,
+            UseTls = request.UseTls ?? false,
         };
         errors = [];
         return true;
@@ -125,7 +127,8 @@ public static class NodeApiMapper
             node.Host,
             node.Port,
             node.Role.ToString(),
-            node.Enabled);
+            node.Enabled,
+            node.UseTls);
     }
 
     public static ApiErrorResponse ToError(NodeOperationResult result)

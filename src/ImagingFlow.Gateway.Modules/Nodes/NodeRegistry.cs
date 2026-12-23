@@ -40,7 +40,8 @@ public sealed class NodeRegistry : INodeRegistry
             registration.Host,
             registration.Port,
             registration.Role,
-            registration.Enabled);
+            registration.Enabled,
+            registration.UseTls);
 
         var conflict = await CheckConflictsAsync(normalized, existingId: null, cancellationToken).ConfigureAwait(false);
         if (conflict is not null)
@@ -78,7 +79,8 @@ public sealed class NodeRegistry : INodeRegistry
             update.Host,
             update.Port,
             update.Role,
-            update.Enabled);
+            update.Enabled,
+            update.UseTls);
 
         var conflict = await CheckConflictsAsync(normalized, existingId: id, cancellationToken).ConfigureAwait(false);
         if (conflict is not null)
@@ -153,7 +155,8 @@ public sealed class NodeRegistry : INodeRegistry
         string? host,
         int port,
         DicomNodeRole role,
-        bool enabled)
+        bool enabled,
+        bool useTls)
         => new(
             id,
             name.Trim(),
@@ -161,5 +164,6 @@ public sealed class NodeRegistry : INodeRegistry
             string.IsNullOrWhiteSpace(host) ? null : host.Trim(),
             port,
             role,
-            enabled);
+            enabled,
+            useTls);
 }

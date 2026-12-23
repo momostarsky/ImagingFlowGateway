@@ -28,6 +28,25 @@ public sealed class DicomNodeStoreTests
         Assert.Equal(11112, created.Port);
         Assert.Equal(DicomNodeRole.Remote, created.Role);
         Assert.True(created.Enabled);
+        Assert.False(created.UseTls);
+    }
+
+    [Fact]
+    public async Task AddAndUpdateAsync_PersistsUseTlsFlag()
+    {
+        await using var database = new CStorePersistenceTests.InMemoryGatewayDatabase();
+        var store = new DicomNodeStore(database);
+        var created = await store.AddAsync(
+            CreateNode("PACS", "PACS_TLS", "pacs.example.test", 2762, useTls: true),
+            CancellationToken.None);
+
+        var fetched = await store.GetAsync(created.Id, CancellationToken.None);
+        Assert.True(fetched!.UseTls);
+
+        var updated = await store.UpdateAsync(created with { UseTls = false }, CancellationToken.None);
+        var refetched = await store.GetAsync(created.Id, CancellationToken.None);
+        Assert.False(updated!.UseTls);
+        Assert.False(refetched!.UseTls);
     }
 
     [Fact]
@@ -226,6 +245,7 @@ public sealed class DicomNodeStoreTests
         string? host,
         int port,
         DicomNodeRole role = DicomNodeRole.Remote,
-        Guid? id = null)
-        => new(id ?? Guid.NewGuid(), name, aeTitle, host, port, role, true);
+        Guid? id = null,
+        bool useTls = false)
+        => new(id ?? Guid.NewGuid(), name, aeTitle, host, port, role, true, useTls);
 }

@@ -17,4 +17,6 @@ public sealed class DicomNode
     public DicomNodeRole Role { get; set; } = DicomNodeRole.Remote;
 
     public bool Enabled { get; set; } = true;
+
+    public bool UseTls { get; set; }
 }

@@ -38,6 +38,18 @@ public sealed class NodeApiMapperTests
     }
 
     [Fact]
+    public void TryMapCreate_MapsUseTls()
+    {
+        var request = new NodeWriteRequest("PACS", "PACS_AE", "pacs.example.test", 11112, "Remote", true, UseTls: true);
+
+        Assert.True(NodeApiMapper.TryMapCreate(request, out var registration, out _));
+
+        Assert.True(registration!.UseTls);
+        Assert.True(NodeApiMapper.TryMapUpdate(request, out var update, out _));
+        Assert.True(update!.UseTls);
+    }
+
+    [Fact]
     public void TryMapCreate_RejectsNullRequest()
     {
         var mapped = NodeApiMapper.TryMapCreate(null, out var registration, out var errors);
@@ -134,7 +146,8 @@ public sealed class NodeApiMapperTests
             "pacs.example.test",
             11112,
             DicomNodeRole.Local,
-            false);
+            false,
+            UseTls: true);
 
         var response = NodeApiMapper.ToResponse(node);
 
@@ -145,6 +158,7 @@ public sealed class NodeApiMapperTests
         Assert.Equal(11112, response.Port);
         Assert.Equal("Local", response.Role);
         Assert.False(response.Enabled);
+        Assert.True(response.UseTls);
     }
 
     [Fact]

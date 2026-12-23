@@ -1,6 +1,7 @@
 using FellowOakDicom;
 using FellowOakDicom.Network;
 using FellowOakDicom.Network.Client;
+using FellowOakDicom.Network.Tls;
 using ImagingFlow.Gateway.Core.Configuration;
 using ImagingFlow.Gateway.Core.Contracts;
 using Microsoft.Extensions.Logging;
@@ -15,12 +16,14 @@ public sealed partial class DicomStoreScu : IDicomStoreScu
     private readonly ILogger _logger;
     private readonly DicomOptions _options;
     private readonly Func<string, int, bool, string, string, IDicomClient> _clientFactory;
+    private readonly ITlsInitiator? _tlsInitiator;
     private string _correlationId = Guid.NewGuid().ToString("N");
 
     public DicomStoreScu(
         ILoggerFactory loggerFactory,
         DicomOptions options,
-        Func<string, int, bool, string, string, IDicomClient>? clientFactory = null)
+        Func<string, int, bool, string, string, IDicomClient>? clientFactory = null,
+        ITlsInitiator? tlsInitiator = null)
     {
         ArgumentNullException.ThrowIfNull(loggerFactory);
         ArgumentNullException.ThrowIfNull(options);
@@ -28,6 +31,7 @@ public sealed partial class DicomStoreScu : IDicomStoreScu
         _logger = loggerFactory.CreateLogger<DicomStoreScu>();
         _options = options;
         _clientFactory = clientFactory ?? DicomClientFactory.Create;
+        _tlsInitiator = tlsInitiator;
     }
 
     public async Task<DicomStoreSendResult> SendAsync(DicomStoreSendRequest request, CancellationToken cancellationToken)
@@ -59,7 +63,7 @@ public sealed partial class DicomStoreScu : IDicomStoreScu
         DicomRuntime.EnsureInitialized();
 
         var timeoutMs = checked((int)Math.Min(int.MaxValue, _options.DeliveryRequestTimeoutSeconds * 1000L));
-        var client = _clientFactory(request.Host, request.Port, false, request.CallingAe, request.CalledAe);
+        var client = CreateClient(request);
         client.ClientOptions.ConnectionTimeoutInMs = timeoutMs;
         client.ClientOptions.AssociationRequestTimeoutInMs = timeoutMs;
         client.ClientOptions.AssociationReleaseTimeoutInMs = timeoutMs;
@@ -113,6 +117,26 @@ public sealed partial class DicomStoreScu : IDicomStoreScu
             LogDeliveryError(_logger, _correlationId, exception, request.Host, request.Port);
             return DicomStoreSendResult.Failed(true, "DELIVERY_ERROR", exception.Message);
         }
+    }
+
+    private IDicomClient CreateClient(DicomStoreSendRequest request)
+    {
+        if (request.UseTls && _tlsInitiator is not null)
+        {
+            return DicomClientFactory.Create(
+                request.Host,
+                request.Port,
+                _tlsInitiator,
+                request.CallingAe,
+                request.CalledAe);
+        }
+
+        return _clientFactory(
+            request.Host,
+            request.Port,
+            request.UseTls,
+            request.CallingAe,
+            request.CalledAe);
     }
 
     internal DicomStoreSendResult ClassifyResponse(

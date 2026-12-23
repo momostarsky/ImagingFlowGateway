@@ -37,7 +37,7 @@ public sealed class RouteRuleStore : IRouteRuleStore, IRouteRuleRepository
         return await context.DicomNodes
             .AsNoTracking()
             .Where(node => node.Enabled)
-            .Select(node => new DicomNodeData(node.Id, node.Name, node.AeTitle, node.Host, node.Port, node.Enabled))
+            .Select(node => new DicomNodeData(node.Id, node.Name, node.AeTitle, node.Host, node.Port, node.Enabled, node.UseTls))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
     }

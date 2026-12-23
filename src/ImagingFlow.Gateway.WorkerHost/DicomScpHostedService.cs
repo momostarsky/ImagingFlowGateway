@@ -1,9 +1,11 @@
 using System.Text;
 using FellowOakDicom.Network;
+using FellowOakDicom.Network.Tls;
 using ImagingFlow.Gateway.Core.Configuration;
 using ImagingFlow.Gateway.Core.Contracts;
 using ImagingFlow.Gateway.Dicom;
 using ImagingFlow.Gateway.Ingestion;
+using ImagingFlow.Gateway.Security.Tls;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -24,6 +26,7 @@ public sealed partial class DicomScpHostedService : BackgroundService
     private readonly Func<INetworkStream, INetworkStream>? _networkStreamWrapper;
     private readonly IStorageProtectionEventWriter? _storageEventWriter;
     private readonly IDicomListenerHeartbeat? _heartbeat;
+    private readonly ITlsAcceptor? _tlsAcceptor;
 
     public DicomScpHostedService(
         ILogger<DicomScpHostedService> logger,
@@ -35,7 +38,9 @@ public sealed partial class DicomScpHostedService : BackgroundService
         IStorageAdmissionControl? admissionControl = null,
         Func<INetworkStream, INetworkStream>? networkStreamWrapper = null,
         IStorageProtectionEventWriter? storageEventWriter = null,
-        IDicomListenerHeartbeat? heartbeat = null)
+        IDicomListenerHeartbeat? heartbeat = null,
+        ITlsAcceptor? tlsAcceptor = null,
+        TlsOptions? tlsOptions = null)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _options = options ?? throw new ArgumentNullException(nameof(options));
@@ -47,6 +52,7 @@ public sealed partial class DicomScpHostedService : BackgroundService
         _networkStreamWrapper = networkStreamWrapper;
         _storageEventWriter = storageEventWriter;
         _heartbeat = heartbeat;
+        _tlsAcceptor = tlsOptions?.Enabled == true ? tlsAcceptor : null;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -77,7 +83,7 @@ public sealed partial class DicomScpHostedService : BackgroundService
             listenTask = server.StartAsync(
                 _options.ListenIpAddress,
                 _options.ListenPort,
-                null,
+                _tlsAcceptor,
                 Encoding.ASCII,
                 DicomScpOptionsFactory.CreateServiceOptions(_options),
                 null,

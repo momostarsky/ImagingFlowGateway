@@ -126,7 +126,8 @@ public sealed partial class TransferDeliveryProcessor
                     "IMAGINGFLOW",
                     node.AeTitle,
                     filePath,
-                    objectData.SopInstanceUid),
+                    objectData.SopInstanceUid,
+                    node.UseTls),
                 timeoutCts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)

@@ -87,7 +87,7 @@ public sealed class TransferJobStore : ITransferJobStore
         return await context.DicomNodes
             .AsNoTracking()
             .Where(node => node.Id == nodeId)
-            .Select(node => new DicomNodeData(node.Id, node.Name, node.AeTitle, node.Host, node.Port, node.Enabled))
+            .Select(node => new DicomNodeData(node.Id, node.Name, node.AeTitle, node.Host, node.Port, node.Enabled, node.UseTls))
             .SingleOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
     }

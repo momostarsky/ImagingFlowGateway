@@ -19,7 +19,8 @@ public sealed record NodeWriteRequest(
     string? Host,
     int Port,
     string? Role,
-    bool? Enabled);
+    bool? Enabled,
+    bool? UseTls = null);
 
 /// <summary>
 /// JSON representation of a DICOM node returned by the API.
@@ -31,7 +32,8 @@ public sealed record NodeResponse(
     string? Host,
     int Port,
     string Role,
-    bool Enabled);
+    bool Enabled,
+    bool UseTls = false);
 
 /// <summary>
 /// Sort fields supported by the node list endpoint.

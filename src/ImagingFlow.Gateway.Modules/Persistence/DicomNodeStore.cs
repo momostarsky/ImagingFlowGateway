@@ -102,6 +102,7 @@ public sealed class DicomNodeStore : INodeStore
             Port = node.Port,
             Role = node.Role,
             Enabled = node.Enabled,
+            UseTls = node.UseTls,
         };
 
         context.DicomNodes.Add(entity);
@@ -130,6 +131,7 @@ public sealed class DicomNodeStore : INodeStore
         entity.Port = node.Port;
         entity.Role = node.Role;
         entity.Enabled = node.Enabled;
+        entity.UseTls = node.UseTls;
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
@@ -154,5 +156,5 @@ public sealed class DicomNodeStore : INodeStore
     }
 
     private static DicomNodeDetails ToDetails(DicomNode node)
-        => new(node.Id, node.Name, node.AeTitle, node.Host, node.Port, node.Role, node.Enabled);
+        => new(node.Id, node.Name, node.AeTitle, node.Host, node.Port, node.Role, node.Enabled, node.UseTls);
 }

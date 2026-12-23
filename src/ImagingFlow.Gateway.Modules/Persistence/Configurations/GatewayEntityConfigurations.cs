@@ -18,6 +18,7 @@ internal sealed class DicomNodeConfiguration : IEntityTypeConfiguration<DicomNod
         builder.Property(node => node.Port).HasColumnName("port");
         builder.Property(node => node.Role).HasColumnName("role").HasConversion<string>().HasMaxLength(16).IsRequired();
         builder.Property(node => node.Enabled).HasColumnName("enabled");
+        builder.Property(node => node.UseTls).HasColumnName("use_tls");
         builder.HasIndex(node => node.AeTitle);
     }
 }

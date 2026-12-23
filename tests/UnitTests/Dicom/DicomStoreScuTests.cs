@@ -4,6 +4,7 @@ using FellowOakDicom;
 using FellowOakDicom.Imaging.NativeCodec;
 using FellowOakDicom.Network;
 using FellowOakDicom.Network.Client;
+using FellowOakDicom.Network.Tls;
 using ImagingFlow.Gateway.Core.Configuration;
 using ImagingFlow.Gateway.Core.Contracts;
 using ImagingFlow.Gateway.Dicom;
@@ -462,6 +463,74 @@ public sealed class DicomStoreScuTests
         }
     }
 
+    [Fact]
+    public async Task SendAsync_UsesTlsInitiator_WhenUseTlsAndInitiatorPresent()
+    {
+        var path = CreateSyntheticFile();
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var initiator = new RecordingTlsInitiator();
+        var factoryCalled = false;
+        var scu = new DicomStoreScu(
+            NullLoggerFactory.Instance,
+            new DicomOptions { DeliveryRequestTimeoutSeconds = 5 },
+            (_, _, _, _, _) =>
+            {
+                factoryCalled = true;
+                return new FakeDicomClient();
+            },
+            initiator);
+        try
+        {
+            var acceptTask = listener.AcceptTcpClientAsync();
+            var sendTask = scu.SendAsync(
+                new DicomStoreSendRequest("127.0.0.1", port, "TEST_SCU", "IMAGINGFLOW", path, "2.25.1", UseTls: true),
+                CancellationToken.None);
+            using var accepted = await acceptTask.WaitAsync(TimeSpan.FromSeconds(10));
+
+            var result = await sendTask.WaitAsync(TimeSpan.FromSeconds(10));
+
+            Assert.True(initiator.Invoked);
+            Assert.False(factoryCalled);
+            Assert.False(result.Success);
+            Assert.True(result.Retryable);
+            Assert.Equal("DELIVERY_ERROR", result.ErrorCode);
+            Assert.Contains("fake tls invoked", result.ErrorMessage, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task SendAsync_PassesUseTlsToClientFactory_WhenNoInitiator()
+    {
+        var path = CreateSyntheticFile();
+        bool? observedUseTls = null;
+        var scu = new DicomStoreScu(
+            NullLoggerFactory.Instance,
+            new DicomOptions { DeliveryRequestTimeoutSeconds = 5 },
+            (_, _, useTls, _, _) =>
+            {
+                observedUseTls = useTls;
+                return new FakeDicomClient();
+            });
+        try
+        {
+            await scu.SendAsync(
+                new DicomStoreSendRequest("127.0.0.1", 11112, "TEST_SCU", "IMAGINGFLOW", path, "2.25.1", UseTls: true),
+                CancellationToken.None);
+
+            Assert.True(observedUseTls);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     private static DicomStoreScu CreateScu()
         => new(NullLoggerFactory.Instance, new DicomOptions { DeliveryRequestTimeoutSeconds = 5 });
 
@@ -508,6 +577,17 @@ public sealed class DicomStoreScuTests
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
         listener.Stop();
         return port;
+    }
+
+    private sealed class RecordingTlsInitiator : ITlsInitiator
+    {
+        public bool Invoked { get; private set; }
+
+        public Stream InitiateTls(Stream plainStream, string remoteAddress, int remotePort)
+        {
+            Invoked = true;
+            throw new InvalidOperationException("fake tls invoked");
+        }
     }
 
     private sealed class FakeDicomClient : IDicomClient

@@ -78,15 +78,16 @@
 
 | 文件 | 改动 |
 |---|---|
-| `Security/Tls/TlsOptions.cs`、`TlsOptionsValidator.cs`（新） | TLS 配置与校验（协议版本、mTLS、信任源、轮换周期） |
-| `Security/Tls/CertificateProvider.cs`、`CertificateValidator.cs`、`TlsAcceptorFactory.cs`（新） | 证书加载/校验/轮换、受控白名单 |
-| `Dicom/GatewayCStoreScpServer.cs`、`WorkerHost/DicomScpHostedService.cs` | 注入 `ITlsAcceptor` |
-| `Dicom/DicomStoreScu.cs`、`Core/Contracts/NodeContracts.cs`、`Persistence/Entities/DicomNode.cs`、迁移 | 节点级 `use_tls` 与出站证书校验 |
-| `tests/UnitTests/Security/Tls/*` | 见下 |
+| `Security/Tls/TlsOptions.cs`、`TlsOptionsValidator.cs`、`TlsProtocolParser.cs`、`TlsThumbprint.cs`（新） | TLS 配置与校验（协议仅 TLS1.2/TLS1.3、mTLS、信任源、轮换周期、白名单规范，无跳过校验项） |
+| `Security/Tls/TlsCertificateLoader.cs`、`CertificateNameMatcher.cs`、`TlsCertificateValidator.cs`、`TlsCertificateProvider.cs`、`TlsCertificateRotationService.cs`、`TlsEventReporter.cs`、`TlsConfiguration.cs`（新） | 证书加载/回环探针/严格校验/白名单告警、轮换成功原子切换与失败保留旧证书、文件监听+周期校验、审计/结构化日志 |
+| `Core/Contracts/TlsContracts.cs`、`TlsFailureCodes.cs`（新）、`ObservabilityContracts.cs` | 共享 TLS 契约、失败码、TLS 审计动作与告警类型/去重键 |
+| `Dicom/DicomTlsAcceptor.cs`、`DicomTlsInitiator.cs`、`DicomStoreScu.cs`、`WorkerHost/DicomScpHostedService.cs`、`Program.cs` | 入站 `ITlsAcceptor`（仅启用 TLS 时注入）与出站 `ITlsInitiator`；节点级 `UseTls` 接入 DI/连接 |
+| `Persistence/Entities/DicomNode.cs`、`GatewayEntityConfigurations.cs`、迁移 `20261223072042_AddDicomNodeUseTls`、节点/路由/投递传递 | 节点级 `use_tls` 持久化、API/注册表与出站投递链路 |
+| `tests/UnitTests/Security/Tls/*`、`tests/UnitTests/Dicom/DicomTlsAdapterTests.cs`、`DicomStoreScuTests.cs`、`tests/IntegrationTests/EndToEnd/TlsProtocolIntegrationTests.cs` | 见下 |
 
-**单元测试：** 配置校验（非法协议/缺失证书/白名单格式）、证书过期/不匹配拒绝、轮换加载状态（成功/失败保留旧证书）、禁止跳过校验（配置项不存在断言）、白名单命中告警。
-**集成测试：** DCMTK `storescu +tls` 双向成功；错误 CA/过期证书被拒绝且无入库；证书轮换后新连接生效、旧连接不受影响（TLS-001）。
-**验证记录：** `docs/verification/m4b-t1-tls.md`（含 DCMTK TLS 命令与日志）。
+**单元测试：** 配置校验（非法协议/缺失证书/白名单格式）、证书加载探针/过期/未生效/链不受信/名称不匹配/吊销拒绝、轮换加载状态（成功/失败保留旧证书、未变过期告警）、禁止跳过校验（配置项不存在断言）、白名单命中仍校验有效期并告警、入站/出站适配器与 StoreScu 节点 `UseTls`。
+**集成测试：** DCMTK `storescu +tls` 入站 mTLS 与出站 Gateway → `storescp +tls` 双向成功；错误 CA/过期证书被拒绝且无入库并告警；证书轮换失败保留旧证书，成功后新连接生效、旧连接不受影响（TLS-001）；默认禁用 TLS 的全量集成测试与 `m3-e2e` 回归无明文回归。
+**验证记录：** `docs/verification/m4b-t1-tls.md`（含 DCMTK TLS 命令与日志）；结构化证据 `artifacts/verification/m4b-t1-tls.json`、`artifacts/verification/m4b-t1-tls-integration.json`（本地忽略）。
 
 ### 4.2 M4B-T2 管理 HTTPS 与证书管理
 
@@ -159,7 +160,7 @@ Task 门禁同前；TLS 与 HTTPS 需 DCMTK TLS 与 `openssl s_client` 证据；
 
 | 任务 | 状态 | 完成日期 | 单测 | 集成 | 证据 | 备注 |
 |---|---|---|---|---|---|---|
-| M4B-T1 DICOM TLS 与轮换 | 未开始 | — | — | — | — | 依赖 M4 |
+| M4B-T1 DICOM TLS 与轮换 | 已完成 | 2026-12-23 | 1754/1754 | 84/84（新增 TLS 1）+ m3-e2e 26/26 | `docs/verification/m4b-t1-tls.md`；`Security` 97.9%/92.4%、`Dicom` 96.4%/93.7% | 依赖 M4；TLS-001 通过 |
 | M4B-T2 管理 HTTPS | 未开始 | — | — | — | — | 无强制任务依赖（可与 T1 并行；证书加载器可复用 T1 通用组件） |
 | M4B-T3 License 验签与边界 | 未开始 | — | — | — | — | 依赖 M4 |
 | M4B-T4 脱敏诊断包 | 未开始 | — | — | — | — | 依赖 M4 |

@@ -1,4 +1,5 @@
 using FellowOakDicom.Network;
+using FellowOakDicom.Network.Tls;
 using ImagingFlow.Gateway.Core.Configuration;
 using ImagingFlow.Gateway.Core.Contracts;
 using ImagingFlow.Gateway.Core.Hosting;
@@ -9,6 +10,7 @@ using ImagingFlow.Gateway.Ingestion;
 using ImagingFlow.Gateway.Jobs;
 using ImagingFlow.Gateway.Persistence;
 using ImagingFlow.Gateway.Routing;
+using ImagingFlow.Gateway.Security.Tls;
 using ImagingFlow.Gateway.Storage;
 using ImagingFlow.Gateway.WorkerHost;
 using Microsoft.EntityFrameworkCore;
@@ -70,6 +72,10 @@ builder.Services.AddSingleton<ISpoolScanReportProvider>(services => services.Get
 builder.Services.AddSingleton<IRouteRuleStore, RouteRuleStore>();
 builder.Services.AddSingleton<ICStorePersistence, CStorePersistence>();
 builder.Services.AddSingleton<IAuditEventWriter, AuditEventWriter>();
+builder.Services.AddSingleton<IAlertEventStore, AlertStore>();
+builder.Services.AddSecurityTls(builder.Configuration);
+builder.Services.AddSingleton<ITlsAcceptor, DicomTlsAcceptor>();
+builder.Services.AddSingleton<ITlsInitiator, DicomTlsInitiator>();
 builder.Services.AddSingleton<ITransferJobTransitionStore, TransferJobTransitionStore>();
 builder.Services.AddSingleton<ITransferJobTransitionService, TransferJobTransitionService>();
 builder.Services.AddSingleton<ITransferJobStore, TransferJobStore>();

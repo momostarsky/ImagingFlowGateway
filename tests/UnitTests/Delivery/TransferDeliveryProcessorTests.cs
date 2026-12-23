@@ -52,6 +52,28 @@ public sealed class TransferDeliveryProcessorTests
     }
 
     [Fact]
+    public async Task ProcessNextAsync_Delivers_WithUseTlsFromNode()
+    {
+        var tempFile = CreateTempFile();
+        try
+        {
+            var store = new FakeJobStore { Node = Node() with { UseTls = true } };
+            var scu = new FakeScu { Result = DicomStoreSendResult.Succeeded() };
+            var spool = new FakeSpool { ResolvedPath = tempFile };
+            var processor = new TransferDeliveryProcessor(store, scu, spool, DefaultOptions);
+
+            await processor.ProcessNextAsync(CancellationToken.None);
+
+            Assert.True(scu.LastRequest!.UseTls);
+            Assert.Equal(TransferJobStatus.Delivered, store.Completion!.Status);
+        }
+        finally
+        {
+            File.Delete(tempFile);
+        }
+    }
+
+    [Fact]
     public async Task ProcessNextAsync_Fails_WhenNodeDisabled()
     {
         var store = new FakeJobStore { Node = Node() with { Enabled = false } };
@@ -147,6 +169,7 @@ public sealed class TransferDeliveryProcessorTests
             Assert.Equal(11112, scu.LastRequest.Port);
             Assert.Equal("DEST", scu.LastRequest.CalledAe);
             Assert.Equal("1.2.3.4", scu.LastRequest.SopInstanceUid);
+            Assert.False(scu.LastRequest.UseTls);
         }
         finally
         {

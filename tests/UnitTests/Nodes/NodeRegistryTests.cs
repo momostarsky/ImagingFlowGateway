@@ -52,6 +52,7 @@ public sealed class NodeRegistryTests
                 Port = 11112,
                 Role = DicomNodeRole.Remote,
                 Enabled = true,
+                UseTls = true,
             },
             CancellationToken.None);
 
@@ -62,6 +63,7 @@ public sealed class NodeRegistryTests
         Assert.Equal("pacs.example.test", result.Node.Host);
         Assert.Equal(11112, result.Node.Port);
         Assert.Equal(DicomNodeRole.Remote, result.Node.Role);
+        Assert.True(result.Node.UseTls);
         Assert.Single(store.Nodes);
     }
 
@@ -159,6 +161,7 @@ public sealed class NodeRegistryTests
                 Port = 104,
                 Role = DicomNodeRole.Remote,
                 Enabled = false,
+                UseTls = true,
             },
             CancellationToken.None);
 
@@ -168,6 +171,7 @@ public sealed class NodeRegistryTests
         Assert.Equal("10.0.0.8", result.Node.Host);
         Assert.Equal(104, result.Node.Port);
         Assert.False(result.Node.Enabled);
+        Assert.True(result.Node.UseTls);
     }
 
     [Fact]

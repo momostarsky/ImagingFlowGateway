@@ -227,12 +227,20 @@ public static class AlertTypes
 {
     public const string DeadLetterGrowth = "dead_letter_growth";
     public const string DatabaseUnavailable = "database_unavailable";
+    public const string TlsHandshakeFailed = "tls_handshake_failed";
+    public const string TlsCertificateRejected = "tls_certificate_rejected";
+    public const string TlsWhitelistMatched = "tls_whitelist_matched";
+    public const string TlsCertificateRotationFailed = "tls_certificate_rotation_failed";
 }
 
 public static class AlertDedupKeys
 {
     public const string DeadLetterGrowth = "dead_letter_growth";
     public const string DatabaseUnavailable = "database_unavailable";
+    public const string TlsHandshakeFailed = "tls_handshake_failed";
+    public const string TlsCertificateRejected = "tls_certificate_rejected";
+    public const string TlsWhitelistMatched = "tls_whitelist_matched";
+    public const string TlsCertificateRotationFailed = "tls_certificate_rotation_failed";
 }
 
 public static class AlertSeverities

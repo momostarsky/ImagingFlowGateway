@@ -18,6 +18,8 @@ public sealed record DicomNodeRegistration
     public DicomNodeRole Role { get; init; } = DicomNodeRole.Remote;
 
     public bool Enabled { get; init; } = true;
+
+    public bool UseTls { get; init; }
 }
 
 /// <summary>
@@ -36,6 +38,8 @@ public sealed record DicomNodeUpdate
     public DicomNodeRole Role { get; init; } = DicomNodeRole.Remote;
 
     public bool Enabled { get; init; } = true;
+
+    public bool UseTls { get; init; }
 }
 
 /// <summary>
@@ -48,7 +52,8 @@ public sealed record DicomNodeDetails(
     string? Host,
     int Port,
     DicomNodeRole Role,
-    bool Enabled);
+    bool Enabled,
+    bool UseTls = false);
 
 public enum NodeOperationStatus
 {
