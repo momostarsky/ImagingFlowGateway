@@ -145,6 +145,23 @@ public static class GatewayHostConfiguration
         return options;
     }
 
+    public static LicensingOptions BindLicensingOptions(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var options = new LicensingOptions();
+        configuration.GetSection(LicensingOptions.SectionName).Bind(options);
+
+        var errors = LicensingOptionsValidator.Validate(options);
+        if (errors.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Invalid Licensing configuration: {string.Join(" ", errors)}");
+        }
+
+        return options;
+    }
+
     public static GatewayHostDescriptor CreateHostDescriptor(
         GatewayHostRole role,
         IConfiguration configuration)

@@ -19,6 +19,7 @@ public sealed partial class AlertEvaluator
     private readonly ObservabilityOptions _options;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<AlertEvaluator> _logger;
+    private readonly ILicenseService? _licenseService;
 
     public AlertEvaluator(
         IDatabaseHealthProbe databaseProbe,
@@ -27,7 +28,8 @@ public sealed partial class AlertEvaluator
         IAuditEventWriter auditWriter,
         ObservabilityOptions options,
         ILogger<AlertEvaluator> logger,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        ILicenseService? licenseService = null)
     {
         _databaseProbe = databaseProbe ?? throw new ArgumentNullException(nameof(databaseProbe));
         _transferJobSignalSource = transferJobSignalSource ?? throw new ArgumentNullException(nameof(transferJobSignalSource));
@@ -36,6 +38,7 @@ public sealed partial class AlertEvaluator
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _licenseService = licenseService;
     }
 
     public async Task EvaluateAsync(CancellationToken cancellationToken)
@@ -73,6 +76,69 @@ public sealed partial class AlertEvaluator
         }
 
         await EvaluateDeadLetterGrowthAsync(now, cooldown, cancellationToken).ConfigureAwait(false);
+        await EvaluateLicenseAsync(now, cooldown, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task EvaluateLicenseAsync(
+        DateTimeOffset now,
+        TimeSpan cooldown,
+        CancellationToken cancellationToken)
+    {
+        if (_licenseService is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var snapshot = _licenseService.GetSnapshot();
+            switch (snapshot.State)
+            {
+                case LicenseState.Invalid:
+                    await TryRaiseAsync(
+                        new AlertEventWriteRequest(
+                            AlertTypes.LicenseInvalid,
+                            AlertDedupKeys.LicenseInvalid,
+                            AlertSeverities.Critical,
+                            $"License is invalid ({snapshot.ReasonCode}); commercial features are disabled while core capabilities remain active.",
+                            now),
+                        cooldown,
+                        cancellationToken).ConfigureAwait(false);
+                    return;
+                case LicenseState.Expired when snapshot.InGracePeriod:
+                    await TryRaiseAsync(
+                        new AlertEventWriteRequest(
+                            AlertTypes.LicenseExpired,
+                            AlertDedupKeys.LicenseExpiredGracePeriod,
+                            AlertSeverities.Warning,
+                            "License has expired and is in the grace period; commercial features are read-only while core capabilities remain active.",
+                            now),
+                        cooldown,
+                        cancellationToken).ConfigureAwait(false);
+                    return;
+                case LicenseState.Expired:
+                    await TryRaiseAsync(
+                        new AlertEventWriteRequest(
+                            AlertTypes.LicenseExpired,
+                            AlertDedupKeys.LicenseExpiredDisabled,
+                            AlertSeverities.Critical,
+                            "License expired and the grace period has ended; commercial features are disabled while core capabilities remain active.",
+                            now),
+                        cooldown,
+                        cancellationToken).ConfigureAwait(false);
+                    return;
+                default:
+                    return;
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            LogEvaluationFailed(_logger, "license", exception);
+        }
     }
 
     private async Task EvaluateDeadLetterGrowthAsync(

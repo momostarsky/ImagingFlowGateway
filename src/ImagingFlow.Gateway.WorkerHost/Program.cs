@@ -8,6 +8,7 @@ using ImagingFlow.Gateway.Dicom;
 using ImagingFlow.Gateway.Infrastructure.Hosting;
 using ImagingFlow.Gateway.Ingestion;
 using ImagingFlow.Gateway.Jobs;
+using ImagingFlow.Gateway.Licensing;
 using ImagingFlow.Gateway.Persistence;
 using ImagingFlow.Gateway.Routing;
 using ImagingFlow.Gateway.Security.Tls;
@@ -24,6 +25,7 @@ var dicomOptions = GatewayHostConfiguration.BindDicomOptions(builder.Configurati
 var storageOptions = GatewayHostConfiguration.BindStorageOptions(builder.Configuration);
 var deliveryOptions = GatewayHostConfiguration.BindDeliveryOptions(builder.Configuration);
 var observabilityOptions = GatewayHostConfiguration.BindObservabilityOptions(builder.Configuration);
+var licensingOptions = GatewayHostConfiguration.BindLicensingOptions(builder.Configuration);
 
 builder.Services.AddSingleton(descriptor);
 builder.Services.AddSingleton(descriptor.Options);
@@ -32,6 +34,7 @@ builder.Services.AddSingleton(dicomOptions);
 builder.Services.AddSingleton(storageOptions);
 builder.Services.AddSingleton(deliveryOptions);
 builder.Services.AddSingleton(observabilityOptions);
+builder.Services.AddGatewayLicensing(licensingOptions);
 builder.Services.AddSingleton<ISystemSettingStore, SystemSettingStore>();
 builder.Services.AddSingleton<DicomListenerHeartbeatService>();
 builder.Services.AddSingleton<IDicomListenerHeartbeat>(services => services.GetRequiredService<DicomListenerHeartbeatService>());

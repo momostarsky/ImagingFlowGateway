@@ -127,6 +127,183 @@ public sealed class AlertEvaluatorTests
         Assert.Single(store.Stored);
     }
 
+    [Theory]
+    [InlineData(LicenseState.Missing, false, null)]
+    [InlineData(LicenseState.Valid, false, null)]
+    public async Task Evaluate_LicenseMissingOrValid_DoesNotWriteAlert(
+        LicenseState state,
+        bool inGracePeriod,
+        string? reasonCode)
+    {
+        var store = new FakeAlertStore();
+        var evaluator = CreateWithLicense(
+            new StubLicenseService(CreateLicenseSnapshot(state, inGracePeriod, reasonCode)),
+            store,
+            new FakeAuditWriter());
+
+        await evaluator.EvaluateAsync(CancellationToken.None);
+
+        Assert.Empty(store.Stored);
+        Assert.Empty(store.Attempts);
+    }
+
+    [Fact]
+    public async Task Evaluate_LicenseInvalid_WritesCriticalAlertAndAudit()
+    {
+        var now = new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero);
+        var store = new FakeAlertStore();
+        var audit = new FakeAuditWriter();
+        var evaluator = CreateWithLicense(
+            new StubLicenseService(CreateLicenseSnapshot(
+                LicenseState.Invalid,
+                false,
+                LicenseFailureCodes.SignatureInvalid)),
+            store,
+            audit,
+            now);
+
+        await evaluator.EvaluateAsync(CancellationToken.None);
+
+        var alert = Assert.Single(store.Stored);
+        Assert.Equal(AlertTypes.LicenseInvalid, alert.AlertType);
+        Assert.Equal(AlertDedupKeys.LicenseInvalid, alert.DedupKey);
+        Assert.Equal(AlertSeverities.Critical, alert.Severity);
+        Assert.Contains(LicenseFailureCodes.SignatureInvalid, alert.Message, StringComparison.Ordinal);
+        var entry = Assert.Single(audit.Entries);
+        Assert.Equal("alert:license_invalid", entry.Resource);
+    }
+
+    [Fact]
+    public async Task Evaluate_LicenseExpiredInGracePeriod_WritesWarningAlert()
+    {
+        var store = new FakeAlertStore();
+        var evaluator = CreateWithLicense(
+            new StubLicenseService(CreateLicenseSnapshot(
+                LicenseState.Expired,
+                true,
+                LicenseReasonCodes.ExpiredGracePeriod)),
+            store,
+            new FakeAuditWriter());
+
+        await evaluator.EvaluateAsync(CancellationToken.None);
+
+        var alert = Assert.Single(store.Stored);
+        Assert.Equal(AlertTypes.LicenseExpired, alert.AlertType);
+        Assert.Equal(AlertDedupKeys.LicenseExpiredGracePeriod, alert.DedupKey);
+        Assert.Equal(AlertSeverities.Warning, alert.Severity);
+    }
+
+    [Fact]
+    public async Task Evaluate_LicenseExpiredBeyondGracePeriod_WritesCriticalAlert()
+    {
+        var store = new FakeAlertStore();
+        var evaluator = CreateWithLicense(
+            new StubLicenseService(CreateLicenseSnapshot(
+                LicenseState.Expired,
+                false,
+                LicenseReasonCodes.Expired)),
+            store,
+            new FakeAuditWriter());
+
+        await evaluator.EvaluateAsync(CancellationToken.None);
+
+        var alert = Assert.Single(store.Stored);
+        Assert.Equal(AlertTypes.LicenseExpired, alert.AlertType);
+        Assert.Equal(AlertDedupKeys.LicenseExpiredDisabled, alert.DedupKey);
+        Assert.Equal(AlertSeverities.Critical, alert.Severity);
+    }
+
+    [Fact]
+    public async Task Evaluate_LicenseExpiredRepeatedWithinCooldown_KeepsSingleAlert()
+    {
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero));
+        var store = new FakeAlertStore();
+        var evaluator = CreateWithLicense(
+            new StubLicenseService(CreateLicenseSnapshot(
+                LicenseState.Expired,
+                false,
+                LicenseReasonCodes.Expired)),
+            store,
+            new FakeAuditWriter(),
+            clock);
+
+        await evaluator.EvaluateAsync(CancellationToken.None);
+        clock.Advance(TimeSpan.FromSeconds(60));
+        await evaluator.EvaluateAsync(CancellationToken.None);
+        clock.Advance(TimeSpan.FromSeconds(300));
+        await evaluator.EvaluateAsync(CancellationToken.None);
+
+        Assert.Equal(2, store.Stored.Count);
+        Assert.Equal(3, store.Attempts.Count);
+    }
+
+    [Fact]
+    public async Task Evaluate_LicenseServiceFailure_IsSwallowed()
+    {
+        var store = new FakeAlertStore();
+        var evaluator = CreateWithLicense(
+            new ThrowingLicenseService(),
+            store,
+            new FakeAuditWriter());
+
+        await evaluator.EvaluateAsync(CancellationToken.None);
+
+        Assert.Empty(store.Stored);
+    }
+
+    [Fact]
+    public async Task Evaluate_LicenseServiceCancelledDuringShutdown_Propagates()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        var evaluator = CreateWithLicense(
+            new ThrowingLicenseService(cts.Token),
+            new FakeAlertStore(),
+            new FakeAuditWriter());
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => evaluator.EvaluateAsync(cts.Token));
+    }
+
+    private static LicenseSnapshot CreateLicenseSnapshot(
+        LicenseState state,
+        bool inGracePeriod,
+        string? reasonCode)
+        => new(
+            state,
+            inGracePeriod,
+            null,
+            null,
+            null,
+            [],
+            reasonCode ?? LicenseReasonCodes.Valid);
+
+    private static AlertEvaluator CreateWithLicense(
+        ILicenseService licenseService,
+        IAlertEventStore store,
+        IAuditEventWriter audit,
+        DateTimeOffset? now = null)
+        => CreateWithLicense(
+            licenseService,
+            store,
+            audit,
+            new FixedTimeProvider(now ?? new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero)));
+
+    private static AlertEvaluator CreateWithLicense(
+        ILicenseService licenseService,
+        IAlertEventStore store,
+        IAuditEventWriter audit,
+        TimeProvider timeProvider)
+        => new(
+            new StubProbe(true),
+            new StubSignals(0),
+            store,
+            audit,
+            Options,
+            NullLogger<AlertEvaluator>.Instance,
+            timeProvider,
+            licenseService);
+
     private static AlertEvaluator Create(
         IDatabaseHealthProbe probe,
         ITransferJobAlertSignalSource signals,
@@ -149,6 +326,34 @@ public sealed class AlertEvaluatorTests
             Options,
             NullLogger<AlertEvaluator>.Instance,
             timeProvider);
+
+    private sealed class StubLicenseService : ILicenseService
+    {
+        private readonly LicenseSnapshot _snapshot;
+
+        public StubLicenseService(LicenseSnapshot snapshot)
+        {
+            _snapshot = snapshot;
+        }
+
+        public LicenseSnapshot GetSnapshot() => _snapshot;
+    }
+
+    private sealed class ThrowingLicenseService : ILicenseService
+    {
+        private readonly CancellationToken _cancellationToken;
+
+        public ThrowingLicenseService(CancellationToken cancellationToken = default)
+        {
+            _cancellationToken = cancellationToken;
+        }
+
+        public LicenseSnapshot GetSnapshot()
+        {
+            _cancellationToken.ThrowIfCancellationRequested();
+            throw new InvalidOperationException("license failure");
+        }
+    }
 
     private sealed class StubProbe : IDatabaseHealthProbe
     {

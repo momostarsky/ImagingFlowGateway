@@ -51,11 +51,14 @@
 
 ### 3.3 License（Ed25519 离线）
 
-- License 文件：`{ payload, signature }`；`payload` 含 `license_id`、`customer`、`issued_at`、`expires_at`、`features[]`、`max_nodes`、`max_instances`；签名使用内置公钥（`Licensing/EmbeddedPublicKey.cs`）验证，私钥不进入仓库。
-- 状态：`Missing`/`Valid`/`Expired`/`Invalid`（签名错误、篡改、格式非法），API `GET /api/v1/license` 返回状态与受限功能列表（不返回原始 payload 敏感字段）。
-- 功能边界矩阵（写入文档与单测）：受控功能 = 批量导出并发度、界面品牌与 SLA 相关特性等商业功能；**不受控** = 容量保护、持久化成功语义、Verified-before-Cleanup、脱敏 Fail-Closed 校验、审计、C-ECHO/C-STORE、任务恢复。
-- 到期处理：宽限期内保持商业功能只读告警；超期仅关闭商业功能并持续告警，核心能力不变（SEC-005 单测断言）。
+- License 文件：`{ payload, signature }`；`payload` 必需 `license_id`、`customer`、`issued_at`、`expires_at`、`features[]`、`max_nodes`、`max_instances`，可选 `grace_period_days`（0..365）；签名消息为 `payload` 元素原始 JSON 文本的 UTF-8 字节（不重新序列化），签名 64 字节、`S < L`，公钥须为非 identity 素数阶点；解析器拒绝未知/重复字段、非法类型/范围/长度与 `expires_at <= issued_at`，特征去重保序，最多 64 项、单项长度 ≤ 64。
+- 验签：纯 C# RFC 8032 Ed25519 实现（无外部加密依赖）；内置发布公钥见 `Licensing/EmbeddedPublicKey.cs`，私钥不进入仓库；`Licensing:PublicKey` 仅作为受控部署/自动化测试的 Base64 32 字节覆盖，不提供任何跳过验签或强制有效的开关。
+- 配置：`Licensing:LicenseFilePath`（空白/不存在/目录为 `Missing`）、`Licensing:PublicKey`（可选覆盖）、`Licensing:GracePeriodDays`（默认 30，0..365；载荷 `grace_period_days` 优先）；ApiHost 与 WorkerHost 均注册 `Licensing`，非法配置启动失败并输出脱敏可读错误。
+- 状态：`Missing`/`Valid`/`Expired`/`Invalid`（读取失败、格式非法、签名错误、篡改、公钥非法）；状态判定以 UTC 当前时间重算，按文件全路径/长度/最后写入时间缓存解析与验签结果，替换文件在下一次查询/评估时重载，到期无需重启。API `GET /api/v1/license` 返回状态、时间、宽限期、商业功能决定与原因码，不返回客户名/客户编号/原始 payload/签名。
+- 功能边界矩阵（写入文档与单测）：受控商业功能 = `batch_export_concurrency`、`ui_branding`、`sla_support`；**不受控**核心能力 = `capacity_protection`、`persistence_success_semantics`、`verified_before_cleanup`、`deidentification_fail_closed`、`audit_logging`、`dicom_c_echo`、`dicom_c_store`、`task_recovery`、`retention_dry_run`（`FeatureGate` 对核心能力直接返回 `full/CORE_CAPABILITY_PROTECTED` 且不查询 License 服务）。
+- 到期处理：宽限期内已授权商业功能只读（`LICENSE_EXPIRED_GRACE_PERIOD`）并产生 Warning 告警；超期仅关闭商业功能（`LICENSE_EXPIRED`）并持续产生 Critical 告警；`Invalid` 产生 Critical 告警；`Missing`/`Valid` 不告警；核心能力不变（SEC-005 单测断言）。告警复用 `AlertEvaluator` 去重/冷却与 `ALERT_TRIGGERED` 审计，类型 `license_expired`/`license_invalid`。
 - 验证切分：M4B-T3 单测/集成覆盖当时已存在的核心能力（容量保护、持久化成功语义、审计、C-ECHO/C-STORE、保留 dry-run）；Verified-before-Cleanup 与脱敏 Fail-Closed 的 License 失效场景在 M5-T5、M6-T6 计划用例中追加，M8-T2 汇总完整 SEC-005 证据。
+- 已知限制：运行时不联网吊销 License；`max_nodes`/`max_instances` 已严格校验并建模，本任务不作为运行时节点/实例硬限制执行。
 
 ### 3.4 脱敏诊断包（`Diagnostics`）
 
@@ -107,14 +110,19 @@
 
 | 文件 | 改动 |
 |---|---|
-| `Licensing/LicenseDocument.cs`、`LicenseVerifier.cs`、`LicenseState.cs`（新） | 载荷解析、Ed25519 验签、状态判定、宽限期 |
-| `Licensing/LicenseService.cs`、`FeatureGate.cs`（新） | 状态缓存、功能开关（白名单式，默认全部核心能力开启） |
-| `Licensing/EmbeddedPublicKey.cs`、`Api/LicenseApiModels.cs`、`ApiHost/Program.cs` | 公钥、`GET /api/v1/license` |
-| `docs/licensing.md`（新） | 离线激活、边界矩阵、到期处理 |
+| `Core/Configuration/LicensingOptions.cs`、`LicensingOptionsValidator.cs`、`Infrastructure/Hosting/GatewayHostConfiguration.cs`（改） | `Licensing` 配置节（`LicenseFilePath`、可选 `PublicKey`、`GracePeriodDays` 0..365）、公钥 Base64 长度校验、启动绑定 |
+| `Core/Contracts/LicensingContracts.cs`（新）、`Core/Contracts/ObservabilityContracts.cs`（改） | 状态/原因码/失败码、核心能力与商业功能目录、`LicenseSnapshot`/`ILicenseService`/`IFeatureGate` 契约；License 告警类型与去重键 |
+| `Licensing/LicenseDocument.cs`、`LicenseVerifier.cs`、`LicenseState.cs`（新） | 严格 JSON 解析（未知/重复字段拒绝、特征去重、原始 payload 字节保留）、纯 C# RFC 8032 Ed25519 验签与素数阶公钥校验、有效期/宽限期状态判定 |
+| `Licensing/LicenseService.cs`、`FeatureGate.cs`、`EmbeddedPublicKey.cs`、`LicensingConfiguration.cs`（新）、`Licensing/ImagingFlow.Gateway.Licensing.csproj`（改） | 文件元数据缓存与时钟重算、读取/格式/验签/公钥失败映射、内置公钥、核心/商业功能开关白名单矩阵、DI 注册与框架引用 |
+| `Observability/AlertEvaluator.cs`（改） | License 定时评估与告警：`license_invalid`（Critical）、`license_expired`（宽限期 Warning / 超期 Critical、冷却后持续），复用告警写入与审计 |
+| `Api/LicenseApiModels.cs`（新）、`ApiHost/Program.cs`（改）、`WorkerHost/Program.cs`、`ImagingFlow.Gateway.WorkerHost.csproj`（改） | `GET /api/v1/license`（`GatewayPolicies.Reader`）安全状态响应；两宿主注册 `Licensing` 与告警评估 |
+| `tests/Shared/Ed25519TestSigner.cs`（新，仅测试链接）、`tests/UnitTests/Licensing/*`、`tests/UnitTests/Configuration/LicensingOptionsTests.cs`、`tests/UnitTests/Api/LicenseApiMapperTests.cs`、`tests/UnitTests/Observability/AlertEvaluatorTests.cs`、两个测试 csproj（改） | 84 个单测：RFC 8032 向量/合法签名/篡改/错误公钥/格式非法、状态与宽限期边界、服务缓存/热重载/异常、功能矩阵（核心能力不查询 License）、DI、配置校验、API 脱敏映射、告警与冷却 |
+| `tests/IntegrationTests/Licensing/LicenseBoundaryIntegrationTests.cs`（新） | 4 个集成用例：过期/无效 License 下状态展示与敏感字段脱敏、保留 dry-run、告警与审计；过期 License 下 C-ECHO/C-STORE 持久化；无效 License 下容量 Critical 拒绝 |
+| `docs/licensing.md`（新）、`docs/security.md`、`docs/deployment.md`、`docs/logging-and-error-codes.md`、`.env.example`、`docs/verification/m4b-t3-license.md`（新） | 离线激活、边界矩阵、到期处理与运维；安全/部署/错误码/环境变量说明；验证记录与结构化证据索引 |
 
-**单元测试：** 合法签名通过、篡改/错误签名/格式非法拒绝、过期与宽限期边界、功能开关矩阵（核心能力不受 License 影响，SEC-005）、状态展示不含敏感字段。
+**单元测试：** 合法签名通过、篡改/错误签名/格式非法拒绝、公钥非法拒绝、过期与宽限期边界（含 `grace_period_days` 覆盖与 0 天）、功能开关矩阵（9 项核心能力始终开启且不查询 License，SEC-005）、状态展示不含敏感字段、告警分级与冷却。
 **集成测试：** 过期/无效 License 下执行容量拒绝、C-STORE 持久化、C-ECHO、保留 dry-run 仍生效；Verified-before-Cleanup 与脱敏 Fail-Closed 场景分别在 M5-T5、M6-T6 追加同条件回归（M8-T2 汇总完整 SEC-005 证据）。
-**验证记录：** `docs/verification/m4b-t3-license.md`。
+**验证记录：** `docs/verification/m4b-t3-license.md`；结构化证据 `artifacts/verification/m4b-t3-license.json`、`m4b-t3-integration.trx`、`m4b-t3-m3-e2e.trx`（本地忽略）。
 
 ### 4.4 M4B-T4 脱敏诊断包与 PHI/秘密扫描
 
@@ -164,7 +172,7 @@ Task 门禁同前；TLS 与 HTTPS 需 DCMTK TLS 与 `openssl s_client` 证据；
 |---|---|---|---|---|---|---|
 | M4B-T1 DICOM TLS 与轮换 | 已完成 | 2026-12-23 | 1754/1754 | 84/84（新增 TLS 1）+ m3-e2e 26/26 | `docs/verification/m4b-t1-tls.md`；`Security` 97.9%/92.4%、`Dicom` 96.4%/93.7% | 依赖 M4；TLS-001 通过 |
 | M4B-T2 管理 HTTPS | 已完成 | 2026-12-23 | 1772/1772（新增 18） | 86/86（新增 HTTPS 2）+ m3-e2e 26/26 | [m4b-t2-https.md](verification/m4b-t2-https.md)、`artifacts/verification/m4b-t2-https-*.json`；`Security` 98.1%/91.9% | 复用 T1 证书加载器；openssl s_client 与 307/HSTS 证据通过；无跳过校验 |
-| M4B-T3 License 验签与边界 | 未开始 | — | — | — | — | 依赖 M4 |
+| M4B-T3 License 验签与边界 | 已完成 | 2026-12-23 | 1856/1856（新增 84） | 90/90（新增 4）+ m3-e2e 26/26 | [m4b-t3-license.md](verification/m4b-t3-license.md)、`artifacts/verification/m4b-t3-license.json`；`Licensing` 98.5%/96.4%、`Core` 98.1%/92.5% | 依赖 M4；SEC-005（M4B 范围）通过：过期/无效 License 下 C-ECHO、C-STORE 持久化、容量拒绝、保留 dry-run 与告警审计仍生效；Verified-before-Cleanup/脱敏 Fail-Closed 断言下沉 M5-T5/M6-T6 |
 | M4B-T4 脱敏诊断包 | 未开始 | — | — | — | — | 依赖 M4 |
 | M4B-T5 安全基线与漏洞扫描 | 未开始 | — | — | — | — | 最后执行 |
 

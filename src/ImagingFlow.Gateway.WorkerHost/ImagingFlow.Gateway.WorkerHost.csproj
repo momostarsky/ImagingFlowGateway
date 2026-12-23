@@ -19,6 +19,7 @@
     <ProjectReference Include="../ImagingFlow.Gateway.Modules/Research/ImagingFlow.Gateway.Research.csproj" />
     <ProjectReference Include="../ImagingFlow.Gateway.Modules/Observability/ImagingFlow.Gateway.Observability.csproj" />
     <ProjectReference Include="../ImagingFlow.Gateway.Modules/Security/ImagingFlow.Gateway.Security.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Licensing/ImagingFlow.Gateway.Licensing.csproj" />
   </ItemGroup>
 
 </Project>

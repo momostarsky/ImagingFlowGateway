@@ -97,6 +97,7 @@ docker compose up -d --build
 | [CI 与分支保护](docs/ci.md) | GitHub Actions、质量门禁、覆盖率门槛、分支保护与仓库安全设置 |
 | [存储容量规划与清理红线](docs/storage-capacity-planning.md) | RAID/容量规划、阈值与应急预留配置、保留与清理红线、dry-run 使用说明 |
 | [日志与错误码规范](docs/logging-and-error-codes.md) | 结构化日志字段、PHI 脱敏规则、错误码与 DICOM 状态码映射 |
+| [离线 License 授权与边界](docs/licensing.md) | Ed25519 License 文件格式、离线激活、配置、宽限期、功能边界矩阵与到期处理 |
 | [DICOM 支持矩阵](docs/dicom-support-matrix.md) | SOP Class / Transfer Syntax 支持矩阵、老旧设备兼容范围与宽容解析模式（[English](docs/dicom-support-matrix.en.md)） |
 | [路由规则运维指南](docs/routing-operations.md) | 路由条件与优先级/默认规则、多目标投递、`NO_ROUTE` 语义、决策快照字段、路由与对象查询 API、故障排查 |
 | [M3-T6 端到端与可靠性验证报告](docs/verification/m3-t6-e2e-reliability.md) | DCMTK 双端投递、多目标部分失败、重试/恢复/对账与验收用例追踪 |

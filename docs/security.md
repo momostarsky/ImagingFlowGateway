@@ -1,6 +1,6 @@
 # ImagingFlow Gateway 安全说明
 
-本文档说明当前已实现的安全能力、管理 API HTTPS 与 DICOM TLS 的运维约束及已知威胁边界。部署步骤见 [deployment.md](deployment.md)，M4B-T2 的验证记录见 [m4b-t2-https.md](verification/m4b-t2-https.md)。
+本文档说明当前已实现的安全能力、管理 API HTTPS 与 DICOM TLS 的运维约束及已知威胁边界。部署步骤见 [deployment.md](deployment.md)，授权边界见 [licensing.md](licensing.md)，M4B-T2 的验证记录见 [m4b-t2-https.md](verification/m4b-t2-https.md)，M4B-T3 的验证记录见 [m4b-t3-license.md](verification/m4b-t3-license.md)。
 
 ## 1. 安全基线
 
@@ -46,10 +46,20 @@
 - 配置导出/备份仅包含脱敏配置快照与环境变量存在性标记，不包含凭据、密钥环或 DataProtection 密钥。
 - 管理员引导口令通过 `Auth:BootstrapAdminUser` 与 `Auth:BootstrapAdminPasswordHash` 提供哈希；首次登录后应修改口令并按最小权限创建运维账号。
 
-## 5. 已知限制与责任边界
+## 5. 离线 License 授权边界（M4B-T3）
+
+- **验签算法与信任根**：License 文件为 `{ payload, signature }` JSON，使用 Ed25519（RFC 8032）验签；签名消息为 `payload` 元素原始 JSON 文本的 UTF-8 字节，签名 64 字节且要求 `S < L`，公钥必须是非 identity 的素数阶点。内置发布公钥保存在 `Licensing/EmbeddedPublicKey.cs`，**私钥不进入仓库、构建产物或诊断包**。
+- **不提供绕过开关**：代码与配置中不存在“跳过验签”“强制有效”或忽略格式错误的选项；`Licensing:PublicKey` 仅用于受控部署或自动化测试的 Base64 32 字节公钥覆盖，且仍执行完整验签与公钥合法性校验。非法公钥、格式错误、重复/未知字段、类型/范围/长度非法、`expires_at <= issued_at` 与篡改一律判定 `Invalid`。
+- **授权边界（SEC-005）**：License 仅控制商业功能（`batch_export_concurrency`、`ui_branding`、`sla_support`）的 `full/readOnly/disabled` 决策，**绝不门控核心安全与临床能力**：容量保护、持久化成功语义、Verified-before-Cleanup、脱敏 Fail-Closed 校验、审计、C-ECHO/C-STORE、任务恢复与保留 dry-run 在 License 缺失、过期、宽限期结束或无效时仍保持既有行为。Verified-before-Cleanup 与脱敏 Fail-Closed 的 License 失效回归分别由 M5-T5、M6-T6 追加，M8-T2 汇总完整 SEC-005 证据。
+- **状态与到期**：`Missing`/`Valid`/`Expired`/`Invalid` 按 UTC 当前时间与宽限期（默认 30 天，载荷 `grace_period_days` 可覆盖）判定；宽限期内已授权商业功能只读并产生 `warning` 级 `license_expired` 告警，超出宽限期或 `Invalid` 关闭商业功能并产生 `critical` 告警（冷却后持续），`Missing`/`Valid` 不告警。告警写入 `alert_event` 并记录 `ALERT_TRIGGERED` 审计（`alert:license_expired`/`alert:license_invalid`）。
+- **敏感信息最小暴露**：`LicenseSnapshot` 与管理 API `GET /api/v1/license`（要求 Reader 及以上，未认证 401）仅返回状态、时间、宽限期、商业功能决定与原因码，不返回客户名、客户编号、原始 payload、签名或公钥材料；解析失败日志与错误不输出 payload/签名原文。
+- **文件与公钥运维**：License 文件建议只读（例如 `0400`/`0440`）并原子替换；按文件元数据缓存解析/验签结果，替换后下一次查询/评估重载，到期无需重启。详细格式、配置与离线激活见 [licensing.md](licensing.md)。
+
+## 6. 已知限制与责任边界
 
 - HTTPS 保护传输链路与证书校验，不替代主机安全、数据库加固、备份介质加密与网络隔离。
 - `HttpRedirectPort` 仅监听 HTTPS 相同 IP；多宿主或多网卡部署需分别配置并确保端口不冲突。
 - 管理 API HTTPS 证书在进程启动时绑定，不执行无重启热轮换；计划内轮换需安排服务重启窗口。
 - 反向代理头（`X-Forwarded-*`）默认不受信任；如需代理终止 TLS，需由代理承担跳转并按部署基线限制代理访问来源。
+- 离线 License 不联网吊销，仅按本地文件验签与到期/宽限期处理；`max_nodes`/`max_instances` 已建模并校验，但 M4B-T3 不作为运行时节点/实例硬限制执行。
 - 后续安全基线与诊断能力以 [M4B 里程碑开发任务计划.md](M4B里程碑开发任务计划.md) 与工作台账为准；当前文档仅描述已实现并验证的能力。

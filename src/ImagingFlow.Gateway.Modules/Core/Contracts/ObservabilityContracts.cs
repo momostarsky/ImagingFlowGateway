@@ -231,6 +231,8 @@ public static class AlertTypes
     public const string TlsCertificateRejected = "tls_certificate_rejected";
     public const string TlsWhitelistMatched = "tls_whitelist_matched";
     public const string TlsCertificateRotationFailed = "tls_certificate_rotation_failed";
+    public const string LicenseExpired = "license_expired";
+    public const string LicenseInvalid = "license_invalid";
 }
 
 public static class AlertDedupKeys
@@ -241,6 +243,9 @@ public static class AlertDedupKeys
     public const string TlsCertificateRejected = "tls_certificate_rejected";
     public const string TlsWhitelistMatched = "tls_whitelist_matched";
     public const string TlsCertificateRotationFailed = "tls_certificate_rotation_failed";
+    public const string LicenseExpiredGracePeriod = "license_expired_grace_period";
+    public const string LicenseExpiredDisabled = "license_expired_disabled";
+    public const string LicenseInvalid = "license_invalid";
 }
 
 public static class AlertSeverities

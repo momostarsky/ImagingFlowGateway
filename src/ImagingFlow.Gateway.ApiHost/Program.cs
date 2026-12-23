@@ -11,6 +11,7 @@ using ImagingFlow.Gateway.Core.Hosting;
 using ImagingFlow.Gateway.Dicom;
 using ImagingFlow.Gateway.Infrastructure.Hosting;
 using ImagingFlow.Gateway.Jobs;
+using ImagingFlow.Gateway.Licensing;
 using ImagingFlow.Gateway.Lifecycle;
 using ImagingFlow.Gateway.Nodes;
 using ImagingFlow.Gateway.Observability;
@@ -49,6 +50,7 @@ var dicomOptions = GatewayHostConfiguration.BindDicomOptions(builder.Configurati
 var authOptions = GatewayHostConfiguration.BindAuthOptions(builder.Configuration);
 var observabilityOptions = GatewayHostConfiguration.BindObservabilityOptions(builder.Configuration);
 var backupOptions = GatewayHostConfiguration.BindBackupOptions(builder.Configuration);
+var licensingOptions = GatewayHostConfiguration.BindLicensingOptions(builder.Configuration);
 var httpsConfiguration = HttpsConfiguration.Resolve(builder.Configuration, descriptor.ListenUrl);
 if (httpsConfiguration.IsHttps)
 {
@@ -69,6 +71,7 @@ builder.Services.AddSingleton(storageOptions);
 builder.Services.AddSingleton(authOptions);
 builder.Services.AddSingleton(observabilityOptions);
 builder.Services.AddSingleton(backupOptions);
+builder.Services.AddGatewayLicensing(licensingOptions);
 builder.Services.AddSecurityTls(builder.Configuration, includeRotationService: false);
 
 builder.Services.AddDbContextFactory<GatewayDbContext>(
@@ -291,6 +294,10 @@ app.MapGet("/api/v1/auth/me", (HttpContext httpContext) =>
         mustChangePassword,
     });
 }).RequireAuthorization(GatewayPolicies.Reader);
+
+app.MapGet("/api/v1/license", (ILicenseService licenseService, IFeatureGate featureGate) =>
+    Results.Ok(LicenseApiMapper.ToResponse(licenseService.GetSnapshot(), featureGate)))
+    .RequireAuthorization(GatewayPolicies.Reader);
 
 app.MapGet("/api/v1/auth/users", async (
     string? page,

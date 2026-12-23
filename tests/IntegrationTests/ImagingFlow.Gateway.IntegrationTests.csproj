@@ -33,4 +33,8 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Shared/Ed25519TestSigner.cs" Link="TestSupport/Ed25519TestSigner.cs" />
+  </ItemGroup>
+
 </Project>

@@ -335,6 +335,29 @@ C-ECHO 超时复用 `Dicom:DeliveryRequestTimeoutSeconds`（连接、Association
   - `POST /api/v1/config/import`：结构/Schema/取值校验失败返回 400 `CONFIG_INVALID`（`details` 列出错误）；成功仅返回归一化快照，不热更新运行配置。
   - 上述端点不新增审计动作；备份/恢复进程日志不记录连接密码或完整连接串。
 
+### 2.3.8 离线 License 状态与授权边界（M4B-T3）
+
+- 端点 `GET /api/v1/license`：要求 `Reader` 及以上（未认证 401）；响应 `{ status, inGracePeriod, issuedAt, expiresAt, gracePeriodEndsAt, features: [{ feature, enabled, accessMode, reasonCode }], reasonCode }`；`status` 为 `missing`/`valid`/`expired`/`invalid`，`accessMode` 为 `full`/`readOnly`/`disabled`；不返回客户名、客户编号、原始 payload、签名或公钥材料。配置与离线激活见 [licensing.md](./licensing.md)。
+- License 状态/失败原因码（`reasonCode`）：
+
+| 原因码 | 类别 | 含义 |
+|---|---|---|
+| `LICENSE_VALID` | 状态 | 验签通过且在有效期内 |
+| `LICENSE_MISSING` | 状态/失败 | 未配置路径、文件不存在或路径不是普通文件 |
+| `LICENSE_EXPIRED` | 状态 | 验签通过且已过期并超出宽限期（或宽限期为 0） |
+| `LICENSE_EXPIRED_GRACE_PERIOD` | 状态 | 验签通过、已过期但处于宽限期内 |
+| `LICENSE_FILE_READ_FAILED` | 失败 | 文件读取/路径访问异常 |
+| `LICENSE_FORMAT_INVALID` | 失败 | JSON 格式、字段集合/类型/范围/长度或时间非法 |
+| `LICENSE_SIGNATURE_INVALID` | 失败 | Ed25519 验签失败（含篡改）或签名格式非法 |
+| `LICENSE_PUBLIC_KEY_INVALID` | 失败 | 公钥长度/编码非法或不是合法非 identity 素数阶点 |
+| `CORE_CAPABILITY_PROTECTED` | 功能决策 | 核心能力始终 `enabled=true/accessMode=full`，不查询 License 服务 |
+| `LICENSE_FEATURE_ENABLED` | 功能决策 | 商业功能已授权且 License 有效，`full` |
+| `LICENSE_FEATURE_NOT_GRANTED` | 功能决策 | License 未授权该商业功能，`disabled` |
+| `LICENSE_UNKNOWN_FEATURE` | 功能决策 | 未知功能标识，`disabled` |
+
+- 告警类型（`alert_event.alert_type`）：`license_expired`（宽限期内 `warning`/去重键 `license_expired_grace_period`，超出宽限期 `critical`/`license_expired_disabled`，冷却后持续）；`license_invalid`（`critical`/去重键 `license_invalid`）；`missing`/`valid` 不告警。告警消息只包含原因码，不包含 payload/签名/客户信息。
+- License 失效不门控核心能力（容量保护、持久化成功语义、Verified-before-Cleanup、脱敏 Fail-Closed、审计、C-ECHO/C-STORE、任务恢复、保留 dry-run）。
+
 ### 2.4 DICOM 状态码映射
 
 接收侧（`GatewayCStoreScp`）将失败分类映射为 C-STORE 响应状态：
@@ -417,7 +440,7 @@ Association 协商阶段（`DicomAssociationNegotiator`）：
 | `auth.token.create` | 创建 API 令牌 | 操作者主体名 | `api_token:{TokenId}` |
 | `auth.token.revoke` | 吊销 API 令牌 | 操作者主体名 | `api_token:{TokenId}` |
 | `auth.authorization.denied` | 已认证主体访问策略拒绝（403） | 当前主体名（缺失为 `anonymous`） | `{Method} {Path}`（`Outcome=Denied`） |
-| `ALERT_TRIGGERED` | 告警评估成功写入 `alert_event`（`database_unavailable`/`dead_letter_growth`；冷却命中抑制写入时不写） | `system` | `alert:{alertType}` |
+| `ALERT_TRIGGERED` | 告警评估成功写入 `alert_event`（`database_unavailable`/`dead_letter_growth`/`license_expired`/`license_invalid`；冷却命中抑制写入时不写） | `system` | `alert:{alertType}` |
 
 审计事件字段：`Actor`、`Action`、`Resource`、`Timestamp`、`Outcome`（`Success`/`Failure`）。恢复、清理、策略变更、同步目标变更等存储管理操作必须审计（后续里程碑实现）。存储 Critical 状态只读展示直接读取 `storage_protection_event` 最新 `StateChanged`，不重复写入事件、告警或审计。
 
@@ -439,5 +462,6 @@ Association 协商阶段（`DicomAssociationNegotiator`）：
 - `Invalid Delivery configuration: Delivery:LeaseRenewSeconds must be less than Delivery:LeaseDurationSeconds.` 等。
 - `Invalid Observability configuration: Observability:<Field> must be ... .` 等。
 - `Invalid Backup configuration: Backup:<Field> must be ... .`（`BackupRootPath`/`PgDumpExecutablePath`/`PgRestoreExecutablePath` 非空，`ProcessTimeoutSeconds` > 0）。
+- `Invalid Licensing configuration: Licensing:<Field> must be ... .`（`GracePeriodDays` 0..365；`PublicKey` 非空时必须为 Base64 编码的 32 字节 Ed25519 公钥）。
 
-校验项：`Gateway:InstanceName`/`EnvironmentName`/`DataRootPath` 非空；`Database:ConnectionString` 非空；`Dicom:ListenIpAddress` 非空、`ListenPort` 1–65535、`AeTitle` 非空且 ≤16 字符、`MaxObjectSizeBytes`/`MaxClientsAllowed`/`MaxConcurrentStores`/`DeliveryPollIntervalSeconds`/`DeliveryMaxAttempts`/`DeliveryRequestTimeoutSeconds` > 0；`Dicom:Compatibility` 非空、启用宽容解析时 `AllowedCallingAeTitles` 至少包含一个非空且 ≤16 字符的 AE Title、`AllowedTransferSyntaxUids` 中每个 UID 合法；`Storage:MonitorIntervalSeconds` > 0、`WarningFreePercent`/`CriticalFreePercent` ∈ (0,100] 且 `Warning > Critical`、`RecoveryHysteresisPercent` ≥ 0 且 `Critical + 滞回 < 100`、`MinimumFreeSpaceBytes`/`EmergencyReserveBytes`/`RecoveryBufferBytes` ≥ 0、`InitialReservationBytes`/`ReservationIncrementBytes`/`ReceiveGuardChunkBytes` > 0、`RetentionDays` ≥ 1；`Delivery:WorkerCount` ∈ [1,16]、`LeaseDurationSeconds` > 0、`LeaseRenewSeconds` > 0 且小于 `LeaseDurationSeconds`、`BaseRetryDelaySeconds` > 0、`MaxRetryDelaySeconds` > 0 且不小于 `BaseRetryDelaySeconds`、`RetryJitterRatio` ∈ [0,1)；`Observability:MetricsRefreshIntervalSeconds`/`AlertEvaluationIntervalSeconds`/`DeadLetterGrowthThreshold`/`DeadLetterGrowthWindowMinutes`/`DicomListenerHeartbeatIntervalSeconds`/`DicomListenerHeartbeatTimeoutSeconds`/`HealthCheckTimeoutSeconds` > 0、`AlertCooldownSeconds` ≥ 0（`MetricsEndpointEnabled` 为布尔）。调度器另校验 `PollInterval` > 0（取自 `Dicom:DeliveryPollIntervalSeconds`）。可观测性配置默认值与运维说明见 [operations.md](./operations.md) 第 1 节。
+校验项：`Gateway:InstanceName`/`EnvironmentName`/`DataRootPath` 非空；`Database:ConnectionString` 非空；`Dicom:ListenIpAddress` 非空、`ListenPort` 1–65535、`AeTitle` 非空且 ≤16 字符、`MaxObjectSizeBytes`/`MaxClientsAllowed`/`MaxConcurrentStores`/`DeliveryPollIntervalSeconds`/`DeliveryMaxAttempts`/`DeliveryRequestTimeoutSeconds` > 0；`Dicom:Compatibility` 非空、启用宽容解析时 `AllowedCallingAeTitles` 至少包含一个非空且 ≤16 字符的 AE Title、`AllowedTransferSyntaxUids` 中每个 UID 合法；`Storage:MonitorIntervalSeconds` > 0、`WarningFreePercent`/`CriticalFreePercent` ∈ (0,100] 且 `Warning > Critical`、`RecoveryHysteresisPercent` ≥ 0 且 `Critical + 滞回 < 100`、`MinimumFreeSpaceBytes`/`EmergencyReserveBytes`/`RecoveryBufferBytes` ≥ 0、`InitialReservationBytes`/`ReservationIncrementBytes`/`ReceiveGuardChunkBytes` > 0、`RetentionDays` ≥ 1；`Delivery:WorkerCount` ∈ [1,16]、`LeaseDurationSeconds` > 0、`LeaseRenewSeconds` > 0 且小于 `LeaseDurationSeconds`、`BaseRetryDelaySeconds` > 0、`MaxRetryDelaySeconds` > 0 且不小于 `BaseRetryDelaySeconds`、`RetryJitterRatio` ∈ [0,1)；`Observability:MetricsRefreshIntervalSeconds`/`AlertEvaluationIntervalSeconds`/`DeadLetterGrowthThreshold`/`DeadLetterGrowthWindowMinutes`/`DicomListenerHeartbeatIntervalSeconds`/`DicomListenerHeartbeatTimeoutSeconds`/`HealthCheckTimeoutSeconds` > 0、`AlertCooldownSeconds` ≥ 0（`MetricsEndpointEnabled` 为布尔）；`Licensing:GracePeriodDays` ∈ [0,365]、`PublicKey` 非空时为 32 字节 Base64 公钥。调度器另校验 `PollInterval` > 0（取自 `Dicom:DeliveryPollIntervalSeconds`）。可观测性配置默认值与运维说明见 [operations.md](./operations.md) 第 1 节，License 配置见 [licensing.md](./licensing.md)。

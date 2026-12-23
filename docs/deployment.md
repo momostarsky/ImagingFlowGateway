@@ -178,3 +178,30 @@ curl -fsS http://127.0.0.1:5080/health/ready
    - 协议与证书链：`openssl s_client -connect 127.0.0.1:<https-port> -servername localhost -CAfile ca.crt -verify_return_error -brief`
    - HTTP 跳转：`curl -sS -D - -o /dev/null http://127.0.0.1:<http-port>/api/v1/nodes?probe=1`，应返回 `307 Temporary Redirect`、`Location: https://<host>:<https-port>/...` 与 `Strict-Transport-Security: max-age=31536000`（HSTS 启用时）
 7. 安全策略与威胁边界见 [security.md](security.md)；M4B-T2 实现与验证证据见 [m4b-t2-https.md](verification/m4b-t2-https.md)。
+
+## 10. 离线 License 部署与激活（M4B-T3）
+
+### 10.1 配置项（`Licensing`）
+
+| 配置键（环境变量） | 默认值 | 说明 |
+|---|---|---|
+| `Licensing:LicenseFilePath`（`Licensing__LicenseFilePath`） | 空 | License JSON 文件绝对路径；空白、文件不存在或目录状态为 `Missing`（核心能力照常，商业功能关闭） |
+| `Licensing:PublicKey`（`Licensing__PublicKey`） | 空（使用内置发布公钥） | 可选 Base64 32 字节 Ed25519 公钥覆盖，仅用于受控部署或自动化测试；配置格式非法时启动失败，密码学非法时 License 判定无效 |
+| `Licensing:GracePeriodDays`（`Licensing__GracePeriodDays`） | `30` | 默认宽限期天数，范围 `0..365`；License 载荷 `grace_period_days` 优先 |
+
+说明：
+
+- ApiHost 与 WorkerHost 均绑定并校验 `Licensing` 配置；启动校验失败输出 `Invalid Licensing configuration: ...` 可读错误，不输出 License 内容或秘密。
+- Docker Compose 部署需在 `api` 与 `worker` 服务中显式映射 `Licensing__LicenseFilePath` 与只读卷挂载 License 文件，并保持 `Licensing__GracePeriodDays` 一致（如设置）。
+
+### 10.2 文件权限与离线激活
+
+1. 由离线签发端生成 Ed25519 密钥对并妥善保管私钥（HSM/离线机）；仓库仅内置公钥。公钥轮换需通过发布版本更新内置公钥，受控覆盖仅作临时手段。
+2. 签发端按 [licensing.md](licensing.md) 第 2 节生成 `{ "payload": {...}, "signature": "..." }` 文件；**签名针对 `payload` 原始 JSON 字节**，请勿重新格式化文件后部署。
+3. 将文件复制到目标主机受控目录（如 `/etc/imagingflow-gateway/license.json`），属主为服务用户并限制为只读（例如 `chown root:imagingflow`、`chmod 440`，或服务用户专属 `0400`）。不要放入 `/var/lib/imagingflow` 数据根、备份目录、配置导出目录或版本库。
+4. 配置 `Licensing__LicenseFilePath` 后重启服务首次加载；后续续期/换证先写同目录临时文件并设置权限，再原子 `mv` 覆盖目标文件，无需重启即可在下一次查询/告警评估时重载并按当前时钟重算到期状态。
+5. 验证：
+   - 登录后 `GET /api/v1/license` 应返回 `status`（`valid`/`expired`/`invalid`/`missing`）、`inGracePeriod`、时间字段、商业功能 `accessMode` 与 `reasonCode`，不包含客户/编号/payload/签名。
+   - 过期或无效时检查 `/api/v1/alerts` 中 `license_expired`（宽限期 `warning`、超期 `critical`）或 `license_invalid`（`critical`）以及 `ALERT_TRIGGERED` 审计（`alert:license_expired`/`alert:license_invalid`）。
+   - 核心能力（接收/存储、容量保护、C-ECHO/C-STORE、保留 dry-run 等）在 License 失效时保持既有行为；不要通过修改代码或伪造配置绕过验签。
+6. 到期处理：宽限期内商业功能只读，应尽快离线续期替换；宽限期结束后商业功能全部关闭并持续告警；核心安全能力不受影响。详见 [licensing.md](licensing.md)、[security.md](security.md) 与 [m4b-t3-license.md](verification/m4b-t3-license.md)。
