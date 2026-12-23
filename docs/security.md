@@ -1,0 +1,55 @@
+# ImagingFlow Gateway 安全说明
+
+本文档说明当前已实现的安全能力、管理 API HTTPS 与 DICOM TLS 的运维约束及已知威胁边界。部署步骤见 [deployment.md](deployment.md)，M4B-T2 的验证记录见 [m4b-t2-https.md](verification/m4b-t2-https.md)。
+
+## 1. 安全基线
+
+- 默认最小暴露：API Host 未配置 `Api:ListenUrl` 时仅监听本机回环 `http://127.0.0.1:5080/`，不绑定公网网卡。该默认值用于本机运维与反向代理场景，不是公网部署配置。
+- 传输加密：
+  - 管理 API 在 `Api:ListenUrl` 使用 `https://` 时启用 Kestrel HTTPS，协议限定 TLS 1.2/1.3（`SslProtocols.Tls12 | SslProtocols.Tls13`）。
+  - DICOM TLS 由 `Security:Tls` 控制，支持 TLS 1.2/1.3、可选 mTLS、受信 CA 与节点白名单（详见 M4B-T1 验证记录）。
+- 严格证书校验：证书缺失、加载失败、私钥不匹配、未生效、过期或回环握手失败时，服务启动失败（HTTPS）或拒绝切换/连接（DICOM TLS），并输出结构化失败码；不存在“跳过证书校验”的配置开关。
+- 敏感信息保护：证书密码、令牌、管理员口令哈希等仅通过环境变量/密钥注入；启动错误、审计、结构化日志与配置导出/备份清单不写入密码、私钥、完整证书或原始令牌。
+- 访问控制：管理 API 写操作与用户/令牌管理由认证与 RBAC 强制约束（Admin/Operator/ReadOnly/Auditor），会话 Cookie 使用 `HttpOnly`、`SameSite=Strict`；支持 `X-Api-Key` 方式，API Key 仅在创建时返回一次明文。
+
+## 2. 管理 API HTTPS 策略（M4B-T2）
+
+### 2.1 配置与强制行为
+
+| 项 | 行为 |
+|---|---|
+| HTTPS 启用条件 | `Api:ListenUrl` Scheme 为 `https`，且 `Security:Https:CertificatePath` 指向可用证书；否则启动失败并给出可读错误 |
+| HTTP 强制跳转 | `Security:Https:RequireHttps=true` 时，在 HTTPS 同一监听 IP 的 `Security:Https:HttpRedirectPort`（默认 `5080`）额外绑定明文端口，对 HTTP 请求返回 `307 Temporary Redirect`，`Location` 保留方法语义、路径与查询字符串并指向 HTTPS 端口 |
+| HSTS | `Security:Https:HstsEnabled` 默认 `true`；HTTPS 响应及 HTTP 重定向响应输出 `Strict-Transport-Security: max-age=31536000`。未启用 HTTPS 时不输出，避免对明文站点误加 HSTS |
+| 非法组合拒绝 | `RequireHttps` 搭配 HTTP 监听、HTTP 监听携带证书/重定向端口、重定向端口等于 HTTPS 端口、端口越界或不受支持的监听主机名均在启动时拒绝 |
+
+说明：Kestrel 单端口无法同时承载 TLS 与明文，因此强制跳转使用独立端口；重定向端口需在防火墙中按需放行。
+
+### 2.2 证书与私钥运维
+
+- 使用受信 CA 签发的证书；自签名证书仅可用于本地验证/测试，不应替换生产信任链。
+- 证书文件支持 PEM（证书与私钥同文件）或 PKCS#12/PFX；文件权限应限制为服务用户只读，禁止进入版本库、备份包或配置快照。
+- PFX 密码仅通过 `Security__Https__CertificatePassword` 环境变量或密钥管理注入；启动失败信息不回显密码。
+- 轮换流程：原子替换证书文件（先写临时文件并设置权限，再 `mv`）并重启 API 使新 HTTPS 绑定生效；轮换前确认新证书 SANS、有效期与私钥匹配。
+- 部署边界：`https://0.0.0.0:<port>` / `https://+:<port>` 会将管理 API 暴露到所有网卡，必须配合来源限制、受信证书、强认证与最小权限角色；更推荐仅监听回环并由受控反向代理或 VPN 接入。反向代理终止 TLS 时，应由代理完成明文到 HTTPS 的跳转并始终以 HTTPS 访问后端 API，避免 Kestrel 因不信任 `X-Forwarded-Proto` 造成跳转循环。
+
+## 3. DICOM TLS 策略（M4B-T1 摘要）
+
+- 协议仅允许 TLS 1.2/1.3；`Security:Tls:Enabled=false` 时默认明文行为保持不变。
+- 入站/出站均校验证书有效期、信任链、主机名与可选指纹白名单；mTLS 场景强制校验客户端证书。
+- 证书热轮换失败时保留旧证书并告警，成功切换后旧连接保持不受影响；握手失败、拒绝、白名单命中与轮换事件写入审计或告警。
+- 详细配置、证据与限制见 [m4b-t1-tls.md](verification/m4b-t1-tls.md)。
+
+## 4. 日志、审计与密钥
+
+- 审计日志记录认证、授权、节点/路由变更、备份恢复、证书与 TLS 事件等关键操作；不得记录明文口令、API Key、证书密码、会话令牌或私钥内容。
+- 配置导出/备份仅包含脱敏配置快照与环境变量存在性标记，不包含凭据、密钥环或 DataProtection 密钥。
+- 管理员引导口令通过 `Auth:BootstrapAdminUser` 与 `Auth:BootstrapAdminPasswordHash` 提供哈希；首次登录后应修改口令并按最小权限创建运维账号。
+
+## 5. 已知限制与责任边界
+
+- HTTPS 保护传输链路与证书校验，不替代主机安全、数据库加固、备份介质加密与网络隔离。
+- `HttpRedirectPort` 仅监听 HTTPS 相同 IP；多宿主或多网卡部署需分别配置并确保端口不冲突。
+- 管理 API HTTPS 证书在进程启动时绑定，不执行无重启热轮换；计划内轮换需安排服务重启窗口。
+- 反向代理头（`X-Forwarded-*`）默认不受信任；如需代理终止 TLS，需由代理承担跳转并按部署基线限制代理访问来源。
+- 后续安全基线与诊断能力以 [M4B 里程碑开发任务计划.md](M4B里程碑开发任务计划.md) 与工作台账为准；当前文档仅描述已实现并验证的能力。

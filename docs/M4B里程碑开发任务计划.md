@@ -45,8 +45,8 @@
 
 ### 3.2 管理 HTTPS
 
-- `Api:ListenUrl` 支持 `https://`；新增 `Security:Https:CertificatePath`、`CertificatePassword`（来自环境变量/Secret）、`RequireHttps`、`HstsEnabled`。
-- 证书缺失/密码错误/过期导致启动失败（fail-fast）；`RequireHttps` 时 HTTP 请求 307 跳转并设置 HSTS。
+- `Api:ListenUrl` 支持 `https://`；新增 `Security:Https:CertificatePath`、`CertificatePassword`（来自环境变量/Secret）、`RequireHttps`、`HstsEnabled`，以及 `RequireHttps` 使用的 `HttpRedirectPort`（默认 `5080`，不得与 HTTPS 端口相同）。
+- 证书缺失/密码错误/过期导致启动失败（fail-fast）；`RequireHttps` 时在 HTTPS 同 IP 的独立 HTTP 端口返回 307 跳转并设置 HSTS（Kestrel 单端口不能同时承载 TLS 与明文）；HSTS 默认启用，仅在 HTTPS 监听时输出。
 - 默认不监听 `0.0.0.0`（沿用 `127.0.0.1` 默认），公网暴露需显式配置并在文档标注风险。
 
 ### 3.3 License（Ed25519 离线）
@@ -93,13 +93,15 @@
 
 | 文件 | 改动 |
 |---|---|
-| `Security/Https/HttpsOptions.cs`、`HttpsConfiguration.cs`（新） | 证书绑定、`RequireHttps`、HSTS |
-| `ApiHost/Program.cs` | Kestrel HTTPS 配置与启动校验 |
-| `docs/deployment.md`、`docs/security.md` | HTTPS 部署与证书运维说明 |
+| `Security/Https/HttpsOptions.cs`、`HttpsConfiguration.cs`（新） | 配置绑定与校验（证书/密码/`RequireHttps`/`HstsEnabled`/`HttpRedirectPort`）、复用 T1 `TlsCertificateLoader` 校验证书、Kestrel HTTPS 与 HTTP 重定向端口绑定、`HttpsEnforcementMiddleware` 307 跳转与 HSTS |
+| `Security/ImagingFlow.Gateway.Security.csproj` | 引入 `Microsoft.AspNetCore.App` 框架引用以承载 HTTPS 配置辅助与中间件 |
+| `ApiHost/Program.cs` | `Api:ListenUrl=https://` 时配置 Kestrel HTTPS 与可选 HTTP 重定向端口；启动校验失败给出可读错误；默认回环 HTTP 行为保持不变 |
+| `tests/UnitTests/Security/Https/HttpsConfigurationTests.cs`、`tests/IntegrationTests/Api/HttpsApiIntegrationTests.cs`（新） | 18 个单测（非法/缺失/密码错误/过期证书、组合校验、绑定、307/HSTS、默认回环）；2 个集成测试（HTTPS 可用、307 跳转、证书错误启动失败） |
+| `docs/deployment.md`、`docs/security.md`（新）、`docs/verification/m4b-t2-https.md`（新） | HTTPS 部署、证书准备/权限/轮换、公网暴露风险、安全策略与验证记录 |
 
-**单元测试：** 非法/缺失证书启动失败、`RequireHttps` 跳转与 HSTS 头、HTTP 默认仅本机。
-**集成测试：** HTTPS 端点可用；HTTP → HTTPS 跳转；证书错误时启动失败并给出可读错误。
-**验证记录：** `docs/verification/m4b-t2-https.md`。
+**单元测试：** 非法/缺失/密码错误/过期证书拒绝且不泄露密码、`RequireHttps` 需 HTTPS 监听、重定向端口冲突/越界、`HstsEnabled` 开关、监听主机白名单、`ConfigureKestrel` 绑定、HTTP 307 与 HSTS 头、默认 HTTP 仅本机回环。
+**集成测试：** HTTPS 端点可用（自定义信任链与证书指纹校验、协议仅 TLS1.2/1.3、HSTS）；HTTP 请求返回 307 跳转并保留路径/查询和 HSTS；过期/错误密码/缺失证书启动失败且输出可读错误与失败码、不泄露密码；有效证书与 HTTP 跳转证据另经 `openssl s_client` 与 curl 采集。
+**验证记录：** `docs/verification/m4b-t2-https.md`（含 `openssl s_client` 命令与输出）；结构化证据 `artifacts/verification/m4b-t2-https-integration.json`、`m4b-t2-https-openssl.json`、`m4b-t2-https-startup-failures.json`（本地忽略）。
 
 ### 4.3 M4B-T3 Ed25519 License 验签与授权边界
 
@@ -161,7 +163,7 @@ Task 门禁同前；TLS 与 HTTPS 需 DCMTK TLS 与 `openssl s_client` 证据；
 | 任务 | 状态 | 完成日期 | 单测 | 集成 | 证据 | 备注 |
 |---|---|---|---|---|---|---|
 | M4B-T1 DICOM TLS 与轮换 | 已完成 | 2026-12-23 | 1754/1754 | 84/84（新增 TLS 1）+ m3-e2e 26/26 | `docs/verification/m4b-t1-tls.md`；`Security` 97.9%/92.4%、`Dicom` 96.4%/93.7% | 依赖 M4；TLS-001 通过 |
-| M4B-T2 管理 HTTPS | 未开始 | — | — | — | — | 无强制任务依赖（可与 T1 并行；证书加载器可复用 T1 通用组件） |
+| M4B-T2 管理 HTTPS | 已完成 | 2026-12-23 | 1772/1772（新增 18） | 86/86（新增 HTTPS 2）+ m3-e2e 26/26 | [m4b-t2-https.md](verification/m4b-t2-https.md)、`artifacts/verification/m4b-t2-https-*.json`；`Security` 98.1%/91.9% | 复用 T1 证书加载器；openssl s_client 与 307/HSTS 证据通过；无跳过校验 |
 | M4B-T3 License 验签与边界 | 未开始 | — | — | — | — | 依赖 M4 |
 | M4B-T4 脱敏诊断包 | 未开始 | — | — | — | — | 依赖 M4 |
 | M4B-T5 安全基线与漏洞扫描 | 未开始 | — | — | — | — | 最后执行 |

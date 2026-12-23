@@ -17,6 +17,7 @@ using ImagingFlow.Gateway.Observability;
 using ImagingFlow.Gateway.Observability.HealthChecks;
 using ImagingFlow.Gateway.Persistence;
 using ImagingFlow.Gateway.Routing;
+using ImagingFlow.Gateway.Security.Https;
 using ImagingFlow.Gateway.Security.Tls;
 using ImagingFlow.Gateway.Storage;
 using Microsoft.AspNetCore.Authentication;
@@ -48,12 +49,19 @@ var dicomOptions = GatewayHostConfiguration.BindDicomOptions(builder.Configurati
 var authOptions = GatewayHostConfiguration.BindAuthOptions(builder.Configuration);
 var observabilityOptions = GatewayHostConfiguration.BindObservabilityOptions(builder.Configuration);
 var backupOptions = GatewayHostConfiguration.BindBackupOptions(builder.Configuration);
-if (descriptor.ListenUrl is not null)
+var httpsConfiguration = HttpsConfiguration.Resolve(builder.Configuration, descriptor.ListenUrl);
+if (httpsConfiguration.IsHttps)
+{
+    builder.WebHost.ConfigureKestrel(options =>
+        HttpsConfiguration.ConfigureKestrel(options, descriptor.ListenUrl!, httpsConfiguration));
+}
+else if (descriptor.ListenUrl is not null)
 {
     builder.WebHost.UseUrls(descriptor.ListenUrl.ToString());
 }
 
 builder.Services.AddSingleton(descriptor);
+builder.Services.AddSingleton(httpsConfiguration);
 builder.Services.AddSingleton(descriptor.Options);
 builder.Services.AddSingleton(databaseOptions);
 builder.Services.AddSingleton(dicomOptions);
@@ -178,6 +186,10 @@ if (await app.Services.GetRequiredService<UserService>().BootstrapAdminAsync())
     ApiHostLog.BootstrapAdminCreated(app.Logger);
 }
 
+if (httpsConfiguration.IsHttps)
+{
+    app.UseMiddleware<HttpsEnforcementMiddleware>();
+}
 app.UseRequestLocalization();
 app.UseStaticFiles();
 app.UseAuthentication();

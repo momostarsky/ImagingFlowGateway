@@ -139,3 +139,42 @@ curl -fsS http://127.0.0.1:5080/health/ready
 排除项：`dataprotection_key_ring`（DataProtection 密钥环不在数据库备份内，也未随备份打包）、`deident_mapping_data`（`public.deident_mapping` 仅保留表结构，不导出数据）。`pg_dump`/`pg_restore` 连接凭据仅通过环境变量传递，不进入命令行参数或日志。
 
 恢复前置检查顺序：路径存在 → 严格解析清单 → 校验清单结构与固定文件名/排除项 → 校验文件存在、大小与 SHA-256 → 检查目标库状态 → 非空且未 `force` 拒绝 → 目标迁移版本高于备份版本拒绝（即使 `force`）→ Spool `<DataRoot>/spool` 存在且可写 → 执行 `pg_restore --clean --if-exists --no-owner --no-privileges --exit-on-error --dbname <db> <dump>` → 对照 `DicomObjects` 索引与 `<DataRoot>/spool/objects` 文件生成 `missingFiles`/`extraFiles`/`checksumMismatches` 报告，不静默删除任何文件。
+
+## 9. 管理 API HTTPS 与证书管理
+
+### 9.1 默认监听与公网暴露风险
+
+- 未设置 `Api__ListenUrl` 时，API Host 默认仅绑定本机回环 `http://127.0.0.1:5080/`，不会监听 `0.0.0.0` 或外部网卡。
+- 启用 HTTPS 时显式配置 `Api__ListenUrl=https://<host>:<port>`；监听主机仅接受 `localhost`、`*`、`+` 或 IP 地址（其余主机名启动失败）。
+- 公网暴露风险：配置 `https://0.0.0.0:<port>` 或 `https://+:<port>` 会把管理 API 暴露到所有网卡。必须同时通过主机防火墙/安全组限制来源、启用受信 CA 签发证书、使用强管理员口令与最小权限角色/API Key，并禁止暴露数据库端口。管理 API 不建议直接面向公网，推荐仅绑定回环并通过受控反向代理、VPN 或运维跳板接入。
+
+### 9.2 配置项（`Security:Https`）
+
+| 配置键（环境变量） | 默认值 | 说明 |
+|---|---|---|
+| `Api__ListenUrl` | `http://127.0.0.1:5080/` | Scheme 为 `https` 时启用 Kestrel HTTPS；为 `http` 时保持明文 HTTP |
+| `Security__Https__CertificatePath` | 空 | 证书文件路径（支持单个 PEM 文件同时包含证书与私钥，或 PKCS#12/PFX）；HTTPS 监听必填，HTTP 监听时禁止配置 |
+| `Security__Https__CertificatePassword` | 空 | PFX/PKCS#12 证书密码，仅通过环境变量或密钥管理注入，不写入日志或配置快照 |
+| `Security__Https__RequireHttps` | `false` | 为 `true` 时，在 HTTPS 监听 IP 上额外绑定 HTTP 重定向端口，将明文请求 `307` 跳转到 HTTPS；要求 `Api__ListenUrl` 为 `https` |
+| `Security__Https__HstsEnabled` | `true` | 为 HTTPS 响应及 HTTP 重定向响应添加 `Strict-Transport-Security: max-age=31536000`；HTTPS 未启用时不输出 |
+| `Security__Https__HttpRedirectPort` | `5080`（仅 `RequireHttps=true` 生效） | HTTP 到 HTTPS 重定向监听端口，范围为 `1..65535`，不得与 `Api__ListenUrl` 的 HTTPS 端口相同 |
+
+说明：
+
+- Kestrel 同一端口不能同时提供 TLS 与明文 HTTP，因此 `RequireHttps` 使用独立 HTTP 重定向端口（默认 `5080`），需确保防火墙/端口规划允许该端口或被外部跳转规则替代。
+- 重定向返回 `307 Temporary Redirect`，保留请求方法、路径与查询字符串；`Location` 使用原请求主机名与配置的 HTTPS 端口。
+- `RequireHttps` 不配置独立端口且使用默认 `5080`；如 HTTPS 监听已占用 `5080`，启动会给出配置校验错误。
+- 若由反向代理终止 TLS 并计划启用 `RequireHttps`，需由代理完成 HTTP 到 HTTPS 跳转，并始终通过 HTTPS 访问管理 API，避免代理以明文 HTTP 访问并触发重定向循环（Kestrel 默认不信任 `X-Forwarded-Proto`）。
+
+### 9.3 证书准备、校验与轮换
+
+1. 证书由受信 CA 签发（生产环境禁止使用自签名证书替代信任链），服务端证书需包含实际访问使用的 DNS/IP SAN，私钥与证书匹配。
+2. PFX/PKCS#12 文件可设置密码；PEM 文件包含 `BEGIN CERTIFICATE` 块与私钥。推荐使用绝对路径，文件权限限制为服务运行用户只读（例如 `chown imagingflow:imagingflow`、`chmod 640`），禁止提交到版本库或放入备份/配置快照目录。
+3. 启动时执行严格校验：文件缺失、密码错误/加载失败、缺少私钥、私钥不匹配、尚未生效、已过期、本地回环 TLS 握手失败等均会终止启动，错误格式为 `Invalid Security HTTPS configuration: certificate validation failed (<失败码>): <原因>`，并返回非零退出码；错误输出不包含证书密码。
+4. 系统不提供“跳过证书校验”开关；不得通过修改代码或 TLS 代理绕过校验。
+5. 证书轮换：先写入临时文件并校验权限，再原子替换目标文件（`mv`），随后重启 API 服务使新的 HTTPS 绑定生效；重启前建议备份旧证书与私钥访问权限。DICOM TLS 热轮换属于 `Security:Tls` 配置（见 M4B-T1），管理 API HTTPS 证书在进程启动时绑定。
+6. 验证示例：
+   - HTTPS 健康检查：`curl --cacert ca.crt --resolve localhost:<https-port>:127.0.0.1 https://localhost:<https-port>/health/live`
+   - 协议与证书链：`openssl s_client -connect 127.0.0.1:<https-port> -servername localhost -CAfile ca.crt -verify_return_error -brief`
+   - HTTP 跳转：`curl -sS -D - -o /dev/null http://127.0.0.1:<http-port>/api/v1/nodes?probe=1`，应返回 `307 Temporary Redirect`、`Location: https://<host>:<https-port>/...` 与 `Strict-Transport-Security: max-age=31536000`（HSTS 启用时）
+7. 安全策略与威胁边界见 [security.md](security.md)；M4B-T2 实现与验证证据见 [m4b-t2-https.md](verification/m4b-t2-https.md)。
