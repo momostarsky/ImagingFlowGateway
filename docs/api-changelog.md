@@ -2,6 +2,31 @@
 
 本文档记录 ImagingFlow Gateway HTTP 管理 API（版本前缀 `/api/v1`）的契约变更、破坏性变更与迁移说明。破坏性变更必须在合并前登记于此，并与 `docs/logging-and-error-codes.md` 的错误码/错误响应规范保持同步。
 
+## 0.5.0-dev（M4-T4，2026-12-22）
+
+### 新增
+
+- **`GET /api/v1/metrics`**：Prometheus 文本指标端点（`Content-Type: text/plain; version=0.0.4; charset=utf-8`），授权策略 `Reader`（未认证 401，无权限 403 并写 `auth.authorization.denied` 审计）。
+  - 可选查询参数 `format`：仅接受 `prometheus`（忽略大小写与首尾空白），其他值返回 HTTP 400 `QUERY_INVALID`，`details` 为 `["format must be 'prometheus'."]`。
+  - 每次请求实时采集数据库聚合、Spool 存储卷快照与清理候选数；采集失败（如 Spool 卷快照不存在）返回 HTTP 503 `METRICS_UNAVAILABLE`。
+  - 配置 `Observability:MetricsEndpointEnabled=false` 时不映射该端点（请求 404）。
+  - 指标清单（`gateway_jobs_by_status`、`gateway_delivery_total`、`gateway_delivery_failures_total`、`gateway_delivery_success_rate`、`gateway_delivery_duration_seconds`、`gateway_delivery_duration_seconds_quantile`、`gateway_storage_free_bytes`、`gateway_storage_used_bytes`、`gateway_storage_reserved_bytes`、`gateway_reception_rejected_total`、`gateway_cleanup_candidates`）、标签白名单与禁止 UID/PHI 约定见 `docs/operations.md`。
+- **`GET /api/v1/alerts`**：告警事件分页查询与只读存储 Critical 状态，授权策略 `Reader`（未认证 401，无权限 403 并写审计）。
+  - 查询参数：`page`（默认 1，≥1 整数）、`pageSize`（默认 50，1–200 整数）、`sort`（`triggeredAt` 默认 desc、`alertType`、`severity`，格式 `field[:asc|desc]`）；非法参数返回 HTTP 400 `QUERY_INVALID`。
+  - 响应：`{ items: [{ id, alertType, dedupKey, severity, message, status, triggeredAt }], page, pageSize, total, storageCritical: { isCritical, status, volumeId, reasonCode, latestStateChangedAt } }`；`storageCritical` 直接读取 `storage_protection_event` 最新 `StateChanged` 事件（无事件时为 `status: "unknown"`），不重复写事件或告警。
+- **健康检查端点**：匿名可访问 `GET /health/live`（恒 200，`{ status: "ok", service }`）与 `GET /health/ready`（聚合 `database`/`spool`/`dicom_listener`；存在 `Unhealthy` 返回 503 且 `status: "unhealthy"`，仅存在 `Degraded` 返回 200 且 `status: "degraded"`，全部健康返回 200 且 `status: "ready"`）。
+- **告警评估与审计**：ApiHost 后台按 `Observability:AlertEvaluationIntervalSeconds` 评估 `database_unavailable`（`critical`）与 `dead_letter_growth`（`warning`，窗口内数量超过 `Observability:DeadLetterGrowthThreshold`），按去重键与冷却 `Observability:AlertCooldownSeconds` 写入 `alert_event`，成功写入时写审计 `ALERT_TRIGGERED`（Actor=`system`，Resource=`alert:{alertType}`）。存储 Critical 只读状态不重复写事件/告警/审计。
+- **DICOM 监听心跳**：WorkerHost 向 `system_setting` 键 `worker.dicom_listener` 写入 `{ status, listenIpAddress, port, aeTitle, updatedAt }`；`/health/ready` 的 `dicom_listener` 在心跳缺失、非法、非 `listening` 或超过 `Observability:DicomListenerHeartbeatTimeoutSeconds` 时降级（Degraded，不导致 503）。
+- **可观测性配置**：新增 `Observability` 配置节（`MetricsEndpointEnabled`、`MetricsRefreshIntervalSeconds`、`AlertEvaluationIntervalSeconds`、`AlertCooldownSeconds`、`DeadLetterGrowthThreshold`、`DeadLetterGrowthWindowMinutes`、`DicomListenerHeartbeatIntervalSeconds`、`DicomListenerHeartbeatTimeoutSeconds`、`HealthCheckTimeoutSeconds`），默认值与校验规则见 `docs/operations.md` 与 `docs/logging-and-error-codes.md` 第 4 节。
+- **新错误码**：`METRICS_UNAVAILABLE`（503，指标采集失败）；指标 `format` 与告警查询参数复用既有 `QUERY_INVALID`（400）。
+
+### 兼容性说明
+
+- 均为非破坏性新增：既有端点路径、认证方式、错误体结构与响应字段保持不变。
+- `/api/v1/metrics` 将 M4-T2 预留的指标契约占位（`MetricsApiContract`、`MetricsQuery`、`MetricSampleResponse`、`METRICS_UNAVAILABLE`）落为实际端点。
+- OpenAPI 文档 `GET /openapi/v1.json` 自动覆盖新增的 `/api/v1/metrics` 与 `/api/v1/alerts` 路径；健康检查端点位于 `/health/*`，不在 `/api/v1` 前缀下。
+- `Observability` 配置项均有默认值，未配置时行为与默认一致。
+
 ## 0.4.0-dev（M4-T2，2026-12-22）
 
 ### 破坏性变更

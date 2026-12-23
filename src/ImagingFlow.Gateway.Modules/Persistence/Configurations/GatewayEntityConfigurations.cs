@@ -400,3 +400,22 @@ internal sealed class DeidentMappingConfiguration : IEntityTypeConfiguration<Dei
         builder.HasOne<ExportJob>().WithMany().HasForeignKey(mapping => mapping.ExportJobId).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+internal sealed class AlertEventConfiguration : IEntityTypeConfiguration<AlertEvent>
+{
+    public void Configure(EntityTypeBuilder<AlertEvent> builder)
+    {
+        builder.ToTable("alert_event");
+        builder.HasKey(item => item.Id);
+        builder.Property(item => item.Id).HasColumnName("id");
+        builder.Property(item => item.AlertType).HasColumnName("alert_type").HasMaxLength(64).IsRequired();
+        builder.Property(item => item.DedupKey).HasColumnName("dedup_key").HasMaxLength(200).IsRequired();
+        builder.Property(item => item.Severity).HasColumnName("severity").HasMaxLength(16).IsRequired();
+        builder.Property(item => item.Message).HasColumnName("message").IsRequired();
+        builder.Property(item => item.Status).HasColumnName("status").HasMaxLength(32).IsRequired();
+        builder.Property(item => item.TriggeredAt).HasColumnName("triggered_at");
+        builder.HasIndex(item => new { item.DedupKey, item.TriggeredAt });
+        builder.HasIndex(item => item.TriggeredAt);
+        builder.HasIndex(item => item.AlertType);
+    }
+}

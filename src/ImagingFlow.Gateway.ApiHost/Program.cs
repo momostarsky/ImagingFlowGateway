@@ -12,6 +12,8 @@ using ImagingFlow.Gateway.Infrastructure.Hosting;
 using ImagingFlow.Gateway.Jobs;
 using ImagingFlow.Gateway.Lifecycle;
 using ImagingFlow.Gateway.Nodes;
+using ImagingFlow.Gateway.Observability;
+using ImagingFlow.Gateway.Observability.HealthChecks;
 using ImagingFlow.Gateway.Persistence;
 using ImagingFlow.Gateway.Routing;
 using ImagingFlow.Gateway.Storage;
@@ -20,6 +22,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,6 +31,7 @@ var databaseOptions = GatewayHostConfiguration.BindDatabaseOptions(builder.Confi
 var storageOptions = GatewayHostConfiguration.BindStorageOptions(builder.Configuration);
 var dicomOptions = GatewayHostConfiguration.BindDicomOptions(builder.Configuration);
 var authOptions = GatewayHostConfiguration.BindAuthOptions(builder.Configuration);
+var observabilityOptions = GatewayHostConfiguration.BindObservabilityOptions(builder.Configuration);
 if (descriptor.ListenUrl is not null)
 {
     builder.WebHost.UseUrls(descriptor.ListenUrl.ToString());
@@ -39,15 +43,42 @@ builder.Services.AddSingleton(databaseOptions);
 builder.Services.AddSingleton(dicomOptions);
 builder.Services.AddSingleton(storageOptions);
 builder.Services.AddSingleton(authOptions);
+builder.Services.AddSingleton(observabilityOptions);
 
 builder.Services.AddDbContextFactory<GatewayDbContext>(
     options => options.UseGatewayPostgres(databaseOptions.ConnectionString));
 builder.Services.AddSingleton(services => new SpoolLayout(services.GetRequiredService<GatewayOptions>().DataRootPath));
 builder.Services.AddSingleton<StorageVolumeStore>();
 builder.Services.AddSingleton<IStorageVolumeStore>(services => services.GetRequiredService<StorageVolumeStore>());
-builder.Services.AddSingleton<IStorageProtectionEventQueryStore, StorageProtectionEventStore>();
+builder.Services.AddSingleton<StorageProtectionEventStore>();
+builder.Services.AddSingleton<IStorageProtectionEventQueryStore>(services => services.GetRequiredService<StorageProtectionEventStore>());
+builder.Services.AddSingleton<IStorageCriticalStateReader>(services => services.GetRequiredService<StorageProtectionEventStore>());
 builder.Services.AddSingleton<IStorageProtectionEventWriter, StorageProtectionEventWriter>();
 builder.Services.AddSingleton<IAuditEventWriter, AuditEventWriter>();
+builder.Services.AddSingleton<ISystemSettingStore, SystemSettingStore>();
+builder.Services.AddSingleton<IAlertEventStore, AlertStore>();
+builder.Services.AddSingleton<IDatabaseHealthProbe, DatabaseHealthProbe>();
+builder.Services.AddSingleton<ObservabilityMetricsStore>();
+builder.Services.AddSingleton<IObservabilityMetricsDataSource>(services => services.GetRequiredService<ObservabilityMetricsStore>());
+builder.Services.AddSingleton<ITransferJobAlertSignalSource>(services => services.GetRequiredService<ObservabilityMetricsStore>());
+builder.Services.AddSingleton<ICleanupCandidateMetricsProvider, CleanupCandidateMetricsProvider>();
+builder.Services.AddSingleton(services => new MetricsCollector(
+    services.GetRequiredService<IObservabilityMetricsDataSource>(),
+    services.GetRequiredService<IStorageVolumeStore>(),
+    services.GetRequiredService<ICleanupCandidateMetricsProvider>(),
+    services.GetRequiredService<SpoolLayout>().SpoolPath,
+    services.GetRequiredService<TimeProvider>()));
+builder.Services.AddSingleton<IMetricsCollector>(services => services.GetRequiredService<MetricsCollector>());
+builder.Services.AddSingleton<AlertEvaluator>();
+builder.Services.AddSingleton(services => new SpoolHealthCheck(
+    services.GetRequiredService<SpoolLayout>().SpoolPath,
+    services.GetRequiredService<ObservabilityOptions>()));
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("database")
+    .AddCheck<SpoolHealthCheck>("spool")
+    .AddCheck<DicomListenerHealthCheck>("dicom_listener");
+builder.Services.AddHostedService<MetricsCollectionService>();
+builder.Services.AddHostedService<AlertEvaluationService>();
 builder.Services.AddSingleton<IAuthStore, AuthStore>();
 builder.Services.AddSingleton<AuditAuthWriter>();
 builder.Services.AddSingleton<UserService>();
@@ -132,7 +163,24 @@ app.MapOpenApi();
 app.MapRazorPages();
 
 app.MapGet("/health/live", () => Results.Ok(new { status = "ok", service = descriptor.ServiceName }));
-app.MapGet("/health/ready", () => Results.Ok(new { status = "ready", service = descriptor.ServiceName }));
+app.MapGet("/health/ready", async (HealthCheckService healthCheckService, CancellationToken cancellationToken) =>
+{
+    var report = await healthCheckService.CheckHealthAsync(cancellationToken);
+    var checks = report.Entries.ToDictionary(
+        entry => entry.Key,
+        entry => entry.Value.Status.ToString().ToLowerInvariant(),
+        StringComparer.Ordinal);
+    var status = report.Status switch
+    {
+        HealthStatus.Unhealthy => "unhealthy",
+        HealthStatus.Degraded => "degraded",
+        _ => "ready",
+    };
+    var payload = new { status, service = descriptor.ServiceName, checks };
+    return report.Status == HealthStatus.Unhealthy
+        ? Results.Json(payload, statusCode: StatusCodes.Status503ServiceUnavailable)
+        : Results.Ok(payload);
+});
 
 app.MapGet("/login", () => Results.Text(
     AuthPageRenderer.RenderLogin(),
@@ -874,6 +922,84 @@ app.MapGet("/api/v1/audit-events", async (
     var result = await eventStore.QueryAsync(query!, cancellationToken);
     return Results.Ok(AuditApiMapper.ToPagedResponse(result, query!));
 }).RequireAuthorization(GatewayPolicies.Auditor);
+
+if (observabilityOptions.MetricsEndpointEnabled)
+{
+    app.MapGet(MetricsApiContract.Path, async (
+        string? format,
+        IMetricsCollector collector,
+        CancellationToken cancellationToken) =>
+    {
+        if (!string.IsNullOrWhiteSpace(format)
+            && !string.Equals(format.Trim(), "prometheus", StringComparison.OrdinalIgnoreCase))
+        {
+            return Results.BadRequest(ApiResults.Error(
+                ApiErrorCodes.InvalidQuery,
+                "Metrics query parameters are invalid.",
+                ["format must be 'prometheus'."]));
+        }
+
+        try
+        {
+            var snapshot = await collector.CollectAsync(cancellationToken);
+            return Results.Text(GatewayMetrics.Render(snapshot), MetricsApiContract.PrometheusContentType);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            ApiHostLog.MetricsCollectionFailed(app.Logger, exception);
+            return Results.Json(
+                ApiResults.Error(MetricsApiErrorCodes.Unavailable, "Metrics collection is unavailable."),
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+    }).RequireAuthorization(GatewayPolicies.Reader);
+}
+
+app.MapGet(AlertApiContract.Path, async (
+    string? page,
+    string? pageSize,
+    string? sort,
+    IAlertEventStore alertStore,
+    IStorageCriticalStateReader criticalStateReader,
+    CancellationToken cancellationToken) =>
+{
+    var errors = new List<string>();
+    var pageValid = Pagination.TryParse(page, pageSize, errors, out var parsedPage, out var parsedPageSize);
+    var sortValid = Pagination.TryParseSort(
+        sort,
+        AlertEventSortField.TriggeredAt,
+        defaultDescending: true,
+        out var sortField,
+        out var descending,
+        out var sortError);
+    if (sortError is not null)
+    {
+        errors.Add(sortError);
+    }
+
+    if (!pageValid || !sortValid)
+    {
+        return Results.BadRequest(ApiResults.Error(
+            AlertApiErrorCodes.InvalidQuery,
+            "Alert query parameters are invalid.",
+            errors));
+    }
+
+    var result = await alertStore.QueryAsync(
+        new AlertEventQuery(parsedPage, parsedPageSize, sortField, descending),
+        cancellationToken);
+    var latestStateChanged = await criticalStateReader.GetLatestStateChangedAsync(cancellationToken);
+    var response = new AlertsResponse(
+        result.Items.Select(AlertApiMapper.ToEvent).ToArray(),
+        parsedPage,
+        parsedPageSize,
+        result.Total,
+        AlertApiMapper.ToStorageCritical(latestStateChanged));
+    return Results.Ok(response);
+}).RequireAuthorization(GatewayPolicies.Reader);
 
 app.Run();
 

@@ -79,6 +79,11 @@
 | `StartupReconciliationHostedService` | Information | `Startup reconciliation completed. ReclaimedJobs={ReclaimedCount} QuarantinedFiles={QuarantinedCount} MissingObjectFiles={MissingObjectCount} InvalidObjectPaths={InvalidPathCount} HasSpoolFindings={HasSpoolFindings} SpoolRoot={SpoolRoot} SpoolScannedAt={SpoolScannedAt}` |
 | `StartupReconciliationHostedService` | Warning | `Startup reconciliation detected spool findings. QuarantinedFiles={QuarantinedCount} MissingObjectFiles={MissingObjectCount} InvalidObjectPaths={InvalidPathCount} SpoolRoot={SpoolRoot}` |
 | `StartupReconciliationHostedService` | Error | `Startup reconciliation failed.`（记录异常后重新抛出） |
+| `ApiHost` | Warning | `Metrics collection failed.`（`GET /api/v1/metrics` 采集异常，返回 `503 METRICS_UNAVAILABLE`） |
+| `MetricsCollectionService` | Warning | `Periodic metrics refresh failed; the next scrape still reads live state.` |
+| `AlertEvaluator` | Warning | `Alert evaluation step {Step} failed; evaluation continues on the next tick.` / `Alert triggered AlertType={AlertType} Severity={Severity} Message={Message}` |
+| `AlertEvaluationService` | Warning | `Alert evaluation loop failed; retrying on the next tick.` |
+| `DicomListenerHeartbeatService` | Warning | `Failed to persist DICOM listener heartbeat {SettingKey}: {Reason}` / `Failed to persist DICOM listener heartbeat {SettingKey}.` |
 
 ## 2. 错误码规范
 
@@ -310,10 +315,14 @@ C-ECHO 超时复用 `Dicom:DeliveryRequestTimeoutSeconds`（连接、Association
 | `GET /api/v1/auth/users` | — | `userName`（asc）、`role`、`createdAt` | `AUTH_VALIDATION_FAILED` |
 | `GET /api/v1/auth/tokens` | — | `createdAt`（desc）、`name`、`expiresAt` | `AUTH_VALIDATION_FAILED` |
 | `GET /api/v1/audit-events` | `from`/`to`、`actor`、`action`、`resource`（去首尾空白后精确匹配）、`outcome`（`Success`/`Failure`/`Denied`） | `timestamp`（desc）、`id`、`actor`、`action` | `AUDIT_QUERY_INVALID` |
+| `GET /api/v1/alerts` | — | `triggeredAt`（desc）、`alertType`、`severity` | `QUERY_INVALID` |
 
 - 审计查询端点 `GET /api/v1/audit-events`：要求策略 `GatewayPolicies.Auditor`（`admin`/`auditor` 可读，未认证 401，其他已认证角色 403 并写 `auth.authorization.denied` 审计）；返回 `{ items, page, pageSize, total }`，`items` 仅含元数据 `{ id, actor, action, resource, timestamp, outcome }`，不返回请求体、PHI、令牌或密码等秘密。
-- OpenAPI 文档：`GET /openapi/v1.json` 匿名可访问（OpenAPI `3.1.1`，由 `Microsoft.AspNetCore.OpenApi` 10.0.16 生成），覆盖全部 26 个 `/api/v1` 路径；契约测试校验文档可生成且包含全部端点。
-- 指标契约模型已预留（`MetricsApiContract`、`MetricsQuery`、`MetricSampleResponse`），`GET /api/v1/metrics`（`text/plain; version=0.0.4; charset=utf-8`）与错误码 `METRICS_UNAVAILABLE` 在 M4-T4 实现。
+- 指标端点 `GET /api/v1/metrics`（M4-T4）：要求 `Reader` 策略；返回 Prometheus 文本 `Content-Type: text/plain; version=0.0.4; charset=utf-8`；可选 `format` 仅接受 `prometheus`（忽略大小写与首尾空白），其他值 400 `QUERY_INVALID`（`details` 含 `format must be 'prometheus'.`）；采集异常（如 Spool 卷快照不存在）返回 503 `METRICS_UNAVAILABLE` 并写 `ApiHost` Warning 日志；`Observability:MetricsEndpointEnabled=false` 时不映射该端点。每次请求实时采集，后台按 `Observability:MetricsRefreshIntervalSeconds` 周期刷新；指标清单、标签白名单与禁止 UID 约定见 [operations.md](./operations.md) 第 2 节。
+- 告警查询端点 `GET /api/v1/alerts`（M4-T4）：要求 `Reader` 策略；支持 `page`/`pageSize` 与 `sort`（`triggeredAt` 默认 desc、`alertType`、`severity`）；非法参数 400 `QUERY_INVALID`；响应 `{ items: [{ id, alertType, dedupKey, severity, message, status, triggeredAt }], page, pageSize, total, storageCritical }`，`storageCritical` 为只读字段（`{ isCritical, status, volumeId, reasonCode, latestStateChangedAt }`，直接读取 `storage_protection_event` 最近一条 `StateChanged`，不重复写事件或告警）。
+- 健康检查端点：`GET /health/live` 恒 200（`{ status: "ok", service }`）；`GET /health/ready` 聚合 `database`/`spool`/`dicom_listener`，有 `Unhealthy` 返回 503 与 `status="unhealthy"`，仅存在 `Degraded` 返回 200 与 `status="degraded"`，全部 `Healthy` 返回 200 与 `status="ready"`；各检查项错误码与超时见 [operations.md](./operations.md) 第 3 节。
+- OpenAPI 文档：`GET /openapi/v1.json` 匿名可访问（OpenAPI `3.1.1`，由 `Microsoft.AspNetCore.OpenApi` 10.0.16 生成），覆盖全部 `/api/v1` 路径（含 M4-T4 新增的指标与告警端点）；契约测试校验文档可生成且包含全部端点。
+- M4-T4 新增/补充 API 错误码：`METRICS_UNAVAILABLE`（503，指标采集失败）、`QUERY_INVALID`（400，指标 `format` 非法与告警分页/排序非法，复用 M4-T2 既有错误码）。
 
 ### 2.4 DICOM 状态码映射
 
@@ -397,8 +406,9 @@ Association 协商阶段（`DicomAssociationNegotiator`）：
 | `auth.token.create` | 创建 API 令牌 | 操作者主体名 | `api_token:{TokenId}` |
 | `auth.token.revoke` | 吊销 API 令牌 | 操作者主体名 | `api_token:{TokenId}` |
 | `auth.authorization.denied` | 已认证主体访问策略拒绝（403） | 当前主体名（缺失为 `anonymous`） | `{Method} {Path}`（`Outcome=Denied`） |
+| `ALERT_TRIGGERED` | 告警评估成功写入 `alert_event`（`database_unavailable`/`dead_letter_growth`；冷却命中抑制写入时不写） | `system` | `alert:{alertType}` |
 
-审计事件字段：`Actor`、`Action`、`Resource`、`Timestamp`、`Outcome`（`Success`/`Failure`）。恢复、清理、策略变更、同步目标变更等存储管理操作必须审计（后续里程碑实现）。
+审计事件字段：`Actor`、`Action`、`Resource`、`Timestamp`、`Outcome`（`Success`/`Failure`）。恢复、清理、策略变更、同步目标变更等存储管理操作必须审计（后续里程碑实现）。存储 Critical 状态只读展示直接读取 `storage_protection_event` 最新 `StateChanged`，不重复写入事件、告警或审计。
 
 存储保护状态迁移写 `storage_protection_event`（`event_type=StateChanged`，`reason_code` 为 `CAPACITY_THRESHOLD_TRANSITION` 或 `CAPACITY_PROBE_FAILED`，含 `from_status`/`to_status`、容量/剩余/预留、阈值百分比/字节与时间戳），不写 `audit_event`；后续清理执行、策略修改与恢复操作另写审计动作。健康/容量状态查询接口：
 - `GET /api/v1/storage/status`：返回 `status`、`receptionAllowed`、`capacityBytes`、`freeBytes`、`freePercent`、`spoolUsedBytes`、`reservedBytes`、`lastCheckedAt`、`stateChangedAt`、阈值与预留明细（`initialReservationBytes`/`reservationIncrementBytes`/`receiveGuardChunkBytes`）以及最近一次拒绝摘要 `lastRejection`（`eventType`、`reasonCode`、`reasonMessage`、`occurredAt`、`sopInstanceUid`）。
@@ -416,5 +426,6 @@ Association 协商阶段（`DicomAssociationNegotiator`）：
 - `Invalid Dicom configuration: Dicom:ListenPort must be between 1 and 65535.` 等。
 - `Invalid Storage configuration: Storage:WarningFreePercent must be greater than CriticalFreePercent.` 等。
 - `Invalid Delivery configuration: Delivery:LeaseRenewSeconds must be less than Delivery:LeaseDurationSeconds.` 等。
+- `Invalid Observability configuration: Observability:<Field> must be ... .` 等。
 
-校验项：`Gateway:InstanceName`/`EnvironmentName`/`DataRootPath` 非空；`Database:ConnectionString` 非空；`Dicom:ListenIpAddress` 非空、`ListenPort` 1–65535、`AeTitle` 非空且 ≤16 字符、`MaxObjectSizeBytes`/`MaxClientsAllowed`/`MaxConcurrentStores`/`DeliveryPollIntervalSeconds`/`DeliveryMaxAttempts`/`DeliveryRequestTimeoutSeconds` > 0；`Dicom:Compatibility` 非空、启用宽容解析时 `AllowedCallingAeTitles` 至少包含一个非空且 ≤16 字符的 AE Title、`AllowedTransferSyntaxUids` 中每个 UID 合法；`Storage:MonitorIntervalSeconds` > 0、`WarningFreePercent`/`CriticalFreePercent` ∈ (0,100] 且 `Warning > Critical`、`RecoveryHysteresisPercent` ≥ 0 且 `Critical + 滞回 < 100`、`MinimumFreeSpaceBytes`/`EmergencyReserveBytes`/`RecoveryBufferBytes` ≥ 0、`InitialReservationBytes`/`ReservationIncrementBytes`/`ReceiveGuardChunkBytes` > 0、`RetentionDays` ≥ 1；`Delivery:WorkerCount` ∈ [1,16]、`LeaseDurationSeconds` > 0、`LeaseRenewSeconds` > 0 且小于 `LeaseDurationSeconds`、`BaseRetryDelaySeconds` > 0、`MaxRetryDelaySeconds` > 0 且不小于 `BaseRetryDelaySeconds`、`RetryJitterRatio` ∈ [0,1)。调度器另校验 `PollInterval` > 0（取自 `Dicom:DeliveryPollIntervalSeconds`）。
+校验项：`Gateway:InstanceName`/`EnvironmentName`/`DataRootPath` 非空；`Database:ConnectionString` 非空；`Dicom:ListenIpAddress` 非空、`ListenPort` 1–65535、`AeTitle` 非空且 ≤16 字符、`MaxObjectSizeBytes`/`MaxClientsAllowed`/`MaxConcurrentStores`/`DeliveryPollIntervalSeconds`/`DeliveryMaxAttempts`/`DeliveryRequestTimeoutSeconds` > 0；`Dicom:Compatibility` 非空、启用宽容解析时 `AllowedCallingAeTitles` 至少包含一个非空且 ≤16 字符的 AE Title、`AllowedTransferSyntaxUids` 中每个 UID 合法；`Storage:MonitorIntervalSeconds` > 0、`WarningFreePercent`/`CriticalFreePercent` ∈ (0,100] 且 `Warning > Critical`、`RecoveryHysteresisPercent` ≥ 0 且 `Critical + 滞回 < 100`、`MinimumFreeSpaceBytes`/`EmergencyReserveBytes`/`RecoveryBufferBytes` ≥ 0、`InitialReservationBytes`/`ReservationIncrementBytes`/`ReceiveGuardChunkBytes` > 0、`RetentionDays` ≥ 1；`Delivery:WorkerCount` ∈ [1,16]、`LeaseDurationSeconds` > 0、`LeaseRenewSeconds` > 0 且小于 `LeaseDurationSeconds`、`BaseRetryDelaySeconds` > 0、`MaxRetryDelaySeconds` > 0 且不小于 `BaseRetryDelaySeconds`、`RetryJitterRatio` ∈ [0,1)；`Observability:MetricsRefreshIntervalSeconds`/`AlertEvaluationIntervalSeconds`/`DeadLetterGrowthThreshold`/`DeadLetterGrowthWindowMinutes`/`DicomListenerHeartbeatIntervalSeconds`/`DicomListenerHeartbeatTimeoutSeconds`/`HealthCheckTimeoutSeconds` > 0、`AlertCooldownSeconds` ≥ 0（`MetricsEndpointEnabled` 为布尔）。调度器另校验 `PollInterval` > 0（取自 `Dicom:DeliveryPollIntervalSeconds`）。可观测性配置默认值与运维说明见 [operations.md](./operations.md) 第 1 节。

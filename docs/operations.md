@@ -1,0 +1,264 @@
+# 运维手册：可观测性
+
+本文档面向部署与运维人员，说明 ImagingFlow Gateway M4-T4 可观测性能力的配置、指标、健康检查、DICOM 监听心跳、告警与日志。错误码与审计动作的完整清单见 [logging-and-error-codes.md](./logging-and-error-codes.md)，API 契约变更见 [api-changelog.md](./api-changelog.md)。
+
+## 1. 配置
+
+可观测性配置位于 `Observability` 配置节（`ObservabilityOptions`），ApiHost 与 WorkerHost 启动时绑定并校验；校验失败抛出 `InvalidOperationException("Invalid Observability configuration: ...")` 并终止启动。
+
+| 配置键 | 默认值 | 校验规则 | 说明 |
+|---|---|---|---|
+| `Observability:MetricsEndpointEnabled` | `true` | 布尔 | 是否映射 `GET /api/v1/metrics`；`false` 时该端点不注册（404） |
+| `Observability:MetricsRefreshIntervalSeconds` | `15` | > 0 | 数据库聚合指标后台刷新周期（秒） |
+| `Observability:AlertEvaluationIntervalSeconds` | `30` | > 0 | 告警评估后台任务周期（秒） |
+| `Observability:AlertCooldownSeconds` | `300` | ≥ 0 | 同一去重键告警的冷却时间（秒）；`0` 表示不抑制 |
+| `Observability:DeadLetterGrowthThreshold` | `10` | > 0 | 窗口内进入 Dead Letter 的任务数**超过**该阈值时告警 |
+| `Observability:DeadLetterGrowthWindowMinutes` | `15` | > 0 | Dead Letter 增长统计窗口（分钟） |
+| `Observability:DicomListenerHeartbeatIntervalSeconds` | `10` | > 0 | WorkerHost 写入 DICOM 监听心跳的周期（秒） |
+| `Observability:DicomListenerHeartbeatTimeoutSeconds` | `30` | > 0 | 心跳超时阈值（秒），超过后 `/health/ready` 的 `dicom_listener` 降级 |
+| `Observability:HealthCheckTimeoutSeconds` | `5` | > 0 | 单个健康检查（DB/Spool/心跳读取）的超时时间（秒） |
+
+`appsettings.json` 示例：
+
+```json
+{
+  "Observability": {
+    "MetricsEndpointEnabled": true,
+    "MetricsRefreshIntervalSeconds": 15,
+    "AlertEvaluationIntervalSeconds": 30,
+    "AlertCooldownSeconds": 300,
+    "DeadLetterGrowthThreshold": 10,
+    "DeadLetterGrowthWindowMinutes": 15,
+    "DicomListenerHeartbeatIntervalSeconds": 10,
+    "DicomListenerHeartbeatTimeoutSeconds": 30,
+    "HealthCheckTimeoutSeconds": 5
+  }
+}
+```
+
+.NET 配置可直接通过环境变量覆盖（双下划线分隔层级），例如：
+
+```bash
+Observability__MetricsEndpointEnabled=false
+Observability__MetricsRefreshIntervalSeconds=30
+Observability__AlertCooldownSeconds=600
+Observability__DicomListenerHeartbeatTimeoutSeconds=45
+```
+
+> 使用仓库自带 `docker-compose.yml` 时，需在对应服务的 `environment` 中显式映射后才会注入容器；`.env.example` 中的 `Observability__*` 示例适用于直接运行宿主进程、systemd 或 Kubernetes 等环境。
+
+## 2. 指标
+
+### 2.1 指标端点 `GET /api/v1/metrics`
+
+- **授权**：要求 `Reader` 策略（`admin`/`operator`/`readonly`/`auditor` 均可读）；未认证返回 401，无权限返回 403 并写 `auth.authorization.denied` 审计。
+- **响应**：`Content-Type: text/plain; version=0.0.4; charset=utf-8`，Prometheus 文本格式（`# HELP`/`# TYPE` + 样本）。
+- **查询参数 `format`**：可省略或传 `prometheus`（忽略大小写与首尾空白）；其他值返回 `400 QUERY_INVALID`，`details` 为 `["format must be 'prometheus'."]`。
+- **采集失败**：返回 `503 METRICS_UNAVAILABLE`（统一错误体 `{ code, message, details }`），并记录 `ApiHost` Warning 日志 `Metrics collection failed.`。典型原因是 WorkerHost 尚未写入 Spool 卷快照（见 2.3）。
+- **关闭端点**：设置 `Observability:MetricsEndpointEnabled=false` 后不注册该路由（请求得到 404），不产生采集开销；后台刷新服务仍按周期运行，但抓取始终读取实时状态。
+
+### 2.2 指标采集机制
+
+- **后台周期刷新**：`MetricsCollectionService` 按 `MetricsRefreshIntervalSeconds` 周期调用 `MetricsCollector.CollectAsync` 刷新 `IMetricsCollector.Latest`；失败仅记录 Warning 日志 `Periodic metrics refresh failed; the next scrape still reads live state.`，不影响后续抓取。
+- **抓取实时采集**：每次 `GET /api/v1/metrics` 都会同步执行一次 `CollectAsync`，读取数据库聚合结果、Spool 存储卷快照与清理候选数，因此指标反映抓取时刻的实时状态，而非上一次后台刷新结果。
+- **数据库聚合**：`ObservabilityMetricsStore` 聚合 `transfer_job` 各状态计数、`transfer_attempt` 的尝试总数/失败或未知数/耗时、`storage_protection_event` 中 `CapacityRejected`/`ReceiveAborted` 等的拒绝原因计数（大小写与空白归一）。该查询按抓取/刷新周期执行，高频抓取时注意数据库负载，可扩大 `MetricsRefreshIntervalSeconds` 并避免过短抓取间隔。
+- **清理候选数**：`CleanupCandidateMetricsProvider` 复用 `CleanupCandidateCalculator` 与存储策略，统计当前符合条件可清理的存储对象数量（不区分高风险候选）。
+- **存储卷快照前提**：`gateway_storage_*` 指标读取 WorkerHost `StorageMonitorService`（周期 `Storage:MonitorIntervalSeconds`，默认 10 秒）写入的 `storage_volume` 中 Spool 路径最新快照（`free_bytes`/`spool_used_bytes`/`reserved_bytes`）。若快照不存在或路径不匹配，`CollectAsync` 抛出 `Spool storage volume snapshot is unavailable.`，指标端点返回 `503 METRICS_UNAVAILABLE`。排查时确认 WorkerHost 正在运行、`Gateway:DataRootPath` 与 ApiHost 一致且已至少完成一次存储监控周期。
+
+### 2.3 指标清单
+
+所有标签值仅取有限枚举，禁止直接使用 UID、AE Title、路径等高基数字符串，避免标签基数爆炸与 PHI 泄漏。
+
+| 指标名 | 类型 | HELP | 标签（白名单） |
+|---|---|---|---|
+| `gateway_jobs_by_status` | gauge | Current transfer jobs grouped by finite status label. | `status`：`TransferJobStatus` 枚举名（`Pending`/`InProgress`/`Delivered`/`RetryWait`/`Unknown`/`Failed`/`DeadLetter`/`Cancelled`，每个状态均输出，非负） |
+| `gateway_delivery_total` | counter | Total number of DICOM delivery attempts. | 无 |
+| `gateway_delivery_failures_total` | counter | Total number of failed or unknown DICOM delivery attempts. | 无（钳制在 `[0, gateway_delivery_total]`） |
+| `gateway_delivery_success_rate` | gauge | Share of delivery attempts that succeeded (0-1). | 无（`total <= 0` 时为 `0`，否则 `(total - failed) / total`） |
+| `gateway_delivery_duration_seconds` | histogram | Delivery attempt duration histogram in seconds. | `le`：`0.05`、`0.1`、`0.25`、`0.5`、`1`、`2`、`5`、`10`、`30`、`60`、`+Inf`；另输出 `_sum` 与 `_count`。仅统计有限且非负的耗时 |
+| `gateway_delivery_duration_seconds_quantile` | gauge | Delivery attempt duration quantiles in seconds. | `quantile`：`0.5`、`0.95`、`0.99`（线性插值，无样本时为 `0`） |
+| `gateway_storage_free_bytes` | gauge | Free bytes reported by the spool storage volume snapshot. | 无（非负） |
+| `gateway_storage_used_bytes` | gauge | Used spool bytes reported by the spool storage volume snapshot. | 无（非负） |
+| `gateway_storage_reserved_bytes` | gauge | Reserved bytes reported by the spool storage volume snapshot. | 无（非负） |
+| `gateway_reception_rejected_total` | counter | DICOM reception rejections grouped by finite reason label. | `reason`：`STORAGE_PROTECTION_CRITICAL`、`CAPACITY_RESERVATION_FAILED`、`CAPACITY_EXHAUSTED`、`CAPACITY_PROBE_FAILED`、`other`；空白或未知原因归入 `other`，5 个标签值始终全部输出 |
+| `gateway_cleanup_candidates` | gauge | Number of storage objects currently eligible for cleanup. | 无（非负） |
+
+### 2.4 Prometheus 抓取示例
+
+```yaml
+scrape_configs:
+  - job_name: imagingflow-gateway
+    metrics_path: /api/v1/metrics
+    scheme: http
+    authorization:
+      type: Bearer
+      credentials: <Reader 或更高权限的 API Key>
+    static_configs:
+      - targets: ['gateway-api:5080']
+```
+
+> 认证方式与其余管理 API 一致：Cookie 会话或 `X-Api-Key` 请求头；抓取通常使用只读/管理员令牌并通过请求头注入。
+
+## 3. 健康检查
+
+健康检查端点匿名可访问，供负载均衡、Compose/Kubernetes 探针使用。
+
+| 端点 | 状态码 | 响应 | 说明 |
+|---|---|---|---|
+| `GET /health/live` | 恒 `200` | `{ "status": "ok", "service": "<ServiceName>" }` | 存活探针：仅表示 ApiHost 进程可响应，不依赖数据库、磁盘或 WorkerHost |
+| `GET /health/ready` | `503` 或 `200` | `{ "status": "ready"\|"degraded"\|"unhealthy", "service": "...", "checks": { "database": "...", "spool": "...", "dicom_listener": "..." } }` | 就绪探针：聚合 `database`、`spool`、`dicom_listener` 三项检查 |
+
+就绪状态汇总规则：
+
+- 任一检查 `Unhealthy` → 响应 `status = "unhealthy"`，HTTP `503`（Kubernetes/负载均衡摘除流量）。
+- 无 `Unhealthy` 但存在 `Degraded` → `status = "degraded"`，HTTP `200`（保持服务，但需运维关注）。
+- 全部 `Healthy` → `status = "ready"`，HTTP `200`。
+
+`checks` 中各键值为对应检查状态的英文小写（`healthy`/`degraded`/`unhealthy`）。各检查项明细：
+
+| 检查键 | 正常 | 降级（Degraded） | 不健康（Unhealthy） | `data.errorCode` |
+|---|---|---|---|---|
+| `database` | 可连接且迁移无待应用项 | 可连接但存在待应用迁移：`Database has pending migrations.` | 不可达：`Database is unreachable.`；超时：`Database health probe timed out.`；其他异常：`Database health probe failed.` | `MIGRATIONS_PENDING`；`DATABASE_UNREACHABLE`；`DATABASE_PROBE_TIMEOUT`；`DATABASE_PROBE_FAILED` |
+| `spool` | 向 `<spool>/temp` 写入并删除探针文件成功：`Spool directory is writable.` | — | 超时：`Spool write probe timed out.`；其他（IO/权限）：`Spool directory is not writable.` | `SPOOL_PROBE_TIMEOUT`；`SPOOL_UNWRITABLE` |
+| `dicom_listener` | 心跳存在、可解析、状态为 `listening` 且未超时：`DICOM listener is listening.` | 心跳缺失、非法、非 `listening`、过期或读取超时/失败（见 4 节） | — | `DICOM_LISTENER_HEARTBEAT_MISSING`、`DICOM_LISTENER_HEARTBEAT_INVALID`、`DICOM_LISTENER_NOT_LISTENING`、`DICOM_LISTENER_HEARTBEAT_STALE`、`DICOM_LISTENER_HEARTBEAT_TIMEOUT`、`DICOM_LISTENER_HEARTBEAT_UNAVAILABLE` |
+
+超时：`database`、`spool`、`dicom_listener` 均使用 `Observability:HealthCheckTimeoutSeconds`（默认 5 秒）作为单次检查超时。`spool` 检查会在 `<spool>/temp` 创建并删除 `.ready-probe-<guid>` 临时文件（2 字节），需确保该目录可写且不遗留探针文件。
+
+> 典型降级场景：WorkerHost 停止运行后，`dicom_listener` 心跳超过 `DicomListenerHeartbeatTimeoutSeconds` 变为 `Degraded`（`/health/ready` 返回 `200` 且 `status = "degraded"`），提醒运维恢复 Worker；数据库不可达或 Spool 不可写直接返回 `503`。
+
+## 4. DICOM 监听心跳
+
+- **写入方**：WorkerHost 的 `DicomListenerHeartbeatService`，随 `DicomScpHostedService` 启停接线。
+- **存储位置**：`system_setting` 表，键为 `worker.dicom_listener`（`DicomListenerHeartbeat.SettingKey`）。
+- **值格式（JSON）**：`{ "status": "listening"|"stopped", "listenIpAddress": "<ip>", "port": 11112, "aeTitle": "<AE>", "updatedAt": "<ISO-8601 UTC>" }`。
+- **写入时机**：监听器启动后写入 `listening`；监听停止/异常退出后写入 `stopped`；运行期间按 `Observability:DicomListenerHeartbeatIntervalSeconds`（默认 10 秒）周期刷新 `updatedAt`。
+- **读取与判定**：ApiHost 的 `DicomListenerHealthCheck` 读取该键，若心跳缺失、无法解析、`status` 非 `listening`（忽略大小写）、`now - updatedAt` 超过 `DicomListenerHeartbeatTimeoutSeconds`（默认 30 秒）或读取超时/异常，则 `dicom_listener` 为 `Degraded`，不导致 `Unhealthy`。
+- **写入失败**：仅记录 Warning 日志，不中断监听；心跳持续失败会表现为 `dicom_listener` 降级。
+- **日志**：`DicomListenerHeartbeatService` 写入失败时记录 `Failed to persist DICOM listener heartbeat {SettingKey}: {Reason}`（超时，`Reason=timeout`）或 `Failed to persist DICOM listener heartbeat {SettingKey}.`（异常，附异常对象）。
+
+排查命令示例：
+
+```bash
+psql "$DATABASE_URL" -c "SELECT setting_key, setting_value, updated_at FROM system_setting WHERE setting_key = 'worker.dicom_listener';"
+```
+
+## 5. 告警
+
+### 5.1 告警类型与触发条件
+
+告警由 ApiHost 的后台服务 `AlertEvaluationService` 按 `Observability:AlertEvaluationIntervalSeconds`（默认 30 秒）周期触发 `AlertEvaluator.EvaluateAsync` 评估，持久化到 `alert_event` 表（字段：`id`、`alert_type`、`dedup_key`、`severity`、`message`、`status`、`triggered_at`）。
+
+| 告警类型（`alert_type`） | 去重键（`dedup_key`） | 严重级别 | 触发条件 | 说明 |
+|---|---|---|---|---|
+| `database_unavailable` | `database_unavailable` | `critical` | `IDatabaseHealthProbe.CheckAsync` 返回 `CanConnect = false`（或探针抛非取消异常，按不可达处理） | 触发后本轮评估直接返回，不执行 Dead Letter 统计查询 |
+| `dead_letter_growth` | `dead_letter_growth` | `warning` | 数据库可达且 `CountDeadLettersSinceAsync(now - DeadLetterGrowthWindowMinutes)` **大于** `DeadLetterGrowthThreshold` | 消息格式：`{count} jobs entered dead-letter within {window} minutes (threshold {threshold}).` |
+
+- 告警初始状态为 `open`（`status = "open"`）。
+- 评估步骤失败（数据库探针、Dead Letter 统计或告警写入）仅记录 Warning 日志 `Alert evaluation step {Step} failed; evaluation continues on the next tick.`，并在下一个周期重试；后台循环外层异常记录 `Alert evaluation loop failed; retrying on the next tick.`。
+- 告警触发时记录 Warning 日志 `Alert triggered AlertType={AlertType} Severity={Severity} Message={Message}`。
+
+### 5.2 去重与冷却
+
+- `AlertStore.TryWriteAsync` 按 `dedup_key` 检查最近一条告警的 `triggered_at`：若 `now - 最近 triggered_at < AlertCooldownSeconds`，抑制本次写入并返回 `null`，不写审计；冷却为 `0` 时不抑制。
+- 冷却命中时日志与审计均不产生，避免告警风暴；冷却结束后若条件仍满足会再次写入新记录。
+
+### 5.3 审计 `ALERT_TRIGGERED`
+
+告警成功写入后写审计事件：`Actor = system`、`Action = ALERT_TRIGGERED`、`Resource = alert:{alertType}`、`Timestamp = TriggeredAt`、`Outcome = Success`。冷却命中并未写入告警时不写审计；审计写入失败仅记录日志、不影响已写入的告警。审计动作清单见 [logging-and-error-codes.md](./logging-and-error-codes.md) 第 3 节。
+
+### 5.4 存储 Critical 只读
+
+`/api/v1/alerts` 响应中的 `storageCritical` 直接读取 M2 `storage_protection_event` 中最近一条 `StateChanged` 事件，**不重复写入**新的状态变化事件、告警事件或审计事件（存储保护状态迁移本身只写 `storage_protection_event`，见 `logging-and-error-codes.md`）：
+
+- 最新 `StateChanged` 事件的 `to_status` 为 `Critical` → `{ "isCritical": true, "status": "critical", "volumeId": ..., "reasonCode": ..., "latestStateChangedAt": ... }`。
+- 最新 `StateChanged` 事件的 `to_status` 为其他非 `Critical` 状态 → `{ "isCritical": false, "status": "normal", ... }`；`to_status` 为空 → `status = "unknown"`。
+- 不存在 `StateChanged` 事件 → `{ "isCritical": false, "status": "unknown", "volumeId": null, "reasonCode": null, "latestStateChangedAt": null }`。
+
+存储 Critical 期间接收侧保持只读/拒绝语义，运维应通过 `/api/v1/storage/status`、`/api/v1/storage/events` 定位原因并恢复容量。
+
+### 5.5 告警查询端点 `GET /api/v1/alerts`
+
+- **授权**：要求 `Reader` 策略（未认证 401，无权限 403 并写 `auth.authorization.denied` 审计）。
+- **查询参数**：
+  - `page`（默认 `1`，≥ 1 整数）、`pageSize`（默认 `50`，1–200 整数）。
+  - `sort`：格式 `field[:asc|desc]`，字段名与方向忽略大小写；白名单 `triggeredAt`（默认 `desc`）、`alertType`、`severity`。
+  - 非法分页、未知排序字段或非法方向返回 `400 QUERY_INVALID`（`message = "Alert query parameters are invalid."`，`details` 列出具体字段错误）。
+- **响应**：HTTP 200：
+
+```json
+{
+  "items": [
+    {
+      "id": "0f8b...",
+      "alertType": "dead_letter_growth",
+      "dedupKey": "dead_letter_growth",
+      "severity": "warning",
+      "message": "12 jobs entered dead-letter within 15 minutes (threshold 10).",
+      "status": "open",
+      "triggeredAt": "2026-12-22T08:00:00+00:00"
+    }
+  ],
+  "page": 1,
+  "pageSize": 50,
+  "total": 1,
+  "storageCritical": {
+    "isCritical": false,
+    "status": "unknown",
+    "volumeId": null,
+    "reasonCode": null,
+    "latestStateChangedAt": null
+  }
+}
+```
+
+### 5.6 告警相关配置示例
+
+```json
+{
+  "Observability": {
+    "AlertEvaluationIntervalSeconds": 30,
+    "AlertCooldownSeconds": 300,
+    "DeadLetterGrowthThreshold": 10,
+    "DeadLetterGrowthWindowMinutes": 15
+  }
+}
+```
+
+## 6. 日志事件
+
+新增结构化日志事件（`[LoggerMessage]`）如下，完整约定见 [logging-and-error-codes.md](./logging-and-error-codes.md) 第 1.4 节：
+
+| 组件 | 级别 | 消息模板 |
+|---|---|---|
+| `ApiHost` | Warning | `Metrics collection failed.` |
+| `MetricsCollectionService` | Warning | `Periodic metrics refresh failed; the next scrape still reads live state.` |
+| `AlertEvaluator` | Warning | `Alert evaluation step {Step} failed; evaluation continues on the next tick.` / `Alert triggered AlertType={AlertType} Severity={Severity} Message={Message}` |
+| `AlertEvaluationService` | Warning | `Alert evaluation loop failed; retrying on the next tick.` |
+| `DicomListenerHeartbeatService` | Warning | `Failed to persist DICOM listener heartbeat {SettingKey}: {Reason}` / `Failed to persist DICOM listener heartbeat {SettingKey}.` |
+
+日志遵循既有 PHI 与秘密脱敏规则：不记录患者标识、完整 DICOM 数据集、令牌或密码。
+
+## 7. 故障排查
+
+| 现象 | 可能原因 | 处理 |
+|---|---|---|
+| `/api/v1/metrics` 返回 `503 METRICS_UNAVAILABLE` | WorkerHost 未运行或尚未写入 Spool 卷快照；数据源异常 | 查看 `Metrics collection failed.` 日志；确认 WorkerHost 存活、`Gateway:DataRootPath` 一致、`Storage:MonitorIntervalSeconds` 正常刷新；确认数据库可连接 |
+| `/api/v1/metrics` 返回 `400 QUERY_INVALID` | `format` 非 `prometheus` | 去掉 `format` 参数或改为 `format=prometheus` |
+| `/api/v1/metrics` 返回 `401`/`403` | 未携带有效凭证或角色不足 | 使用 `Reader` 及以上角色登录 Cookie 或 `X-Api-Key` |
+| `/api/v1/metrics` 返回 `404` | `Observability:MetricsEndpointEnabled=false` | 如需抓取，改为 `true` 并重启 ApiHost |
+| `/health/ready` 返回 `503` | `database` 不可达/探针超时/失败，或 `spool` 不可写 | 检查数据库连接与迁移状态、Spool 路径权限与磁盘；查看 `data.errorCode` 对应项 |
+| `/health/ready` 返回 `200` 且 `status=degraded` | 数据库存在待应用迁移，或 `dicom_listener` 心跳缺失/非 listening/过期/读取失败 | 执行迁移；检查 WorkerHost 与 DICOM SCP 监听日志及 `worker.dicom_listener` 心跳记录 |
+| `/health/live` 正常但 `/health/ready` 降级 | ApiHost 存活但依赖项异常 | 按 `checks` 逐项排查 |
+| 告警未按预期产生 | 冷却窗口命中、阈值未超过（条件为 `>`）、评估周期未到、数据库不可达时只跳过 Dead Letter 评估 | 对照 5.1/5.2 条件与日志；必要时调整 `AlertCooldownSeconds`、阈值与窗口 |
+| 告警重复写入 | 冷却到期后条件持续满足，或并发/多 ApiHost 实例未共享最近记录（当前依赖数据库最近记录判定） | 结合冷却与单实例部署约束评估；核对 `triggered_at` |
+| `dicom_listener` 持续降级 | WorkerHost 未启动、监听器启动失败或心跳写入失败（数据库不可写/超时） | 查看 WorkerHost 日志中的心跳写入失败事件与 DICOM SCP 监听日志 |
+| 指标标签出现预期之外的 `reason="other"` | 拒绝原因不在白名单或为空 | 检查 `storage_protection_event.reason_code`；白名单见 2.3 |
+
+常用验证命令：
+
+```bash
+curl -s http://127.0.0.1:5080/health/live
+curl -s -i http://127.0.0.1:5080/health/ready
+curl -s -H "X-Api-Key: <reader-or-admin-key>" http://127.0.0.1:5080/api/v1/metrics | head -n 30
+curl -s -H "X-Api-Key: <reader-or-admin-key>" "http://127.0.0.1:5080/api/v1/alerts?page=1&pageSize=20&sort=triggeredAt:desc"
+```

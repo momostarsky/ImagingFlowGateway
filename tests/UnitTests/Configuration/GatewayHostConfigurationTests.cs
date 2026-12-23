@@ -384,6 +384,72 @@ public sealed class GatewayHostConfigurationTests
             () => GatewayHostConfiguration.BindAuthOptions(null!));
     }
 
+    [Fact]
+    public void BindObservabilityOptions_UsesDefaults_WhenSectionMissing()
+    {
+        var configuration = BuildConfiguration();
+
+        var options = GatewayHostConfiguration.BindObservabilityOptions(configuration);
+
+        Assert.True(options.MetricsEndpointEnabled);
+        Assert.Equal(15, options.MetricsRefreshIntervalSeconds);
+        Assert.Equal(30, options.AlertEvaluationIntervalSeconds);
+        Assert.Equal(300, options.AlertCooldownSeconds);
+        Assert.Equal(10, options.DeadLetterGrowthThreshold);
+        Assert.Equal(15, options.DeadLetterGrowthWindowMinutes);
+        Assert.Equal(10, options.DicomListenerHeartbeatIntervalSeconds);
+        Assert.Equal(30, options.DicomListenerHeartbeatTimeoutSeconds);
+        Assert.Equal(5, options.HealthCheckTimeoutSeconds);
+    }
+
+    [Fact]
+    public void BindObservabilityOptions_BindsConfiguredValues()
+    {
+        var configuration = BuildConfiguration(
+            ("Observability:MetricsEndpointEnabled", "false"),
+            ("Observability:MetricsRefreshIntervalSeconds", "20"),
+            ("Observability:AlertEvaluationIntervalSeconds", "45"),
+            ("Observability:AlertCooldownSeconds", "0"),
+            ("Observability:DeadLetterGrowthThreshold", "5"),
+            ("Observability:DeadLetterGrowthWindowMinutes", "10"),
+            ("Observability:DicomListenerHeartbeatIntervalSeconds", "4"),
+            ("Observability:DicomListenerHeartbeatTimeoutSeconds", "20"),
+            ("Observability:HealthCheckTimeoutSeconds", "3"));
+
+        var options = GatewayHostConfiguration.BindObservabilityOptions(configuration);
+
+        Assert.False(options.MetricsEndpointEnabled);
+        Assert.Equal(20, options.MetricsRefreshIntervalSeconds);
+        Assert.Equal(45, options.AlertEvaluationIntervalSeconds);
+        Assert.Equal(0, options.AlertCooldownSeconds);
+        Assert.Equal(5, options.DeadLetterGrowthThreshold);
+        Assert.Equal(10, options.DeadLetterGrowthWindowMinutes);
+        Assert.Equal(4, options.DicomListenerHeartbeatIntervalSeconds);
+        Assert.Equal(20, options.DicomListenerHeartbeatTimeoutSeconds);
+        Assert.Equal(3, options.HealthCheckTimeoutSeconds);
+    }
+
+    [Fact]
+    public void BindObservabilityOptions_Throws_WhenConfigurationInvalid()
+    {
+        var configuration = BuildConfiguration(
+            ("Observability:MetricsRefreshIntervalSeconds", "0"),
+            ("Observability:AlertEvaluationIntervalSeconds", "0"));
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => GatewayHostConfiguration.BindObservabilityOptions(configuration));
+
+        Assert.Contains("Observability:MetricsRefreshIntervalSeconds", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("Observability:AlertEvaluationIntervalSeconds", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BindObservabilityOptions_ThrowsForNullConfiguration()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => GatewayHostConfiguration.BindObservabilityOptions(null!));
+    }
+
     private static IConfiguration BuildConfiguration(params (string Key, string Value)[] values)
     {
         var pairs = values.Select(pair => new KeyValuePair<string, string?>(pair.Key, pair.Value));

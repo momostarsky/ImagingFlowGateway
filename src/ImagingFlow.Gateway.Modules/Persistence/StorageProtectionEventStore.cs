@@ -8,7 +8,7 @@ namespace ImagingFlow.Gateway.Persistence;
 /// <summary>
 /// Queries storage protection events with time/type filters and a bounded page size.
 /// </summary>
-public sealed class StorageProtectionEventStore : IStorageProtectionEventQueryStore
+public sealed class StorageProtectionEventStore : IStorageProtectionEventQueryStore, IStorageCriticalStateReader
 {
     private readonly IDbContextFactory<GatewayDbContext> _contextFactory;
 
@@ -90,6 +90,19 @@ public sealed class StorageProtectionEventStore : IStorageProtectionEventQuerySt
             .AsNoTracking()
             .Where(item => item.EventType == StorageProtectionEventType.CapacityRejected
                 || item.EventType == StorageProtectionEventType.ReceiveAborted)
+            .OrderByDescending(item => item.OccurredAt)
+            .ThenByDescending(item => item.Id)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return row is null ? null : ToEntry(row);
+    }
+
+    public async Task<StorageProtectionEventEntry?> GetLatestStateChangedAsync(CancellationToken cancellationToken)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var row = await context.StorageProtectionEvents
+            .AsNoTracking()
+            .Where(item => item.EventType == StorageProtectionEventType.StateChanged)
             .OrderByDescending(item => item.OccurredAt)
             .ThenByDescending(item => item.Id)
             .FirstOrDefaultAsync(cancellationToken)

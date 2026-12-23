@@ -31,6 +31,7 @@ public sealed class GatewayMigrationTests(PostgresContainerFixture fixture)
 {
     private static readonly string[] ExpectedTables =
     [
+        "alert_event",
         "api_token",
         "app_user",
         "archive_attempt",
@@ -105,11 +106,12 @@ public sealed class GatewayMigrationTests(PostgresContainerFixture fixture)
         var secondApplied = (await context.Database.GetAppliedMigrationsAsync()).ToArray();
 
         Assert.Equal(firstApplied, secondApplied);
-        Assert.Equal(5, secondApplied.Length);
+        Assert.Equal(6, secondApplied.Length);
         Assert.Contains(secondApplied, id => id.EndsWith("_AddStorageProtectionSchema", StringComparison.Ordinal));
         Assert.Contains(secondApplied, id => id.EndsWith("_AddTransferJobStateMachine", StringComparison.Ordinal));
         Assert.Contains(secondApplied, id => id.EndsWith("_AddRoutingDecisionPersistence", StringComparison.Ordinal));
         Assert.Contains(secondApplied, id => id.EndsWith("_AddAuthPersistence", StringComparison.Ordinal));
+        Assert.Contains(secondApplied, id => id.EndsWith("_AddAlertEvents", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -131,6 +133,7 @@ public sealed class GatewayMigrationTests(PostgresContainerFixture fixture)
         Assert.Contains(migrationIds, id => id.EndsWith("_AddStorageProtectionSchema", StringComparison.Ordinal));
         Assert.Contains(migrationIds, id => id.EndsWith("_AddTransferJobStateMachine", StringComparison.Ordinal));
         Assert.Contains(migrationIds, id => id.EndsWith("_AddAuthPersistence", StringComparison.Ordinal));
+        Assert.Contains(migrationIds, id => id.EndsWith("_AddAlertEvents", StringComparison.Ordinal));
 
         var allUpOperations = new List<MigrationOperation>();
         foreach (var migrationId in migrationIds)

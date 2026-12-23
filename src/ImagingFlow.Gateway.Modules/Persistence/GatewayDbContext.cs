@@ -49,6 +49,8 @@ public sealed class GatewayDbContext(DbContextOptions<GatewayDbContext> options)
 
     public DbSet<DeidentMapping> DeidentMappings => Set<DeidentMapping>();
 
+    public DbSet<AlertEvent> AlertEvents => Set<AlertEvent>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);

@@ -21,6 +21,7 @@ var databaseOptions = GatewayHostConfiguration.BindDatabaseOptions(builder.Confi
 var dicomOptions = GatewayHostConfiguration.BindDicomOptions(builder.Configuration);
 var storageOptions = GatewayHostConfiguration.BindStorageOptions(builder.Configuration);
 var deliveryOptions = GatewayHostConfiguration.BindDeliveryOptions(builder.Configuration);
+var observabilityOptions = GatewayHostConfiguration.BindObservabilityOptions(builder.Configuration);
 
 builder.Services.AddSingleton(descriptor);
 builder.Services.AddSingleton(descriptor.Options);
@@ -28,6 +29,10 @@ builder.Services.AddSingleton(databaseOptions);
 builder.Services.AddSingleton(dicomOptions);
 builder.Services.AddSingleton(storageOptions);
 builder.Services.AddSingleton(deliveryOptions);
+builder.Services.AddSingleton(observabilityOptions);
+builder.Services.AddSingleton<ISystemSettingStore, SystemSettingStore>();
+builder.Services.AddSingleton<DicomListenerHeartbeatService>();
+builder.Services.AddSingleton<IDicomListenerHeartbeat>(services => services.GetRequiredService<DicomListenerHeartbeatService>());
 
 builder.Services.AddDbContextFactory<GatewayDbContext>(
     options => options.UseGatewayPostgres(databaseOptions.ConnectionString));
@@ -113,6 +118,7 @@ builder.Services.AddHostedService<GatewayWorkerService>();
 builder.Services.AddHostedService<SpoolStartupHostedService>();
 builder.Services.AddHostedService<StartupReconciliationHostedService>();
 builder.Services.AddHostedService<StorageMonitorService>();
+builder.Services.AddHostedService<DicomListenerHeartbeatService>();
 builder.Services.AddHostedService<DicomScpHostedService>();
 builder.Services.AddHostedService<QueueSchedulerHostedService>();
 

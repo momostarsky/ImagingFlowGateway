@@ -94,6 +94,23 @@ public static class GatewayHostConfiguration
         return options;
     }
 
+    public static ObservabilityOptions BindObservabilityOptions(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var options = new ObservabilityOptions();
+        configuration.GetSection(ObservabilityOptions.SectionName).Bind(options);
+
+        var errors = ObservabilityOptionsValidator.Validate(options);
+        if (errors.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Invalid Observability configuration: {string.Join(" ", errors)}");
+        }
+
+        return options;
+    }
+
     public static DeliveryOptions BindDeliveryOptions(IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);

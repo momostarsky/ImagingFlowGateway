@@ -23,6 +23,7 @@ public sealed partial class DicomScpHostedService : BackgroundService
     private readonly IStorageAdmissionControl? _admissionControl;
     private readonly Func<INetworkStream, INetworkStream>? _networkStreamWrapper;
     private readonly IStorageProtectionEventWriter? _storageEventWriter;
+    private readonly IDicomListenerHeartbeat? _heartbeat;
 
     public DicomScpHostedService(
         ILogger<DicomScpHostedService> logger,
@@ -33,7 +34,8 @@ public sealed partial class DicomScpHostedService : BackgroundService
         IIngestionValidator ingestionValidator,
         IStorageAdmissionControl? admissionControl = null,
         Func<INetworkStream, INetworkStream>? networkStreamWrapper = null,
-        IStorageProtectionEventWriter? storageEventWriter = null)
+        IStorageProtectionEventWriter? storageEventWriter = null,
+        IDicomListenerHeartbeat? heartbeat = null)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _options = options ?? throw new ArgumentNullException(nameof(options));
@@ -44,6 +46,7 @@ public sealed partial class DicomScpHostedService : BackgroundService
         _admissionControl = admissionControl;
         _networkStreamWrapper = networkStreamWrapper;
         _storageEventWriter = storageEventWriter;
+        _heartbeat = heartbeat;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -82,6 +85,10 @@ public sealed partial class DicomScpHostedService : BackgroundService
 
             await WaitUntilListeningAsync(server, listenTask, stoppingToken).ConfigureAwait(false);
             LogListening(_logger, _options.ListenIpAddress, _options.ListenPort, _options.AeTitle);
+            if (_heartbeat is not null)
+            {
+                await _heartbeat.ReportListeningAsync(CancellationToken.None).ConfigureAwait(false);
+            }
 
             try
             {
@@ -113,6 +120,11 @@ public sealed partial class DicomScpHostedService : BackgroundService
 
             server.Dispose();
             scope.Dispose();
+            if (_heartbeat is not null)
+            {
+                await _heartbeat.ReportStoppedAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+
             LogStopped(_logger);
         }
     }

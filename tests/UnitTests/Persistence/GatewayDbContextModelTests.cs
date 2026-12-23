@@ -8,6 +8,7 @@ public sealed class GatewayDbContextModelTests
 {
     private static readonly string[] ExpectedTables =
     [
+        "alert_event",
         "api_token",
         "app_user",
         "archive_attempt",
@@ -60,7 +61,7 @@ public sealed class GatewayDbContextModelTests
     {
         using var context = CreateContext();
 
-        Assert.Equal(22, context.Model.GetEntityTypes().Count());
+        Assert.Equal(23, context.Model.GetEntityTypes().Count());
         Assert.NotNull(context.AppUsers);
         Assert.NotNull(context.ApiTokens);
         Assert.NotNull(context.DicomNodes);
@@ -83,6 +84,7 @@ public sealed class GatewayDbContextModelTests
         Assert.NotNull(context.ExportJobs);
         Assert.NotNull(context.ExportItems);
         Assert.NotNull(context.DeidentMappings);
+        Assert.NotNull(context.AlertEvents);
     }
 
     [Theory]
@@ -121,6 +123,13 @@ public sealed class GatewayDbContextModelTests
     [InlineData("export_item", "status", "character varying(16)")]
     [InlineData("export_item", "validation_result", "jsonb")]
     [InlineData("deident_mapping", "entity_type", "character varying(16)")]
+    [InlineData("alert_event", "id", "uuid")]
+    [InlineData("alert_event", "alert_type", "character varying(64)")]
+    [InlineData("alert_event", "dedup_key", "character varying(200)")]
+    [InlineData("alert_event", "severity", "character varying(16)")]
+    [InlineData("alert_event", "message", "text")]
+    [InlineData("alert_event", "status", "character varying(32)")]
+    [InlineData("alert_event", "triggered_at", "timestamp with time zone")]
     public void Model_MapsColumnNamesAndTypes(string tableName, string columnName, string expectedColumnType)
     {
         using var context = CreateContext();
