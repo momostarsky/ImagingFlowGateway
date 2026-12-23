@@ -26,6 +26,7 @@
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Ingestion/ImagingFlow.Gateway.Ingestion.csproj" />
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Routing/ImagingFlow.Gateway.Routing.csproj" />
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Delivery/ImagingFlow.Gateway.Delivery.csproj" />
+    <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Diagnostics/ImagingFlow.Gateway.Diagnostics.csproj" />
     <ProjectReference Include="../../src/ImagingFlow.Gateway.WorkerHost/ImagingFlow.Gateway.WorkerHost.csproj" />
   </ItemGroup>
 

@@ -22,4 +22,9 @@ internal static partial class ApiHostLog
         Level = LogLevel.Warning,
         Message = "Metrics collection failed.")]
     public static partial void MetricsCollectionFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Diagnostics bundle export failed ({ExceptionType}).")]
+    public static partial void DiagnosticsBundleFailed(ILogger logger, string exceptionType);
 }

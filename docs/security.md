@@ -1,6 +1,6 @@
 # ImagingFlow Gateway 安全说明
 
-本文档说明当前已实现的安全能力、管理 API HTTPS 与 DICOM TLS 的运维约束及已知威胁边界。部署步骤见 [deployment.md](deployment.md)，授权边界见 [licensing.md](licensing.md)，M4B-T2 的验证记录见 [m4b-t2-https.md](verification/m4b-t2-https.md)，M4B-T3 的验证记录见 [m4b-t3-license.md](verification/m4b-t3-license.md)。
+本文档说明当前已实现的安全能力、管理 API HTTPS 与 DICOM TLS 的运维约束及已知威胁边界。部署步骤见 [deployment.md](deployment.md)，授权边界见 [licensing.md](licensing.md)，诊断包规则见 [diagnostics.md](diagnostics.md)，M4B-T2 的验证记录见 [m4b-t2-https.md](verification/m4b-t2-https.md)，M4B-T3 的验证记录见 [m4b-t3-license.md](verification/m4b-t3-license.md)，M4B-T4 的验证记录见 [m4b-t4-diagnostics.md](verification/m4b-t4-diagnostics.md)。
 
 ## 1. 安全基线
 
@@ -55,11 +55,20 @@
 - **敏感信息最小暴露**：`LicenseSnapshot` 与管理 API `GET /api/v1/license`（要求 Reader 及以上，未认证 401）仅返回状态、时间、宽限期、商业功能决定与原因码，不返回客户名、客户编号、原始 payload、签名或公钥材料；解析失败日志与错误不输出 payload/签名原文。
 - **文件与公钥运维**：License 文件建议只读（例如 `0400`/`0440`）并原子替换；按文件元数据缓存解析/验签结果，替换后下一次查询/评估重载，到期无需重启。详细格式、配置与离线激活见 [licensing.md](licensing.md)。
 
-## 6. 已知限制与责任边界
+## 7. 脱敏诊断包（M4B-T4）
+
+- `GET /api/v1/diagnostics/bundle` 要求 `Admin` 策略（未认证 401，非 `admin` 403 并写 `auth.authorization.denied` 审计）；响应为临时目录构建的 ZIP（`application/zip`），仅包含 `version.json`、`configuration.json`、`database.json`、`health.json`、`license.json`、`log-summary.json`、`metrics.json` 与 `manifest.json`，清单记录每个内容文件的 SHA-256。
+- 内容收集采用白名单：配置仅输出白名单键的 `key`/`isSet` 与非敏感结构化值，连接字符串、密码、哈希、私钥/证书路径与公钥一律仅输出 `isSet`；日志仅输出 24 小时时间窗、层级与安全错误码计数，使用匿名文件标识；指标仅输出聚合计数，不输出原始 UID、对象标识或路径；License 仅输出状态、时间、宽限期与原因码。
+- 导出前对包内每个文件执行 PHI/秘密扫描（`phi_pattern`、`dicom_uid`、`token_or_secret`、`private_key`、`connection_string`），命中即阻断（409 `DIAGNOSTICS_BUNDLE_BLOCKED`），仅返回命中文件标识与类别，不回显原值；扫描规则在 [diagnostics.md](diagnostics.md) 与 [logging-and-error-codes.md](logging-and-error-codes.md) 中说明。
+- 成功与阻断分别写入 `DIAGNOSTICS_BUNDLE_EXPORTED`（`Success`）、`DIAGNOSTICS_BUNDLE_BLOCKED`（`Denied`）审计，Resource 固定 `diagnostics:bundle`；导出异常返回 503 `DIAGNOSTICS_BUNDLE_UNAVAILABLE`，日志仅记录异常类型。
+- 诊断包不得包含 PHI、原始 UID、令牌、私钥、连接凭据与绝对路径中的用户名；正则/属性扫描为兜底而非唯一屏障，构建器不会打包原始日志、DICOM 文件或配置原文。
+
+## 8. 已知限制与责任边界
 
 - HTTPS 保护传输链路与证书校验，不替代主机安全、数据库加固、备份介质加密与网络隔离。
 - `HttpRedirectPort` 仅监听 HTTPS 相同 IP；多宿主或多网卡部署需分别配置并确保端口不冲突。
 - 管理 API HTTPS 证书在进程启动时绑定，不执行无重启热轮换；计划内轮换需安排服务重启窗口。
 - 反向代理头（`X-Forwarded-*`）默认不受信任；如需代理终止 TLS，需由代理承担跳转并按部署基线限制代理访问来源。
 - 离线 License 不联网吊销，仅按本地文件验签与到期/宽限期处理；`max_nodes`/`max_instances` 已建模并校验，但 M4B-T3 不作为运行时节点/实例硬限制执行。
-- 后续安全基线与诊断能力以 [M4B 里程碑开发任务计划.md](M4B里程碑开发任务计划.md) 与工作台账为准；当前文档仅描述已实现并验证的能力。
+- 诊断包扫描无法穷举自由文本/非标准形式 PHI，依赖白名单内容收集与聚合摘要限制暴露面；日志摘要仅覆盖 `<DataRoot>/logs` 顶层 `*.log` 文件，不包含轮转归档。
+- 后续安全基线与漏洞扫描以 [M4B 里程碑开发任务计划.md](M4B里程碑开发任务计划.md) 与工作台账为准；当前文档仅描述已实现并验证的能力。

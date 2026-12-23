@@ -358,6 +358,19 @@ C-ECHO 超时复用 `Dicom:DeliveryRequestTimeoutSeconds`（连接、Association
 - 告警类型（`alert_event.alert_type`）：`license_expired`（宽限期内 `warning`/去重键 `license_expired_grace_period`，超出宽限期 `critical`/`license_expired_disabled`，冷却后持续）；`license_invalid`（`critical`/去重键 `license_invalid`）；`missing`/`valid` 不告警。告警消息只包含原因码，不包含 payload/签名/客户信息。
 - License 失效不门控核心能力（容量保护、持久化成功语义、Verified-before-Cleanup、脱敏 Fail-Closed、审计、C-ECHO/C-STORE、任务恢复、保留 dry-run）。
 
+### 2.3.9 脱敏诊断包（M4B-T4）
+
+- 端点 `GET /api/v1/diagnostics/bundle`：要求 `Admin` 策略（未认证 401，非 `admin` 403 并写 `auth.authorization.denied` 审计）；成功返回 `application/zip`（`diagnostics-{bundleId}.zip`）。包内文件白名单、脱敏规则、扫描类别与限制见 [diagnostics.md](./diagnostics.md)。
+- 包内文件：`version.json`、`configuration.json`、`database.json`、`health.json`、`license.json`、`log-summary.json`、`metrics.json`、`manifest.json`；配置仅含白名单键 + `isSet` + 非敏感值，日志仅含时间窗/层级/安全错误码计数并使用匿名文件标识 `logs/log-NNN.log`，指标仅含聚合计数。
+- 扫描类别（`findings[].category`）：`phi_pattern`（患者姓名/ID/SSN/AccessionNumber/出生日期等）、`dicom_uid`（`1.2.840.10008.*` 与 `2.25.*` 原始 UID）、`token_or_secret`（网关 API 令牌/Bearer/JWT/密码与秘密键值）、`private_key`（PEM 私钥块）、`connection_string`（ADO.NET 连接串/PostgreSQL URI）；同时扫描文本正则与 JSON 属性名，命中即阻断，正则超时按命中处理（Fail-Closed）。
+- 阻断响应为 `409`，`{ code: "DIAGNOSTICS_BUNDLE_BLOCKED", message, findings: [{ file, category }] }`，仅返回匿名文件标识与类别，不回显命中原值或绝对路径；异常统一返回 `503` `DIAGNOSTICS_BUNDLE_UNAVAILABLE`，日志仅记录异常类型名。
+- 诊断包导出失败日志：`ApiHost` `Error` `Diagnostics bundle export failed ({ExceptionType}).`，不输出异常消息与堆栈。
+
+| 错误码 | HTTP | 含义 | 处理 |
+|---|---|---|---|
+| `DIAGNOSTICS_BUNDLE_BLOCKED` | 409 | 包内文件命中 PHI/UID/令牌/私钥/连接字符串扫描规则 | 按 `findings` 清理来源数据后重试；不返回 ZIP、不泄露原值 |
+| `DIAGNOSTICS_BUNDLE_UNAVAILABLE` | 503 | 诊断包构建异常（临时目录/IO 等） | 检查服务日志与临时目录/磁盘可用性 |
+
 ### 2.4 DICOM 状态码映射
 
 接收侧（`GatewayCStoreScp`）将失败分类映射为 C-STORE 响应状态：
@@ -441,6 +454,8 @@ Association 协商阶段（`DicomAssociationNegotiator`）：
 | `auth.token.revoke` | 吊销 API 令牌 | 操作者主体名 | `api_token:{TokenId}` |
 | `auth.authorization.denied` | 已认证主体访问策略拒绝（403） | 当前主体名（缺失为 `anonymous`） | `{Method} {Path}`（`Outcome=Denied`） |
 | `ALERT_TRIGGERED` | 告警评估成功写入 `alert_event`（`database_unavailable`/`dead_letter_growth`/`license_expired`/`license_invalid`；冷却命中抑制写入时不写） | `system` | `alert:{alertType}` |
+| `DIAGNOSTICS_BUNDLE_EXPORTED` | 诊断包逐文件扫描通过并成功打包返回（M4B-T4） | 当前请求主体（缺失为 `unknown`） | `diagnostics:bundle`（`Outcome=Success`） |
+| `DIAGNOSTICS_BUNDLE_BLOCKED` | 诊断包任一文件扫描命中并阻断导出（M4B-T4） | 当前请求主体（缺失为 `unknown`） | `diagnostics:bundle`（`Outcome=Denied`） |
 
 审计事件字段：`Actor`、`Action`、`Resource`、`Timestamp`、`Outcome`（`Success`/`Failure`）。恢复、清理、策略变更、同步目标变更等存储管理操作必须审计（后续里程碑实现）。存储 Critical 状态只读展示直接读取 `storage_protection_event` 最新 `StateChanged`，不重复写入事件、告警或审计。
 

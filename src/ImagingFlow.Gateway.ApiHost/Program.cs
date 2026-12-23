@@ -8,6 +8,7 @@ using ImagingFlow.Gateway.Core.Configuration;
 using ImagingFlow.Gateway.Core.Contracts;
 using ImagingFlow.Gateway.Core.Domain;
 using ImagingFlow.Gateway.Core.Hosting;
+using ImagingFlow.Gateway.Diagnostics;
 using ImagingFlow.Gateway.Dicom;
 using ImagingFlow.Gateway.Infrastructure.Hosting;
 using ImagingFlow.Gateway.Jobs;
@@ -164,6 +165,7 @@ builder.Services.AddRazorPages(options =>
 });
 builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
 builder.Services.AddScoped<IAdminUiService, AdminUiService>();
+builder.Services.AddGatewayDiagnostics();
 
 var useHttps = descriptor.ListenUrl?.Scheme == Uri.UriSchemeHttps;
 var keysDirectory = Path.GetFullPath(
@@ -1122,6 +1124,44 @@ app.MapPost(BackupApiContract.ConfigImportPath, async (
     return Results.Ok(new ConfigImportApiResponse(true, [], validation.Snapshot));
 }).RequireAuthorization(GatewayPolicies.Admin);
 
+app.MapGet(DiagnosticsApiContract.Path, async (
+    HttpContext httpContext,
+    BundleBuilder bundleBuilder,
+    CancellationToken cancellationToken) =>
+{
+    try
+    {
+        var result = await bundleBuilder.BuildAsync(
+            JobApiMapper.ResolveActor(httpContext.User),
+            cancellationToken);
+        if (result.Blocked)
+        {
+            return Results.Json(
+                DiagnosticsApiMapper.ToBlockedResponse(result.Findings),
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
+        var archive = result.Archive!;
+        httpContext.Response.RegisterForDispose(archive);
+        return Results.Stream(
+            archive.OpenRead(),
+            DiagnosticsApiContract.ContentType,
+            archive.FileName);
+    }
+    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+    {
+        throw;
+    }
+    catch (Exception exception)
+    {
+        ApiHostLog.DiagnosticsBundleFailed(app.Logger, exception.GetType().Name);
+        return Results.Json(
+            ApiResults.Error(
+                DiagnosticsApiErrorCodes.Unavailable,
+                "Diagnostics bundle export is unavailable."),
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+}).RequireAuthorization(GatewayPolicies.Admin);
 
 app.Run();
 

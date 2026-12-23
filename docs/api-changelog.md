@@ -2,6 +2,22 @@
 
 本文档记录 ImagingFlow Gateway HTTP 管理 API（版本前缀 `/api/v1`）的契约变更、破坏性变更与迁移说明。破坏性变更必须在合并前登记于此，并与 `docs/logging-and-error-codes.md` 的错误码/错误响应规范保持同步。
 
+## 0.7.0-dev（M4B-T4，2026-12-23）
+
+### 新增
+
+- **`GET /api/v1/diagnostics/bundle`**：生成并下载脱敏诊断包 ZIP，授权策略 `Admin`（未认证 401，非 `admin` 403 并写 `auth.authorization.denied` 审计）。
+  - 成功响应：`200 OK`，`Content-Type: application/zip`，`Content-Disposition` 文件名为 `diagnostics-{bundleId}.zip`；ZIP 顶层仅含 `configuration.json`、`database.json`、`health.json`、`license.json`、`log-summary.json`、`metrics.json`、`version.json` 与 `manifest.json`（清单记录 7 个内容文件的 `path`/`sizeBytes`/`sha256`）。
+  - 扫描阻断：包内任一文件命中 PHI、DICOM UID、令牌/秘密、私钥或连接字符串规则时返回 `409 Conflict`，响应体 `{ code: "DIAGNOSTICS_BUNDLE_BLOCKED", message, findings: [{ file, category }] }`；`findings` 仅含匿名文件标识与类别，不回显原始值，不返回 ZIP，并写 `DIAGNOSTICS_BUNDLE_BLOCKED`（`Denied`）审计。
+  - 导出成功写 `DIAGNOSTICS_BUNDLE_EXPORTED`（`Success`）审计，Resource 为 `diagnostics:bundle`；构建异常返回 `503 Service Unavailable` `DIAGNOSTICS_BUNDLE_UNAVAILABLE`，不输出异常详情。
+  - 诊断包内容白名单、扫描类别与限制见 `docs/diagnostics.md`。
+
+### 兼容性说明
+
+- 为非破坏性新增：既有端点路径、认证方式、错误响应体结构 `{ code, message, details }` 与角色策略名称保持不变。
+- OpenAPI 文档 `GET /openapi/v1.json` 自动覆盖新增 `/api/v1/diagnostics/bundle` 路径。
+- 诊断包不包含 PHI、原始 UID、令牌、私钥、连接凭据、原始日志/配置文本或敏感指标明细。
+
 ## 0.6.0-dev（M4-T5，2026-12-23）
 
 ### 新增
