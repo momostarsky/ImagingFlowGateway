@@ -18,6 +18,9 @@ public sealed class RepositoryDocumentationTests
     [InlineData(".gitignore")]
     [InlineData("docs/ci.md")]
     [InlineData("docs/logging-and-error-codes.md")]
+    [InlineData("docs/security-checklist.md")]
+    [InlineData("docs/security-risks.md")]
+    [InlineData("docs/dependency-licenses.md")]
     [InlineData("docs/dcmtk-installation.md")]
     [InlineData("docs/dicom-support-matrix.md")]
     [InlineData("docs/dicom-support-matrix.en.md")]
@@ -81,6 +84,26 @@ public sealed class RepositoryDocumentationTests
         Assert.Contains("患者数据", contributing, StringComparison.Ordinal);
         Assert.Contains("Core", contributing, StringComparison.Ordinal);
         Assert.Contains("失败路径", contributing, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SecurityChecklist_ShouldCoverRequiredReleaseCategories()
+    {
+        var checklist = ReadRepositoryFile("docs", "security-checklist.md");
+        var risks = ReadRepositoryFile("docs", "security-risks.md");
+
+        foreach (var keyword in new[]
+                 {
+                     "认证", "最小权限", "端口暴露", "日志、审计与脱敏", "TLS 与证书", "备份、恢复与密钥",
+                     "非 root", "read_only", "security-risks:dispositions:begin", "xunit",
+                 })
+        {
+            Assert.Contains(keyword, checklist + risks, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("high", risks, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("critical", risks, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Deadline", risks, StringComparison.Ordinal);
     }
 
     [Fact]

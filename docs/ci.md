@@ -25,6 +25,7 @@
 | `unit_tests` | Unit tests and coverage gate | 运行 `tests/UnitTests` 并收集 XPlat Code Coverage；执行覆盖率门禁；上传测试与覆盖率产物 |
 | `integration_tests` | Integration tests (PostgreSQL Testcontainers) | 安装 DCMTK 并记录版本；运行 `tests/IntegrationTests`（Testcontainers PostgreSQL 16）；上传测试产物 |
 | `auxiliary_tests` | Auxiliary test projects | 运行 `tests/E2ETests`、`tests/ReliabilityTests`、`tests/ResearchTests`、`tests/SecurityTests`（当前为空项目，后续里程碑填充） |
+| `security_baseline` | Security baseline and dependency scans | 运行 `scripts/ci/check-vulnerabilities.sh`（NuGet 漏洞含传递依赖、弃用包与风险处置策略）与 `scripts/ci/generate-licenses.sh --check`（依赖许可证清单一致性/策略）；上传安全基线报告 |
 | `ci_success` | CI success | 汇总以上任务结果；任一任务失败则失败，作为分支保护的单一必需检查 |
 
 ## 2. 质量门禁
@@ -36,7 +37,8 @@
 3. 单元测试全部通过，且覆盖率门禁通过。
 4. 集成测试全部通过（Testcontainers PostgreSQL 16）；集成测试包含管理 API 契约（分页/排序/统一错误体）、认证/RBAC 矩阵与 `/openapi/v1.json` 文档生成校验。
 5. 其余测试项目（E2E/Reliability/Research/Security）可执行且通过。
-6. 不提交 `.env`、密钥、证书、真实患者数据或真实环境配置。
+6. 安全基线 Job 通过：`dotnet list package --vulnerable --include-transitive`、`dotnet list package --deprecated` 与依赖许可证清单门禁通过；高危/严重漏洞或弃用包必须修复，或在 [security-risks.md](./security-risks.md) 登记未到期的处置记录（含处置说明、责任人与截止日期）。依赖许可证清单须与 `docs/dependency-licenses.md` 一致。
+7. 不提交 `.env`、密钥、证书、真实患者数据或真实环境配置。
 
 ## 3. 覆盖率门槛
 
@@ -87,6 +89,22 @@ CI 上传以下产物（`actions/upload-artifact@v4`）：
 
 - `unit-test-results`：`artifacts/coverage/`（TRX 测试结果、Cobertura XML、`coverage-summary.json`）
 - `integration-test-results`：`artifacts/test-results/`（TRX 测试结果）
+- `security-baseline-results`：`artifacts/security/`（漏洞/弃用扫描 JSON 报告与 `security-baseline-summary.md`）
+
+## 4.1 安全基线与依赖扫描
+
+- 漏洞（含传递依赖）：`dotnet list package --vulnerable --include-transitive --format json`；`high`/`critical` 或未知级别命中即失败，`low`/`moderate` 仅告警写入报告。
+- 弃用包：`dotnet list package --deprecated --format json`（顶层依赖）；命中即失败，除非已登记有效处置。当前 `xunit 2.9.3` 已登记（见 [security-risks.md](./security-risks.md)），到期自动阻断。
+- 处置记录由 `scripts/ci/check-vulnerabilities.sh` 从 `docs/security-risks.md` 的 `security-risks:dispositions` 表格解析；缺少处置表、格式非法或处置过期均按失败处理。
+- 依赖许可证清单：`scripts/ci/generate-licenses.sh` 基于 NuGet 依赖图与本地包元数据生成 [dependency-licenses.md](./dependency-licenses.md)；CI 使用 `--check` 校验清单一致。缺失、未知或未允许的许可证（强 Copyleft、未映射旧式 `licenseUrl` 等）失败；新增需评审的许可证须更新脚本映射/白名单。
+- 人工发布前安全检查项见 [security-checklist.md](./security-checklist.md)；已接受风险与补偿措施见 [security-risks.md](./security-risks.md)。
+
+本地复现：
+
+```bash
+bash scripts/ci/check-vulnerabilities.sh
+bash scripts/ci/generate-licenses.sh --check
+```
 
 ## 5. 分支保护配置（GitHub 仓库设置）
 
@@ -96,7 +114,7 @@ CI 上传以下产物（`actions/upload-artifact@v4`）：
 - 要求至少 1 个审批（Require approvals: 1）；新提交使旧审批失效（Dismiss stale pull request approvals when new commits are pushed）。
 - 要求状态检查通过（Require status checks to pass before merging）：
   - 必需检查：`CI success`（`ci_success` 汇总任务）。
-  - 建议同时勾选：`Build and static checks`、`Unit tests and coverage gate`、`Integration tests (PostgreSQL Testcontainers)`、`Auxiliary test projects`。
+  - 建议同时勾选：`Build and static checks`、`Unit tests and coverage gate`、`Integration tests (PostgreSQL Testcontainers)`、`Auxiliary test projects`、`Security baseline and dependency scans`。
 - 要求分支与 `main` 保持最新（Require branches to be up to date before merging）。
 - 要求解决所有评审对话（Require conversation resolution before merging）。
 - 禁止直接推送到 `main`（Do not allow bypassing the above settings；管理员同样受约束）。
@@ -124,6 +142,7 @@ CI 上传以下产物（`actions/upload-artifact@v4`）：
 - 本地测试：`./scripts/dev/test.sh`（集成测试需要 Docker；无 Docker 权限时使用 `sg docker -c './scripts/dev/test.sh'`）
 - 本地格式检查：`dotnet format ImagingFlowGateway.sln --verify-no-changes --no-restore`
 - 本地覆盖率门禁：`./scripts/ci/check-coverage.sh`
+- 本地安全基线与许可证门禁：`bash scripts/ci/check-vulnerabilities.sh && bash scripts/ci/generate-licenses.sh --check`
 - 本地 Docker 开发环境验证：`./scripts/dev/verify-docker.sh`
 - 本地 Host 启动验证：`./scripts/dev/verify-hosts.sh`
 

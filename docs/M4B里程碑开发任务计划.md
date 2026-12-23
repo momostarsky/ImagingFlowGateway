@@ -174,7 +174,7 @@ Task 门禁同前；TLS 与 HTTPS 需 DCMTK TLS 与 `openssl s_client` 证据；
 | M4B-T2 管理 HTTPS | 已完成 | 2026-12-23 | 1772/1772（新增 18） | 86/86（新增 HTTPS 2）+ m3-e2e 26/26 | [m4b-t2-https.md](verification/m4b-t2-https.md)、`artifacts/verification/m4b-t2-https-*.json`；`Security` 98.1%/91.9% | 复用 T1 证书加载器；openssl s_client 与 307/HSTS 证据通过；无跳过校验 |
 | M4B-T3 License 验签与边界 | 已完成 | 2026-12-23 | 1856/1856（新增 84） | 90/90（新增 4）+ m3-e2e 26/26 | [m4b-t3-license.md](verification/m4b-t3-license.md)、`artifacts/verification/m4b-t3-license.json`；`Licensing` 98.5%/96.4%、`Core` 98.1%/92.5% | 依赖 M4；SEC-005（M4B 范围）通过：过期/无效 License 下 C-ECHO、C-STORE 持久化、容量拒绝、保留 dry-run 与告警审计仍生效；Verified-before-Cleanup/脱敏 Fail-Closed 断言下沉 M5-T5/M6-T6 |
 | M4B-T4 脱敏诊断包 | 已完成 | 2026-12-23 | 1893/1893（新增 37） | 93/93（新增 3）+ m3-e2e 26/26 | [m4b-t4-diagnostics.md](verification/m4b-t4-diagnostics.md)、`artifacts/verification/m4b-t4-diagnostics.json`；`Diagnostics` 91.6%/77.7%、`Api` 89.6%/94.4% | 依赖 M4；SEC-004 通过：白名单导出与清单哈希、逐文件扫描零命中；配置/合成日志 PHI 与秘密命中即 409 阻断且不回显原值并写审计；历史缺口未扩大 |
-| M4B-T5 安全基线与漏洞扫描 | 未开始 | — | — | — | — | 最后执行 |
+| M4B-T5 安全基线与漏洞扫描 | 已完成 | 2026-12-23 | 1917/1917（新增 24） | 95/95（新增 2） | [m4b-t5-security-baseline.md](verification/m4b-t5-security-baseline.md)、`artifacts/verification/m4b-t5-security-baseline.json`、`artifacts/security/*` | 最后执行；CI `security_baseline` 纳入 `ci_success`；28 项目/102 包漏洞 0，`xunit 2.9.3` 弃用已登记处置；许可证策略通过；历史缺口未扩大 |
 
 ---
 

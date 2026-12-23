@@ -132,6 +132,31 @@ jobs:
             dotnet test "$project" --configuration Release --no-restore --logger "console;verbosity=normal"
           done
 
+  security_baseline:
+    name: Security baseline and dependency scans
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore ImagingFlowGateway.sln
+      - name: Scan vulnerabilities and deprecated packages
+        run: bash scripts/ci/check-vulnerabilities.sh
+      - name: Verify dependency license list
+        run: bash scripts/ci/generate-licenses.sh --check
+      - name: Upload security baseline reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-baseline-results
+          path: artifacts/security
+          if-no-files-found: warn
+
   ci_success:
     name: CI success
     if: always()
@@ -140,6 +165,7 @@ jobs:
       - unit_tests
       - integration_tests
       - auxiliary_tests
+      - security_baseline
     runs-on: ubuntu-latest
     steps:
       - name: Verify all required jobs succeeded
@@ -158,6 +184,10 @@ jobs:
           fi
           if [[ "${{ needs.auxiliary_tests.result }}" != "success" ]]; then
             echo "auxiliary_tests failed: ${{ needs.auxiliary_tests.result }}"
+            exit 1
+          fi
+          if [[ "${{ needs.security_baseline.result }}" != "success" ]]; then
+            echo "security_baseline failed: ${{ needs.security_baseline.result }}"
             exit 1
           fi
           echo "All CI jobs passed."

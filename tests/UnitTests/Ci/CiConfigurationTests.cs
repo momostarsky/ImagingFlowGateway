@@ -53,7 +53,23 @@ public sealed class CiConfigurationTests
         Assert.Contains("- unit_tests", workflow, StringComparison.Ordinal);
         Assert.Contains("- integration_tests", workflow, StringComparison.Ordinal);
         Assert.Contains("- auxiliary_tests", workflow, StringComparison.Ordinal);
+        Assert.Contains("- security_baseline", workflow, StringComparison.Ordinal);
         Assert.Contains("All CI jobs passed.", workflow, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CiWorkflow_ShouldRunSecurityBaselineScanJobWithArtifacts()
+    {
+        var workflow = ReadRepositoryFile(".github", "workflows", "ci.yml");
+
+        Assert.Contains("security_baseline:", workflow, StringComparison.Ordinal);
+        Assert.Contains("Security baseline and dependency scans", workflow, StringComparison.Ordinal);
+        Assert.Contains("scripts/ci/check-vulnerabilities.sh", workflow, StringComparison.Ordinal);
+        Assert.Contains("scripts/ci/generate-licenses.sh --check", workflow, StringComparison.Ordinal);
+        Assert.Contains("security-baseline-results", workflow, StringComparison.Ordinal);
+        Assert.Contains("artifacts/security", workflow, StringComparison.Ordinal);
+        Assert.Contains("needs.security_baseline.result", workflow, StringComparison.Ordinal);
+        Assert.Contains("if-no-files-found: warn", workflow, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -112,5 +128,11 @@ public sealed class CiConfigurationTests
         Assert.Contains("≥ 80%", documentation, StringComparison.Ordinal);
         Assert.Contains("≥ 90%", documentation, StringComparison.Ordinal);
         Assert.Contains("scripts/ci/check-coverage.sh", documentation, StringComparison.Ordinal);
+        Assert.Contains("security_baseline", documentation, StringComparison.Ordinal);
+        Assert.Contains("scripts/ci/check-vulnerabilities.sh", documentation, StringComparison.Ordinal);
+        Assert.Contains("scripts/ci/generate-licenses.sh", documentation, StringComparison.Ordinal);
+        Assert.Contains("security-risks.md", documentation, StringComparison.Ordinal);
+        Assert.Contains("security-checklist.md", documentation, StringComparison.Ordinal);
+        Assert.Contains("dependency-licenses.md", documentation, StringComparison.Ordinal);
     }
 }
