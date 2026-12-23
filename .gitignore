@@ -286,6 +286,8 @@ Generated_Code/
 # because we have git ;-)
 _UpgradeReport_Files/
 Backup*/
+!src/ImagingFlow.Gateway.Modules/Backup/
+!tests/UnitTests/Backup/
 UpgradeLog*.XML
 UpgradeLog*.htm
 ServiceFabricBackup/

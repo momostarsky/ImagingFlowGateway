@@ -11,6 +11,7 @@ public sealed class GatewayModuleCatalogTests
     [
         "Api",
         "Auth",
+        "Backup",
         "Delivery",
         "Diagnostics",
         "Dicom",

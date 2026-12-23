@@ -450,6 +450,129 @@ public sealed class GatewayHostConfigurationTests
             () => GatewayHostConfiguration.BindObservabilityOptions(null!));
     }
 
+    [Fact]
+    public void BindStorageOptions_UsesDefaults_WhenSectionMissing()
+    {
+        var options = GatewayHostConfiguration.BindStorageOptions(BuildConfiguration());
+
+        Assert.Equal(10, options.MonitorIntervalSeconds);
+        Assert.Equal(20, options.WarningFreePercent);
+        Assert.Equal(10, options.CriticalFreePercent);
+        Assert.Equal(268_435_456, options.EmergencyReserveBytes);
+        Assert.Equal(16_777_216, options.InitialReservationBytes);
+        Assert.Equal(16_777_216, options.ReservationIncrementBytes);
+        Assert.Equal(4_194_304, options.ReceiveGuardChunkBytes);
+        Assert.Equal(90, options.RetentionDays);
+    }
+
+    [Fact]
+    public void BindStorageOptions_BindsConfiguredValues()
+    {
+        var configuration = BuildConfiguration(
+            ("Storage:MonitorIntervalSeconds", "15"),
+            ("Storage:WarningFreePercent", "25"),
+            ("Storage:CriticalFreePercent", "15"),
+            ("Storage:MinimumFreeSpaceBytes", "1048576"),
+            ("Storage:EmergencyReserveBytes", "2097152"),
+            ("Storage:RecoveryHysteresisPercent", "5"),
+            ("Storage:RecoveryBufferBytes", "4096"),
+            ("Storage:InitialReservationBytes", "1048576"),
+            ("Storage:ReservationIncrementBytes", "1048576"),
+            ("Storage:ReceiveGuardChunkBytes", "262144"),
+            ("Storage:RetentionDays", "30"),
+            ("Storage:CleanupEnabled", "true"),
+            ("Storage:AllowCleanupWithoutArchive", "true"));
+
+        var options = GatewayHostConfiguration.BindStorageOptions(configuration);
+
+        Assert.Equal(15, options.MonitorIntervalSeconds);
+        Assert.Equal(25, options.WarningFreePercent);
+        Assert.Equal(15, options.CriticalFreePercent);
+        Assert.Equal(1_048_576, options.MinimumFreeSpaceBytes);
+        Assert.Equal(2_097_152, options.EmergencyReserveBytes);
+        Assert.Equal(5, options.RecoveryHysteresisPercent);
+        Assert.Equal(4096, options.RecoveryBufferBytes);
+        Assert.Equal(1_048_576, options.InitialReservationBytes);
+        Assert.Equal(1_048_576, options.ReservationIncrementBytes);
+        Assert.Equal(262_144, options.ReceiveGuardChunkBytes);
+        Assert.Equal(30, options.RetentionDays);
+        Assert.True(options.CleanupEnabled);
+        Assert.True(options.AllowCleanupWithoutArchive);
+    }
+
+    [Fact]
+    public void BindStorageOptions_Throws_WhenConfigurationInvalid()
+    {
+        var configuration = BuildConfiguration(
+            ("Storage:MonitorIntervalSeconds", "0"),
+            ("Storage:WarningFreePercent", "10"),
+            ("Storage:CriticalFreePercent", "20"));
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => GatewayHostConfiguration.BindStorageOptions(configuration));
+
+        Assert.Contains("Storage:MonitorIntervalSeconds", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("Storage:WarningFreePercent", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BindStorageOptions_ThrowsForNullConfiguration()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => GatewayHostConfiguration.BindStorageOptions(null!));
+    }
+
+    [Fact]
+    public void BindBackupOptions_UsesDefaults_WhenSectionMissing()
+    {
+        var options = GatewayHostConfiguration.BindBackupOptions(BuildConfiguration());
+
+        Assert.Equal("./backups", options.BackupRootPath);
+        Assert.Equal("pg_dump", options.PgDumpExecutablePath);
+        Assert.Equal("pg_restore", options.PgRestoreExecutablePath);
+        Assert.Equal(600, options.ProcessTimeoutSeconds);
+    }
+
+    [Fact]
+    public void BindBackupOptions_BindsConfiguredValues()
+    {
+        var configuration = BuildConfiguration(
+            ("Backup:BackupRootPath", "/var/backups/imagingflow"),
+            ("Backup:PgDumpExecutablePath", "/usr/bin/pg_dump"),
+            ("Backup:PgRestoreExecutablePath", "/usr/bin/pg_restore"),
+            ("Backup:ProcessTimeoutSeconds", "120"));
+
+        var options = GatewayHostConfiguration.BindBackupOptions(configuration);
+
+        Assert.Equal("/var/backups/imagingflow", options.BackupRootPath);
+        Assert.Equal("/usr/bin/pg_dump", options.PgDumpExecutablePath);
+        Assert.Equal("/usr/bin/pg_restore", options.PgRestoreExecutablePath);
+        Assert.Equal(120, options.ProcessTimeoutSeconds);
+    }
+
+    [Fact]
+    public void BindBackupOptions_Throws_WhenConfigurationInvalid()
+    {
+        var configuration = BuildConfiguration(
+            ("Backup:BackupRootPath", " "),
+            ("Backup:PgDumpExecutablePath", string.Empty),
+            ("Backup:ProcessTimeoutSeconds", "0"));
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => GatewayHostConfiguration.BindBackupOptions(configuration));
+
+        Assert.Contains("Backup:BackupRootPath", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("Backup:PgDumpExecutablePath", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("Backup:ProcessTimeoutSeconds", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BindBackupOptions_ThrowsForNullConfiguration()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => GatewayHostConfiguration.BindBackupOptions(null!));
+    }
+
     private static IConfiguration BuildConfiguration(params (string Key, string Value)[] values)
     {
         var pairs = values.Select(pair => new KeyValuePair<string, string?>(pair.Key, pair.Value));

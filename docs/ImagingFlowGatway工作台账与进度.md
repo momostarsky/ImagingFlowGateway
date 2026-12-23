@@ -3,7 +3,7 @@
 **依据文档：** [ImagingFlowGatway技术方案.md](./ImagingFlowGatway技术方案.md)（V2.2）  
 **台账版本：** V1.0（基线）  
 **基线日期：** 2026-12-19  
-**当前状态：** 技术方案 V2.2 已完成；本机开发环境已就绪（.NET 10.0.405、Docker 29.10.2、Compose v5.8.1、DCMTK 3.6.6、dotnet-ef 10.0.16）；M0 已完成（7/7）；M1 已完成（6/6）；M2 已完成（7/7）；M3 已完成（6/6；2026-12-22 在 Docker 29.10.2 环境执行 `bash scripts/test/m3-e2e.sh`，端到端与可靠性用例 26/26 通过并生成 `artifacts/verification/m3-e2e-results.json`）；M4 进行中（M4-T1 认证授权与审计、M4-T2 管理 API/OpenAPI 与统一错误响应、M4-T3 管理界面（Razor Pages + HTMX + Alpine.js + 预编译 Tailwind CSS + zh-CN/en/es i18n）、M4-T4 指标/健康检查/告警已完成；M4-T4 Release 构建零警告、格式检查通过、单元测试 1610/1610、集成测试 81/81（Observability 新增 12）、`m3-e2e.sh` 26/26 回归通过、覆盖率总体 91.6%/87.9%、`Observability` 81.8% 行通过、历史缺口未扩大）；源码开发完成度 30/31（M0 7/7 + M1 6/6 + M2 7/7 + M3 6/6 + M4 4/5）；下一任务 M4-T5
+**当前状态：** 技术方案 V2.2 已完成；本机开发环境已就绪（.NET 10.0.405、Docker 29.10.2、Compose v5.8.1、DCMTK 3.6.6、dotnet-ef 10.0.16）；M0 已完成（7/7）；M1 已完成（6/6）；M2 已完成（7/7）；M3 已完成（6/6；2026-12-22 在 Docker 29.10.2 环境执行 `bash scripts/test/m3-e2e.sh`，端到端与可靠性用例 26/26 通过并生成 `artifacts/verification/m3-e2e-results.json`）；M4 已完成（M4-T1 认证授权与审计、M4-T2 管理 API/OpenAPI 与统一错误响应、M4-T3 管理界面（Razor Pages + HTMX + Alpine.js + 预编译 Tailwind CSS + zh-CN/en/es i18n）、M4-T4 指标/健康检查/告警、M4-T5 配置导入导出/备份恢复与 systemd 部署；M4-T5 Release 构建零警告、格式检查通过、单元测试 1670/1670、集成测试 83/83（Backup 新增 2）、`m3-e2e.sh` 26/26 回归通过、Compose 空卷演练通过、覆盖率总体 91.1%/87.0%、`Backup` 84.6% 行通过、历史缺口未扩大）；源码开发完成度 31/31（M0 7/7 + M1 6/6 + M2 7/7 + M3 6/6 + M4 5/5）；下一任务 M4B-T1
 **适用范围：** 开发、测试、代码审查、里程碑验收与客户试用跟踪
 
 ---
@@ -18,14 +18,14 @@
 | M1 DICOM 通信 | 0.1 | 已完成 | 100% | 6 | 6 | M0；已安装 DCMTK | 进入 M2（可靠接收与存储容量保护） |
 | M2 可靠接收与存储容量保护 | 0.2 | 已完成 | 100% | 7 | 7 | M1 | 进入 M3-T1（多进程/DCMTK 集成用例已随全量集成 62/62 通过） |
 | M3 持久化队列与路由转发 | 0.3 | 已完成 | 100% | 6 | 6 | M2 | 进入 M4-T1（m3-e2e 26/26 与全量集成 62/62 已通过） |
-| M4 管理运维与可观测性 | 0.4 | 进行中 | 80% | 5 | 4 | M3 | M4-T1~T4 已完成；下一任务 M4-T5 |
+| M4 管理运维与可观测性 | 0.4 | 已完成 | 100% | 5 | 5 | M3 | 进入 M4B（安全增强、TLS、授权边界与诊断包） |
 | M4B 安全增强、TLS、授权边界与诊断包 | 0.4 | 未开始 | 0% | 5 | 0 | M4 | TLS/mTLS、License 边界、脱敏诊断包 |
 | M5 存储生命周期与远程归档（V1.1） | 1.1 | 未开始 | 0% | 7 | 0 | M2、M3、M4、M4B；远端存储测试环境 | StorageSyncWorker 与远端校验 |
 | M6 匿名化与科研数据筛选导出 | 0.5 | 未开始 | 0% | 9 | 0 | M2、M3、M4、M4B | 规则表、脱敏流水线与 Fail-Closed 校验器 |
 | M7 客户试用 | 0.9 | 未开始 | 0% | 4 | 0 | M0–M6 可运行版本 | 兼容性矩阵与故障演练 |
 | M8 V1.0 发布 | 1.0 | 未开始 | 0% | 3 | 0 | M7 缺陷修复与发布准入验收 | 发布候选冻结与最终审查 |
 
-**当前总体进度：** 方案基线 100%；源码与测试 30/31（M0 7/7 + M1 6/6 + M2 7/7 + M3 6/6 + M4 4/5，4/10 里程碑完成）；当前处于 **M4 进行中阶段**（M4-T1~M4-T4 已完成，下一任务 M4-T5；全量单元测试 1610/1610、集成测试 81/81 通过，`m3-e2e.sh` 26/26 回归通过）。  
+**当前总体进度：** 方案基线 100%；源码与测试 31/31（M0 7/7 + M1 6/6 + M2 7/7 + M3 6/6 + M4 5/5，5/10 里程碑完成）；当前处于 **M4 已完成、下一里程碑 M4B 待开始阶段**（全量单元测试 1670/1670、集成测试 83/83 通过，`m3-e2e.sh` 26/26 回归通过）。  
 **开发顺序：** M0 → M1 → M2 → M3 → M4 → M4B → M5 → M6 → M7 → M8。  
 **版本说明：** M5 的功能归属 V1.1，但按技术方案顺序在 M6 前建设；V1.0 发布验收不包含远程归档完整功能，但包含 M2 本地保留策略基础与 M6 科研导出。  
 **计划基线（2026-12-22 依赖审计修订）：** M2–M8 任务计划已同步修订并回写本台账：M6-T4 拆分 T4a（映射加密存储，先于 T3）/T4b（授权/重标识边界，后于 T3）；M6-T6 为独立校验器且含烧录纯规则、M6-T7 仅做放行授权与审计、M6-T5 在 T6/T7 之后编排；M4B 的 SEC-005 验收按“当时已存在能力”关闭，Verified-before-Cleanup 与脱敏 Fail-Closed 在 M5-T5/M6-T6 追加 License 失效回归、M8 汇总；启动扫描归 M2、保留判定归 M2-T7（M5 只执行）；`cleanup_job` 统一使用 `mode`；告警使用独立 `alert_event`；M2-T4 提供卷无关预留抽象；M4-T4 增加 DICOM 监听心跳；合规边界文档唯一来源 M6-T9 → M7-T4 → M8-T2。任务状态与完成度不变。
@@ -243,7 +243,7 @@
 
 **目标版本：** 0.4  
 **前置依赖：** M3  
-**状态：** 进行中（M4-T1~M4-T4 已完成；下一任务 M4-T5）
+**状态：** 已完成（M4-T1~M4-T5 全部完成；下一任务 M4B-T1）
 
 | 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
 |---|---|---|---|---|---|
@@ -251,7 +251,7 @@
 | M4-T2 | 节点、路由、对象、任务、存储 API 完整化（在 M2/M3 既有路由映射上扩展，禁止重复 `MapGet`）；OpenAPI 文档与统一错误响应 | 完整管理 API；OpenAPI 文档；错误响应规范 | API 契约测试通过；输入校验与错误码一致；UI/API 数据一致 | API 参数校验、错误码映射、分页/过滤/查询转换单测 | 已完成（[验证记录](./verification/m4-t2-api.md)） |
 | M4-T3 | Admin UI（Razor Pages + HTMX + Alpine.js + Tailwind CSS，Cookie 认证，无 npm 构建链）：Dashboard、Nodes、Routing、Transfers、Objects、Storage & Archive、Logs & Audit、Settings（建立 `Pages/Storage/*` 父页面与导航；归档/清理子页面由 M5-T7 扩展）；界面国际化（中文/英文/西班牙语，默认跟随浏览器语言并可切换持久化） | `Admin.UI` 页面（`_Layout.cshtml`、Razor Pages、HTMX/Alpine.js 静态资源、预编译 Tailwind CSS）；i18n 资源文件（zh-CN/en/es） | UI 与数据库状态一致；关键路径可操作；`dotnet build` 零警告；三种语言切换与文案完整性检查通过 | Razor PageModel/ViewModel 逻辑、i18n 资源键完整性与语言切换逻辑单测 | 已完成（[验证记录](./verification/m4-t3-admin-ui.md)） |
 | M4-T4 | 指标（队列、成功率、延迟、磁盘容量与趋势、预留）、健康检查与告警（独立 `alert_event`；存储 Critical 只读消费 M2 `storage_protection_event`，不重复写入）；DICOM 监听状态由 WorkerHost 心跳写入 `system_setting`（`worker.dicom_listener`）；结构化日志完善 | `Observability` 模块；健康检查/指标端点；`alert_event` 告警事件；监听心跳服务 | 指标可查询且与任务/磁盘数据一致；健康检查反映 DB/Spool/监听心跳状态（超时/非 listening 降级）；告警触发验证且无重复写入 | 指标计算器、健康状态聚合、监听心跳超时/非 listening 降级、标签/基数限制、告警去重、日志关联单测 | 已完成（T4-1~T4-9 全部完成；验证记录见 [m4-t4-observability.md](./verification/m4-t4-observability.md)，结构化证据 `artifacts/verification/m4-t4-observability.json`） |
-| M4-T5 | 配置导入导出；备份恢复（配置、数据库与关键元数据；预留密钥排除规则清单，`deident_mapping` 密钥与映射排除说明在 M6-T4b 补充回归）；Linux systemd 原生部署与升级/回滚/备份恢复文档 | `Backup.Restore` 模块；systemd 单元；部署/运维/备份恢复文档 | OPS-001/002；干净环境安装、备份、恢复到干净环境验证；升级迁移成功 | 配置导入导出校验、备份清单/校验、恢复前置检查、版本兼容判定单测 | 未开始 |
+| M4-T5 | 配置导入导出；备份恢复（配置、数据库与关键元数据；预留密钥排除规则清单，`deident_mapping` 密钥与映射排除说明在 M6-T4b 补充回归）；Linux systemd 原生部署与升级/回滚/备份恢复文档 | `Backup.Restore` 模块；systemd 单元；部署/运维/备份恢复文档 | OPS-001/002；干净环境安装、备份、恢复到干净环境验证；升级迁移成功 | 配置导入导出校验、备份清单/校验、恢复前置检查、版本兼容判定单测 | 已完成（T5-1~T5-8 全部完成；验证记录见 [m4-t5-backup-deploy.md](./verification/m4-t5-backup-deploy.md)，结构化证据 `artifacts/verification/m4-t5-backup-deploy.json`） |
 
 **里程碑交付物：** `Management.Api`、`Auth`、`Admin.UI`、`Observability`、`Backup.Restore`；OpenAPI；管理界面（Razor Pages 页面、HTMX/Alpine.js 静态资源、预编译 Tailwind CSS、i18n 资源文件）；SEC-001~003、OPS-001~002 测试报告；Linux 原生部署包、systemd 单元与升级/回滚/备份恢复文档。  
 **里程碑验收：** 认证授权与审计正确；UI/DB 一致；干净机器完成部署、备份与恢复演练；无高危安全问题。  
@@ -422,5 +422,6 @@
 
 | 2026-12-22 | M4-T3 管理界面（Razor Pages + HTMX + Alpine.js + 预编译 Tailwind CSS + zh-CN/en/es i18n） | 未开始 → 已完成 | `ApiHost/Pages/_Layout.cshtml`、`_ViewImports.cshtml`、`Index.cshtml`（Dashboard）、`Nodes/*`、`Routes/*`、`Transfers/*`、`Objects/*`、`Storage/*`、`Logs/*`、`Settings/*`、`Shared/_LanguageSwitcher.cshtml`、`Shared/_StorageStatusBar.cshtml`、`AdminPageModel.cs`、`Language.cshtml(.cs)`、`Logout.cshtml.cs`、`Localization/RequestCultureProvider.cs`、`ApiHost/Resources/SharedResources*.resx`、`ApiHost/wwwroot/css/tailwind.css`（Tailwind 3.4.17 预编译）、`wwwroot/js/htmx.min.js`、`alpine.min.js`、`admin.js`、`tests/UnitTests/Ui/*`（`AdminPageModelTests`、`LocalizationResourceTests`、`LanguageModelTests`）、`tests/IntegrationTests/Ui/AdminUiIntegrationTests.cs`、`tools/ImagingFlow.Gateway.CoverageGate/CoverageModels.cs`、`docs/ci.md`、`docs/verification/m4-t3-admin-ui.md`、`artifacts/verification/m4-t3-admin-ui.json`、`artifacts/verification/m4-t3-browser-check.json` | Release 构建零警告、`dotnet format --verify-no-changes` 通过、单元测试 1544/1544 通过（新增 24：PageModel 逻辑/权限/HTMX/语言返回地址、三语资源键与占位符完整性、语言 Cookie 持久化）、全量集成测试 69/69 通过（新增 2：8 页渲染与本地静态资源/HTMX 局部视图/语言切换/RBAC 403 与控件隐藏、CSRF 400/输出转义/节点/路由/StoragePolicy/令牌创吊销/Transfer 操作与数据库一致/登出审计）、`m3-e2e` 精确过滤 26/26 回归通过（重建 `m3-e2e-results.json`）、Chrome 159 Headless CDP 浏览器自动化通过并产出 6 张截图、覆盖率总体行 92.5%/分支 89.1%，`Api` 95.5%/96.6%、`Auth` 98.7%/93.5%、`Core` 98.4%/95.5%、`Dicom` 96.7%/93.8%、`Jobs` 99.4%/93.0%、`Routing` 97.4%/95.4% 通过，`Lifecycle` 分支 78.6%、`Persistence` 83.7%/80.9%、`Storage` 88.8%/77.2% 为历史缺口未扩大，`ApiHost/` 加入覆盖率门禁排除（由 UI 单测/集成/浏览器自动化覆盖）；SEC-001 回归、SEC-002/003 通过；下一任务 M4-T4 |
 | 2026-12-23 | M4-T4 指标、健康检查与告警完成 | 进行中 → 已完成 | `Observability` 指标契约与 `GatewayMetrics`/`MetricsCollector`、`MetricsCollectionService`、健康检查 `DatabaseHealthCheck`/`SpoolHealthCheck`/`DicomListenerHealthCheck` 与 `/health/live`、`/health/ready`、`DicomListenerHeartbeatService`、`alert_event` 持久化与 `AlertEvaluator`/`AlertEvaluationService`、`GET /api/v1/metrics`、`GET /api/v1/alerts`、`ALERT_TRIGGERED` 审计、`docs/operations.md`、`docs/logging-and-error-codes.md`、`docs/api-changelog.md`、`.env.example`、`docs/verification/m4-t4-observability.md`、`artifacts/verification/m4-t4-observability.json` | Release 构建 0 警告、`dotnet format --verify-no-changes` 通过、单元测试 1610/1610 通过（T4-1~T4-6 新增 66）、集成测试 81/81 通过（Observability 新增 12：API 5、持久化 4、心跳 3）、`m3-e2e` 26/26 回归通过、`RepositoryDocumentationTests` 72/72 通过；覆盖率总体行 91.6%/分支 87.9%，`Observability` 行 81.8% 通过；历史缺口仅 `Persistence`（84.7%/82.6%）、`Lifecycle` 分支（81.3%）、`Storage`（88.8%/77.2%）且未扩大（`Persistence`/`Lifecycle` 分支较基线提升）；T4-1~T4-9 全部完成并中文提交（未打 tag、未 force push）；下一任务 M4-T5 |
+| 2026-12-23 | M4-T5 配置导入导出、备份恢复与 systemd 部署完成 | 未开始 → 已完成 | `Backup` 模块（`ConfigExportService`/`ConfigImportService`、`BackupService`/`RestoreService`、`BackupManifest`/`BackupFileHasher`、`BackupProcessRunner`）、`Core/Configuration/BackupOptions.cs`/`BackupOptionsValidator.cs`、`Core/Contracts/Backup*Contracts.cs`、`Persistence/BackupDatabaseProbe.cs`、`Api/BackupApiModels.cs`、`ApiHost/Program.cs`（`POST /api/v1/backup`、`POST /api/v1/restore`、`GET /api/v1/config/export`、`POST /api/v1/config/import`、`--migrate`）、`deployment/systemd/*.service`、`scripts/ops/{backup,restore,upgrade,rollback}.sh`、`deployment/docker/Dockerfile`、`docker-compose.yml`（一次性 `migrate` 服务）、`.env.example`、`docs/deployment.md`、`docs/troubleshooting.md`、`docs/operations.md`、`docs/logging-and-error-codes.md`、`docs/api-changelog.md`、`tests/UnitTests/Backup/*`、`tests/UnitTests/Persistence/BackupDatabaseProbeTests.cs`、`tests/IntegrationTests/Api/BackupApiIntegrationTests.cs`、`docs/verification/m4-t5-backup-deploy.md`、`artifacts/verification/m4-t5-backup-deploy.json` | Release 构建 0 警告、`dotnet format --verify-no-changes` 通过、单元测试 1670/1670 通过（新增 60）、集成测试 83/83 通过（Backup 新增 2、契约 2）、`m3-e2e` 26/26 回归通过、Compose 空卷演练 `verify-docker.sh` 通过（`migrate` 机制空卷迁移后 API/Worker healthy）；覆盖率总体行 91.1%/分支 87.0%，`Backup` 84.6% 行与 `Infrastructure` 100% 通过，历史缺口（`Persistence` 85.0%/83.2%、`Lifecycle` 分支 81.3%、`Storage` 88.8%/77.2%）未扩大；OPS-001/002 通过；T5-1~T5-8 全部完成并中文提交（未打 tag、未 force push）；下一任务 M4B-T1 |
 
 **后续更新模板：** 每次完成任务后在本表追加记录，并在 1.1 看板中更新完成度；里程碑完成时必须同步更新状态、Git tag、测试报告与验收证据链接。

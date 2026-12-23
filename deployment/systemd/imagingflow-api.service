@@ -1,0 +1,32 @@
+[Unit]
+Description=ImagingFlow Gateway API
+Documentation=https://github.com/imagingflow/gateway
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=imagingflow
+Group=imagingflow
+WorkingDirectory=/opt/imagingflow/current/api
+EnvironmentFile=/etc/imagingflow/imagingflow.env
+ExecStart=/usr/bin/dotnet /opt/imagingflow/current/api/ImagingFlow.Gateway.ApiHost.dll
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/var/lib/imagingflow /var/backups/imagingflow
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

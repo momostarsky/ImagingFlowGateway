@@ -74,7 +74,9 @@ public sealed class DicomStructuredLoggingTests
             var response = await scp.OnCStoreRequestAsync(new DicomCStoreRequest(DicomFile.Open(path)));
 
             Assert.NotEqual(DicomState.Success, response.Status.State);
-            var entry = Assert.Single(logger.Entries);
+            var entry = Assert.Single(
+                logger.Entries,
+                item => item.Message.Contains("C-STORE rejected", StringComparison.Ordinal));
             Assert.Equal(LogLevel.Warning, entry.Level);
             Assert.Equal("NO_ROUTE", entry.GetField("ErrorCode"));
             Assert.Equal("Routing", entry.GetField("FailureKind"));

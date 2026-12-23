@@ -19,6 +19,22 @@ services:
       retries: 12
       start_period: 5s
 
+  migrate:
+    build:
+      context: .
+      dockerfile: deployment/docker/Dockerfile
+      target: api
+      args:
+        DOTNET_SDK_IMAGE: "${DOTNET_SDK_IMAGE:-mcr.microsoft.com/dotnet/sdk:10.0}"
+        DOTNET_ASPNET_IMAGE: "${DOTNET_ASPNET_IMAGE:-mcr.microsoft.com/dotnet/aspnet:10.0}"
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      Database__ConnectionString: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-imagingflow_gateway};Username=${POSTGRES_USER:-imagingflow};Password=${POSTGRES_PASSWORD}"
+    command: ["--migrate"]
+
   api:
     build:
       context: .
@@ -31,6 +47,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
       Gateway__InstanceName: "${GATEWAY_INSTANCE_NAME:-ImagingFlow Gateway}"
       Gateway__EnvironmentName: "${GATEWAY_ENVIRONMENT_NAME:-Development}"
@@ -42,10 +60,15 @@ services:
       Storage__MinimumFreeSpaceBytes: "${STORAGE_MINIMUM_FREE_SPACE_BYTES:-0}"
       Storage__EmergencyReserveBytes: "${STORAGE_EMERGENCY_RESERVE_BYTES:-268435456}"
       Storage__InitialReservationBytes: "${STORAGE_INITIAL_RESERVATION_BYTES:-16777216}"
+      Backup__BackupRootPath: "${BACKUP_ROOT_PATH:-/var/backups/imagingflow}"
+      Backup__PgDumpExecutablePath: "${BACKUP_PG_DUMP_PATH:-pg_dump}"
+      Backup__PgRestoreExecutablePath: "${BACKUP_PG_RESTORE_PATH:-pg_restore}"
+      Backup__ProcessTimeoutSeconds: "${BACKUP_PROCESS_TIMEOUT_SECONDS:-600}"
     ports:
       - "${GATEWAY_API_PORT:-5080}:5080"
     volumes:
       - gateway-data:/var/lib/imagingflow
+      - backup-data:/var/backups/imagingflow
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/5080 && printf 'GET /health/live HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"ok\"' <&3"]
       interval: 10s
@@ -65,6 +88,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
       Gateway__InstanceName: "${GATEWAY_INSTANCE_NAME:-ImagingFlow Gateway}"
       Gateway__EnvironmentName: "${GATEWAY_ENVIRONMENT_NAME:-Development}"
@@ -87,3 +112,4 @@ services:
 volumes:
   postgres-data:
   gateway-data:
+  backup-data:

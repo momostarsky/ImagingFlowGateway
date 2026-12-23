@@ -3,6 +3,7 @@ using ImagingFlow.Gateway.Api;
 using ImagingFlow.Gateway.ApiHost;
 using ImagingFlow.Gateway.ApiHost.Pages;
 using ImagingFlow.Gateway.Auth;
+using ImagingFlow.Gateway.Backup;
 using ImagingFlow.Gateway.Core.Configuration;
 using ImagingFlow.Gateway.Core.Contracts;
 using ImagingFlow.Gateway.Core.Domain;
@@ -24,6 +25,19 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
+if (Array.IndexOf(args, "--migrate") >= 0)
+{
+    var migrationBuilder = WebApplication.CreateBuilder(args);
+    var migrationDatabaseOptions =
+        GatewayHostConfiguration.BindDatabaseOptions(migrationBuilder.Configuration);
+    var migrationDbContextOptions = new DbContextOptionsBuilder<GatewayDbContext>()
+        .UseGatewayPostgres(migrationDatabaseOptions.ConnectionString)
+        .Options;
+    await using var migrationContext = new GatewayDbContext(migrationDbContextOptions);
+    await migrationContext.Database.MigrateAsync();
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 var descriptor = GatewayHostConfiguration.CreateHostDescriptor(GatewayHostRole.Api, builder.Configuration);
@@ -32,6 +46,7 @@ var storageOptions = GatewayHostConfiguration.BindStorageOptions(builder.Configu
 var dicomOptions = GatewayHostConfiguration.BindDicomOptions(builder.Configuration);
 var authOptions = GatewayHostConfiguration.BindAuthOptions(builder.Configuration);
 var observabilityOptions = GatewayHostConfiguration.BindObservabilityOptions(builder.Configuration);
+var backupOptions = GatewayHostConfiguration.BindBackupOptions(builder.Configuration);
 if (descriptor.ListenUrl is not null)
 {
     builder.WebHost.UseUrls(descriptor.ListenUrl.ToString());
@@ -44,6 +59,7 @@ builder.Services.AddSingleton(dicomOptions);
 builder.Services.AddSingleton(storageOptions);
 builder.Services.AddSingleton(authOptions);
 builder.Services.AddSingleton(observabilityOptions);
+builder.Services.AddSingleton(backupOptions);
 
 builder.Services.AddDbContextFactory<GatewayDbContext>(
     options => options.UseGatewayPostgres(databaseOptions.ConnectionString));
@@ -57,6 +73,11 @@ builder.Services.AddSingleton<IStorageProtectionEventWriter, StorageProtectionEv
 builder.Services.AddSingleton<IAuditEventWriter, AuditEventWriter>();
 builder.Services.AddSingleton<ISystemSettingStore, SystemSettingStore>();
 builder.Services.AddSingleton<IAlertEventStore, AlertStore>();
+builder.Services.AddSingleton<ConfigExportService>();
+builder.Services.AddSingleton<IBackupProcessRunner, BackupProcessRunner>();
+builder.Services.AddSingleton<IBackupDatabaseProbe, BackupDatabaseProbe>();
+builder.Services.AddSingleton<BackupService>();
+builder.Services.AddSingleton<RestoreService>();
 builder.Services.AddSingleton<IDatabaseHealthProbe, DatabaseHealthProbe>();
 builder.Services.AddSingleton<ObservabilityMetricsStore>();
 builder.Services.AddSingleton<IObservabilityMetricsDataSource>(services => services.GetRequiredService<ObservabilityMetricsStore>());
@@ -1001,7 +1022,116 @@ app.MapGet(AlertApiContract.Path, async (
     return Results.Ok(response);
 }).RequireAuthorization(GatewayPolicies.Reader);
 
+app.MapPost(BackupApiContract.BackupPath, async (
+    BackupService backupService,
+    CancellationToken cancellationToken) =>
+{
+    var result = await backupService.CreateBackupAsync(cancellationToken);
+    if (!result.IsSuccess || result.Backup is null)
+    {
+        return ToBackupFailureResult(result.ErrorCode, result.ErrorMessage);
+    }
+
+    var backup = result.Backup;
+    var response = new BackupApiResponse(
+        backup.BackupId,
+        backup.BackupPath,
+        backup.Manifest.CreatedAt,
+        backup.Manifest.ApplicationVersion,
+        backup.Manifest.MigrationVersion,
+        backup.Manifest.Files
+            .Select(file => new BackupFileApiResponse(file.FileName, file.Sha256, file.SizeBytes))
+            .ToArray(),
+        backup.Manifest.ExcludedItems.ToArray());
+    return Results.Ok(response);
+}).RequireAuthorization(GatewayPolicies.Admin);
+
+app.MapPost(BackupApiContract.RestorePath, async (
+    RestoreApiRequest request,
+    RestoreService restoreService,
+    CancellationToken cancellationToken) =>
+{
+    if (string.IsNullOrWhiteSpace(request.BackupPath))
+    {
+        return Results.BadRequest(ApiResults.Error(
+            BackupApiErrorCodes.ValidationFailed,
+            "Restore request is invalid.",
+            ["backupPath must not be empty."]));
+    }
+
+    var result = await restoreService.RestoreAsync(
+        new RestoreRequest(request.BackupPath, request.Force),
+        cancellationToken);
+    if (!result.IsSuccess || result.Report is null)
+    {
+        return ToRestoreFailureResult(result.ErrorCode, result.ErrorMessage);
+    }
+
+    var report = result.Report;
+    return Results.Ok(new RestoreApiResponse(
+        report.BackupPath,
+        report.BackupId,
+        report.BackupMigrationVersion,
+        report.TargetMigrationBefore,
+        report.Force,
+        report.MissingFiles,
+        report.ExtraFiles,
+        report.ChecksumMismatches));
+}).RequireAuthorization(GatewayPolicies.Admin);
+
+app.MapGet(BackupApiContract.ConfigExportPath, (
+    ConfigExportService exportService) =>
+    Results.Ok(exportService.Export())).RequireAuthorization(GatewayPolicies.Admin);
+
+app.MapPost(BackupApiContract.ConfigImportPath, async (
+    HttpRequest request,
+    CancellationToken cancellationToken) =>
+{
+    using var reader = new StreamReader(request.Body);
+    var json = await reader.ReadToEndAsync(cancellationToken);
+    var validation = ConfigImportService.Validate(json);
+    if (!validation.IsValid)
+    {
+        return Results.BadRequest(ApiResults.Error(
+            BackupApiErrorCodes.ConfigInvalid,
+            "Configuration import payload is invalid.",
+            validation.Errors));
+    }
+
+    return Results.Ok(new ConfigImportApiResponse(true, [], validation.Snapshot));
+}).RequireAuthorization(GatewayPolicies.Admin);
+
+
 app.Run();
+
+static IResult ToBackupFailureResult(string? errorCode, string? errorMessage)
+{
+    var code = errorCode ?? BackupErrorCodes.BackupFailed;
+    var message = errorMessage ?? "Backup operation failed.";
+    return code == BackupErrorCodes.BackupTimeout
+        ? Results.Json(ApiResults.Error(code, message), statusCode: StatusCodes.Status504GatewayTimeout)
+        : Results.Json(ApiResults.Error(code, message), statusCode: StatusCodes.Status500InternalServerError);
+}
+
+static IResult ToRestoreFailureResult(string? errorCode, string? errorMessage)
+{
+    var code = errorCode ?? BackupErrorCodes.RestoreFailed;
+    var message = errorMessage ?? "Restore operation failed.";
+    var body = ApiResults.Error(code, message);
+    return code switch
+    {
+        BackupErrorCodes.RestoreBackupNotFound => Results.NotFound(body),
+        BackupErrorCodes.RestoreManifestInvalid or BackupErrorCodes.RestoreIntegrityFailed =>
+            Results.BadRequest(body),
+        BackupErrorCodes.RestoreTargetNotEmpty
+            or BackupErrorCodes.RestoreMigrationIncompatible
+            or BackupErrorCodes.RestoreSpoolNotWritable => Results.Conflict(body),
+        BackupErrorCodes.RestoreTimeout => Results.Json(
+            body,
+            statusCode: StatusCodes.Status504GatewayTimeout),
+        _ => Results.Json(body, statusCode: StatusCodes.Status500InternalServerError),
+    };
+}
 
 static IResult ToJobOperationHttpResult(TransferJobOperationResult result) => result.Outcome switch
 {

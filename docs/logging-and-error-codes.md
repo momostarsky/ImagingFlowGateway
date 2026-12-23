@@ -84,6 +84,11 @@
 | `AlertEvaluator` | Warning | `Alert evaluation step {Step} failed; evaluation continues on the next tick.` / `Alert triggered AlertType={AlertType} Severity={Severity} Message={Message}` |
 | `AlertEvaluationService` | Warning | `Alert evaluation loop failed; retrying on the next tick.` |
 | `DicomListenerHeartbeatService` | Warning | `Failed to persist DICOM listener heartbeat {SettingKey}: {Reason}` / `Failed to persist DICOM listener heartbeat {SettingKey}.` |
+| `BackupService` | Information | 事件 4102：`备份完成：{BackupId}，迁移版本 {MigrationVersion}，备份目录 {BackupPath}` |
+| `BackupService` | Warning | 事件 4104：`清理未完成备份目录失败：{BackupPath}` |
+| `BackupService` | Error | 事件 4100：`启动 pg_dump 失败：{BackupId}`；4101：`pg_dump 失败：{BackupId}，退出码 {ExitCode}，错误：{StandardError}`；4103：`创建备份失败：{BackupId}` |
+| `RestoreService` | Information | 事件 4113：`恢复完成：{BackupPath}，缺失 {MissingCount}，多余 {ExtraCount}，校验不符 {MismatchCount}` |
+| `RestoreService` | Error | 事件 4110：`恢复前检查目标数据库失败`；4111：`pg_restore 失败：{BackupPath}，退出码 {ExitCode}，错误：{StandardError}`；4112：`启动 pg_restore 失败`；4114：`恢复后读取对象索引失败` |
 
 ## 2. 错误码规范
 
@@ -323,6 +328,12 @@ C-ECHO 超时复用 `Dicom:DeliveryRequestTimeoutSeconds`（连接、Association
 - 健康检查端点：`GET /health/live` 恒 200（`{ status: "ok", service }`）；`GET /health/ready` 聚合 `database`/`spool`/`dicom_listener`，有 `Unhealthy` 返回 503 与 `status="unhealthy"`，仅存在 `Degraded` 返回 200 与 `status="degraded"`，全部 `Healthy` 返回 200 与 `status="ready"`；各检查项错误码与超时见 [operations.md](./operations.md) 第 3 节。
 - OpenAPI 文档：`GET /openapi/v1.json` 匿名可访问（OpenAPI `3.1.1`，由 `Microsoft.AspNetCore.OpenApi` 10.0.16 生成），覆盖全部 `/api/v1` 路径（含 M4-T4 新增的指标与告警端点）；契约测试校验文档可生成且包含全部端点。
 - M4-T4 新增/补充 API 错误码：`METRICS_UNAVAILABLE`（503，指标采集失败）、`QUERY_INVALID`（400，指标 `format` 非法与告警分页/排序非法，复用 M4-T2 既有错误码）。
+- M4-T5 端点与错误码（均要求 `Admin` 策略，非 `admin` 角色 401/403 并写 `auth.authorization.denied` 审计）：
+  - `POST /api/v1/backup`：失败 `BACKUP_FAILED` / `BACKUP_PROCESS_FAILED`（500）、`BACKUP_TIMEOUT`（504）。
+  - `POST /api/v1/restore`：请求体 `{ backupPath, force }`，缺少/空 `backupPath` 返回 400 `VALIDATION_FAILED`；恢复错误映射：`RESTORE_BACKUP_NOT_FOUND`（404）；`RESTORE_MANIFEST_INVALID`、`RESTORE_INTEGRITY_FAILED`（400）；`RESTORE_TARGET_NOT_EMPTY`、`RESTORE_MIGRATION_INCOMPATIBLE`、`RESTORE_SPOOL_NOT_WRITABLE`（409）；`RESTORE_TIMEOUT`（504）；`RESTORE_PROCESS_FAILED`、`RESTORE_FAILED`、`RESTORE_VERIFICATION_FAILED`（500）。
+  - `GET /api/v1/config/export`：返回脱敏配置快照，不含秘密。
+  - `POST /api/v1/config/import`：结构/Schema/取值校验失败返回 400 `CONFIG_INVALID`（`details` 列出错误）；成功仅返回归一化快照，不热更新运行配置。
+  - 上述端点不新增审计动作；备份/恢复进程日志不记录连接密码或完整连接串。
 
 ### 2.4 DICOM 状态码映射
 
@@ -427,5 +438,6 @@ Association 协商阶段（`DicomAssociationNegotiator`）：
 - `Invalid Storage configuration: Storage:WarningFreePercent must be greater than CriticalFreePercent.` 等。
 - `Invalid Delivery configuration: Delivery:LeaseRenewSeconds must be less than Delivery:LeaseDurationSeconds.` 等。
 - `Invalid Observability configuration: Observability:<Field> must be ... .` 等。
+- `Invalid Backup configuration: Backup:<Field> must be ... .`（`BackupRootPath`/`PgDumpExecutablePath`/`PgRestoreExecutablePath` 非空，`ProcessTimeoutSeconds` > 0）。
 
 校验项：`Gateway:InstanceName`/`EnvironmentName`/`DataRootPath` 非空；`Database:ConnectionString` 非空；`Dicom:ListenIpAddress` 非空、`ListenPort` 1–65535、`AeTitle` 非空且 ≤16 字符、`MaxObjectSizeBytes`/`MaxClientsAllowed`/`MaxConcurrentStores`/`DeliveryPollIntervalSeconds`/`DeliveryMaxAttempts`/`DeliveryRequestTimeoutSeconds` > 0；`Dicom:Compatibility` 非空、启用宽容解析时 `AllowedCallingAeTitles` 至少包含一个非空且 ≤16 字符的 AE Title、`AllowedTransferSyntaxUids` 中每个 UID 合法；`Storage:MonitorIntervalSeconds` > 0、`WarningFreePercent`/`CriticalFreePercent` ∈ (0,100] 且 `Warning > Critical`、`RecoveryHysteresisPercent` ≥ 0 且 `Critical + 滞回 < 100`、`MinimumFreeSpaceBytes`/`EmergencyReserveBytes`/`RecoveryBufferBytes` ≥ 0、`InitialReservationBytes`/`ReservationIncrementBytes`/`ReceiveGuardChunkBytes` > 0、`RetentionDays` ≥ 1；`Delivery:WorkerCount` ∈ [1,16]、`LeaseDurationSeconds` > 0、`LeaseRenewSeconds` > 0 且小于 `LeaseDurationSeconds`、`BaseRetryDelaySeconds` > 0、`MaxRetryDelaySeconds` > 0 且不小于 `BaseRetryDelaySeconds`、`RetryJitterRatio` ∈ [0,1)；`Observability:MetricsRefreshIntervalSeconds`/`AlertEvaluationIntervalSeconds`/`DeadLetterGrowthThreshold`/`DeadLetterGrowthWindowMinutes`/`DicomListenerHeartbeatIntervalSeconds`/`DicomListenerHeartbeatTimeoutSeconds`/`HealthCheckTimeoutSeconds` > 0、`AlertCooldownSeconds` ≥ 0（`MetricsEndpointEnabled` 为布尔）。调度器另校验 `PollInterval` > 0（取自 `Dicom:DeliveryPollIntervalSeconds`）。可观测性配置默认值与运维说明见 [operations.md](./operations.md) 第 1 节。

@@ -33,7 +33,8 @@ public sealed class DicomProtocolAcceptanceTests
     [Fact]
     public async Task Dicom002_ValidObject_IsStoredAndIngested()
     {
-        var ingestion = new FakeIngestionService();
+        var capturedPath = Path.Combine(Path.GetTempPath(), $"ifgw-accept-captured-{Guid.NewGuid():N}.dcm");
+        var ingestion = new FakeIngestionService(request => File.Copy(request.TempFilePath, capturedPath));
         await using var server = await InProcessScp.StartAsync(ingestion);
         var sourcePath = CreateSyntheticFile("dicom-002");
         try
@@ -46,9 +47,9 @@ public sealed class DicomProtocolAcceptanceTests
             Assert.True(result.ExitCode == 0, $"storescu failed with exit code {result.ExitCode}. Output: {result.Output}");
             Assert.Equal(1, ingestion.CallCount);
             var request = Assert.Single(ingestion.Requests);
-            Assert.True(File.Exists(request.TempFilePath), $"Expected received temp file '{request.TempFilePath}' to exist.");
-            Assert.Equal(ProcessHelpers.ComputeSha256(request.TempFilePath), request.Sha256);
-            Assert.Equal(new FileInfo(request.TempFilePath).Length, request.SizeBytes);
+            Assert.True(File.Exists(capturedPath), $"Expected received temp file '{request.TempFilePath}' to be captured.");
+            Assert.Equal(ProcessHelpers.ComputeSha256(capturedPath), request.Sha256);
+            Assert.Equal(new FileInfo(capturedPath).Length, request.SizeBytes);
             Assert.Equal(
                 SyntheticDicomFixtureGenerator.CreateUids("dicom-002").Instance,
                 request.Metadata.SopInstanceUid);
@@ -56,6 +57,7 @@ public sealed class DicomProtocolAcceptanceTests
         finally
         {
             File.Delete(sourcePath);
+            File.Delete(capturedPath);
         }
     }
 
@@ -238,7 +240,7 @@ public sealed class DicomProtocolAcceptanceTests
         return path;
     }
 
-    private sealed class FakeIngestionService : ICStoreIngestionService
+    private sealed class FakeIngestionService(Action<CStoreIngestionRequest>? onIngest = null) : ICStoreIngestionService
     {
         public int CallCount => Requests.Count;
 
@@ -246,6 +248,7 @@ public sealed class DicomProtocolAcceptanceTests
 
         public Task<CStoreIngestionResult> IngestAsync(CStoreIngestionRequest request, CancellationToken cancellationToken)
         {
+            onIngest?.Invoke(request);
             Requests.Add(request);
             return Task.FromResult(CStoreIngestionResult.Succeeded(Guid.NewGuid(), 1));
         }

@@ -262,3 +262,61 @@ curl -s -i http://127.0.0.1:5080/health/ready
 curl -s -H "X-Api-Key: <reader-or-admin-key>" http://127.0.0.1:5080/api/v1/metrics | head -n 30
 curl -s -H "X-Api-Key: <reader-or-admin-key>" "http://127.0.0.1:5080/api/v1/alerts?page=1&pageSize=20&sort=triggeredAt:desc"
 ```
+
+## 8. 备份恢复、配置导入导出与运维脚本（M4-T5）
+
+部署方式、systemd 单元说明与升级/回滚顺序见 [deployment.md](./deployment.md)；故障排查见 [troubleshooting.md](./troubleshooting.md)。
+
+### 8.1 备份
+
+- 端点：`POST /api/v1/backup`（策略 `Admin`，需 `admin` 角色凭证）。
+- 目录：`<Backup:BackupRootPath>/<yyyymmddTHHmmssZ>-<shortguid>/`（默认根目录 `./backups`；systemd 为 `/var/backups/imagingflow`；Compose 为卷 `backup-data`）。
+- 文件：`database.dump`（`pg_dump --format=custom --no-owner --no-privileges --no-password --exclude-table-data=public.deident_mapping`）、`config.json`（脱敏配置快照）、`manifest.json`（格式 `imagingflow.backup.v1`、清单版本 1、Schema 版本 1、`createdAt`、`applicationVersion`、`migrationVersion`、文件 `fileName`/`sha256`/`sizeBytes`、`excludedItems`）。
+- 排除项：`dataprotection_key_ring`（DataProtection 密钥环不在备份内）、`deident_mapping_data`（`public.deident_mapping` 仅保留结构、不导出数据）。
+- 失败清理：`pg_dump` 启动/执行失败或超时会清理未完成的备份目录；进程超时由 `Backup:ProcessTimeoutSeconds`（默认 600 秒）控制。
+- 日志事件：4100 启动失败（Error）、4101 执行失败（Error）、4102 完成（Information）、4103 创建失败（Error）、4104 清理残留失败（Warning）；不记录连接密码或完整连接串。
+
+### 8.2 恢复
+
+- 端点：`POST /api/v1/restore`，请求体 `{ "backupPath": "<目录>", "force": false }`；策略 `Admin`。
+- 前置检查顺序：
+  1. 路径存在；
+  2. 严格解析 `manifest.json` 并校验清单结构、格式/版本、固定文件名、文件条目哈希/大小与排除项声明；
+  3. 校验 `database.dump`/`config.json` 存在、大小与 SHA-256；
+  4. 读取目标库状态（是否为空、当前迁移版本）；
+  5. 目标库非空且 `force=false` 拒绝（`RESTORE_TARGET_NOT_EMPTY`）；
+  6. 目标迁移版本高于备份 `migrationVersion` 时拒绝，即使 `force=true`（`RESTORE_MIGRATION_INCOMPATIBLE`）；
+  7. `<Gateway:DataRootPath>/spool` 存在且写入探针成功（失败 `RESTORE_SPOOL_NOT_WRITABLE`）；
+  8. 执行 `pg_restore --clean --if-exists --no-owner --no-privileges --exit-on-error --dbname <db> <dump>`。
+- `pg_dump`/`pg_restore` 连接参数仅通过 `PGHOST/PGPORT/PGDATABASE/PGUSER/PGPASSWORD/PGCONNECT_TIMEOUT` 等环境变量传递，不出现在命令行参数与日志中。
+- 恢复后一致性报告：读取 `DicomObjects` 索引对照 `<DataRoot>/spool/objects` 文件，返回 `missingFiles`、`extraFiles`、`checksumMismatches`；**不静默删除任何 Spool 文件**，差异需运维人工核对。
+- 日志事件：4110 前置检查读取目标库失败（Error）、4111 `pg_restore` 失败（Error）、4112 启动失败（Error）、4113 恢复完成及差异计数（Information）、4114 恢复后读取对象索引失败（Error）。
+- 错误码与 HTTP 映射：`RESTORE_BACKUP_NOT_FOUND` 404；`RESTORE_MANIFEST_INVALID`、`RESTORE_INTEGRITY_FAILED` 400；`RESTORE_TARGET_NOT_EMPTY`、`RESTORE_MIGRATION_INCOMPATIBLE`、`RESTORE_SPOOL_NOT_WRITABLE` 409；`RESTORE_TIMEOUT` 504；`RESTORE_PROCESS_FAILED`、`RESTORE_FAILED`、`RESTORE_VERIFICATION_FAILED` 500。
+
+### 8.3 配置导入导出
+
+- `GET /api/v1/config/export`（Admin）：导出脱敏快照（`schemaVersion`、`apiListenUrl`、各配置节白名单字段、`environmentVariables` 存在性标记），不包含密码、连接串凭据或密钥。
+- `POST /api/v1/config/import`（Admin）：请求体为配置快照 JSON；严格校验 JSON 结构、`schemaVersion`、`apiListenUrl`、各配置节取值范围与环境变量标记。失败返回 HTTP 400 `CONFIG_INVALID`、`details` 为错误列表；成功返回 `{ valid: true, errors: [], snapshot }`。
+- 导入**仅校验与归一化**，不做运行期热更新；应用变更需更新配置并重启服务。
+
+### 8.4 运维脚本
+
+| 脚本 | 说明 |
+|---|---|
+| `scripts/ops/backup.sh` | 调用 `POST /api/v1/backup`，要求 `IMAGINGFLOW_ADMIN_API_KEY`；`IMAGINGFLOW_API_URL` 默认 `http://127.0.0.1:5080` |
+| `scripts/ops/restore.sh <backupPath> [--force]` | 调用 `POST /api/v1/restore` |
+| `scripts/ops/upgrade.sh [--skip-backup]` | 升级前备份并记录响应、停服、执行迁移、启动并轮询 `/health/ready`；失败提示回滚 |
+| `scripts/ops/rollback.sh <backupPath> [--release-dir <dir>]` | 读取备份迁移版本，停服回退迁移，恢复备份（`--force`），可选切换发布链接并重启服务 |
+
+升级/回滚脚本通过按行读取 env 文件键获取配置（不 `source` 执行文件），支持 `IMAGINGFLOW_ENV_FILE`、`IMAGINGFLOW_API_SERVICE`、`IMAGINGFLOW_WORKER_SERVICE`、`IMAGINGFLOW_MIGRATIONS_CMD`/`IMAGINGFLOW_ROLLBACK_MIGRATIONS_CMD` 等覆盖变量；完整变量表见 [deployment.md](./deployment.md)。
+
+### 8.5 `Backup` 配置项
+
+| 配置键 | 默认值 | 校验规则 | 说明 |
+|---|---|---|---|
+| `Backup:BackupRootPath` | `./backups` | 非空 | 备份根目录 |
+| `Backup:PgDumpExecutablePath` | `pg_dump` | 非空 | `pg_dump` 可执行文件 |
+| `Backup:PgRestoreExecutablePath` | `pg_restore` | 非空 | `pg_restore` 可执行文件 |
+| `Backup:ProcessTimeoutSeconds` | `600` | > 0 | `pg_dump`/`pg_restore` 超时（秒） |
+
+`Backup` 配置校验失败抛出 `InvalidOperationException("Invalid Backup configuration: ...")` 并终止启动。

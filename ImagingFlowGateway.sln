@@ -113,6 +113,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Auth", "Auth", "{4ACA7F29-7
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ImagingFlow.Gateway.Auth", "src\ImagingFlow.Gateway.Modules\Auth\ImagingFlow.Gateway.Auth.csproj", "{6271861C-9DED-46EE-8294-7D596EB69910}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ImagingFlow.Gateway.Backup", "src\ImagingFlow.Gateway.Modules\Backup\ImagingFlow.Gateway.Backup.csproj", "{2D10897D-49CC-43AB-B64C-181818AB1A35}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -447,6 +449,18 @@ Global
 		{6271861C-9DED-46EE-8294-7D596EB69910}.Release|x64.Build.0 = Release|Any CPU
 		{6271861C-9DED-46EE-8294-7D596EB69910}.Release|x86.ActiveCfg = Release|Any CPU
 		{6271861C-9DED-46EE-8294-7D596EB69910}.Release|x86.Build.0 = Release|Any CPU
+		{2D10897D-49CC-43AB-B64C-181818AB1A35}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2D10897D-49CC-43AB-B64C-181818AB1A35}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2D10897D-49CC-43AB-B64C-181818AB1A35}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{2D10897D-49CC-43AB-B64C-181818AB1A35}.Debug|x64.Build.0 = Debug|Any CPU
+		{2D10897D-49CC-43AB-B64C-181818AB1A35}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{2D10897D-49CC-43AB-B64C-181818AB1A35}.Debug|x86.Build.0 = Debug|Any CPU
+		{2D10897D-49CC-43AB-B64C-181818AB1A35}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2D10897D-49CC-43AB-B64C-181818AB1A35}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2D10897D-49CC-43AB-B64C-181818AB1A35}.Release|x64.ActiveCfg = Release|Any CPU
+		{2D10897D-49CC-43AB-B64C-181818AB1A35}.Release|x64.Build.0 = Release|Any CPU
+		{2D10897D-49CC-43AB-B64C-181818AB1A35}.Release|x86.ActiveCfg = Release|Any CPU
+		{2D10897D-49CC-43AB-B64C-181818AB1A35}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -504,5 +518,6 @@ Global
 		{4F365A3F-6C8F-45E2-9984-FAB51CF71D39} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 		{4ACA7F29-790B-9BAC-A71D-88614623BA41} = {39EE597B-B6C1-C815-4266-767D018619B9}
 		{6271861C-9DED-46EE-8294-7D596EB69910} = {4ACA7F29-790B-9BAC-A71D-88614623BA41}
+		{2D10897D-49CC-43AB-B64C-181818AB1A35} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

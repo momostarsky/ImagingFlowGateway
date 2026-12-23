@@ -8,6 +8,7 @@
     <ProjectReference Include="../ImagingFlow.Gateway.Modules/Core/ImagingFlow.Gateway.Core.csproj" />
     <ProjectReference Include="../ImagingFlow.Gateway.Modules/Infrastructure/ImagingFlow.Gateway.Infrastructure.csproj" />
     <ProjectReference Include="../ImagingFlow.Gateway.Modules/Auth/ImagingFlow.Gateway.Auth.csproj" />
+    <ProjectReference Include="../ImagingFlow.Gateway.Modules/Backup/ImagingFlow.Gateway.Backup.csproj" />
     <ProjectReference Include="../ImagingFlow.Gateway.Modules/Api/ImagingFlow.Gateway.Api.csproj" />
     <ProjectReference Include="../ImagingFlow.Gateway.Modules/Dicom/ImagingFlow.Gateway.Dicom.csproj" />
     <ProjectReference Include="../ImagingFlow.Gateway.Modules/Nodes/ImagingFlow.Gateway.Nodes.csproj" />

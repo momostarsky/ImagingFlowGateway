@@ -111,6 +111,23 @@ public static class GatewayHostConfiguration
         return options;
     }
 
+    public static BackupOptions BindBackupOptions(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var options = new BackupOptions();
+        configuration.GetSection(BackupOptions.SectionName).Bind(options);
+
+        var errors = BackupOptionsValidator.Validate(options);
+        if (errors.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Invalid Backup configuration: {string.Join(" ", errors)}");
+        }
+
+        return options;
+    }
+
     public static DeliveryOptions BindDeliveryOptions(IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);

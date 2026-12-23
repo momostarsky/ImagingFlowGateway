@@ -2,6 +2,31 @@
 
 本文档记录 ImagingFlow Gateway HTTP 管理 API（版本前缀 `/api/v1`）的契约变更、破坏性变更与迁移说明。破坏性变更必须在合并前登记于此，并与 `docs/logging-and-error-codes.md` 的错误码/错误响应规范保持同步。
 
+## 0.6.0-dev（M4-T5，2026-12-23）
+
+### 新增
+
+- **`POST /api/v1/backup`**：创建备份目录（`database.dump`/`config.json`/`manifest.json`），授权策略 `Admin`（未认证 401，非 `admin` 403 并写 `auth.authorization.denied` 审计）。
+  - 响应：`{ backupId, backupPath, createdAt, applicationVersion, migrationVersion, files: [{ fileName, sha256, sizeBytes }], excludedItems }`。
+  - 排除项声明固定包含 `dataprotection_key_ring` 与 `deident_mapping_data`；`public.deident_mapping` 仅保留表结构不导出数据。
+  - 错误：`BACKUP_FAILED`、`BACKUP_PROCESS_FAILED`（500）；`BACKUP_TIMEOUT`（504）。
+- **`POST /api/v1/restore`**：从备份目录恢复，授权策略 `Admin`。
+  - 请求体：`{ "backupPath": "<目录>", "force": false }`；缺少或空 `backupPath` 返回 400 `VALIDATION_FAILED`。
+  - 响应：`{ backupPath, backupId, backupMigrationVersion, targetMigrationBefore, force, missingFiles, extraFiles, checksumMismatches }`；一致性报告对照 `DicomObjects` 索引与 `<DataRoot>/spool/objects`，不静默删除任何文件。
+  - 前置检查：清单/Hash 校验 → 目标库空或 `force` → 目标迁移版本不得高于备份版本（`force` 也拒绝）→ Spool 可写 → `pg_restore --clean --if-exists --no-owner --no-privileges --exit-on-error`。
+  - 错误：`RESTORE_BACKUP_NOT_FOUND`（404）；`RESTORE_MANIFEST_INVALID`、`RESTORE_INTEGRITY_FAILED`（400）；`RESTORE_TARGET_NOT_EMPTY`、`RESTORE_MIGRATION_INCOMPATIBLE`、`RESTORE_SPOOL_NOT_WRITABLE`（409）；`RESTORE_TIMEOUT`（504）；`RESTORE_PROCESS_FAILED`、`RESTORE_FAILED`、`RESTORE_VERIFICATION_FAILED`（500）。
+- **`GET /api/v1/config/export`**：导出脱敏配置快照（含 `schemaVersion`、`apiListenUrl`、各配置节白名单字段与 `environmentVariables` 存在性标记），不包含密码、连接串凭据或密钥；授权策略 `Admin`。
+- **`POST /api/v1/config/import`**：请求体为配置快照 JSON；严格校验失败返回 400 `CONFIG_INVALID` 且 `details` 列出错误；成功返回 `{ valid: true, errors: [], snapshot }`。仅校验与归一化，不热更新运行期配置；授权策略 `Admin`。
+- **`Backup` 配置节**：`BackupRootPath`（默认 `./backups`）、`PgDumpExecutablePath`（默认 `pg_dump`）、`PgRestoreExecutablePath`（默认 `pg_restore`）、`ProcessTimeoutSeconds`（默认 `600`，> 0），启动校验失败抛出 `InvalidOperationException("Invalid Backup configuration: ...")`。
+- **部署与运维**：新增 `docs/deployment.md`、`docs/troubleshooting.md`、systemd 单元 `deployment/systemd/imagingflow-{api,worker}.service` 与 `scripts/ops/{backup,restore,upgrade,rollback}.sh`；API Docker 镜像安装 `postgresql-client` 并挂载 `backup-data` 卷。
+
+### 兼容性说明
+
+- 均为非破坏性新增：既有端点路径、认证方式、错误响应体结构 `{ code, message, details }` 与角色策略名称保持不变。
+- OpenAPI 文档 `GET /openapi/v1.json` 自动覆盖新增的 4 个 `/api/v1` 路径。
+- 备份/恢复进程连接凭据仅通过 `PG*` 环境变量传递，不进入命令行参数或日志；配置导出/备份不包含 DataProtection 密钥环与脱敏映射数据。
+- 升级/回滚脚本依赖 `dotnet-ef`（或通过 `IMAGINGFLOW_MIGRATIONS_CMD`/`IMAGINGFLOW_ROLLBACK_MIGRATIONS_CMD` 覆盖）与已发布程序集，操作顺序见 `docs/deployment.md`。
+
 ## 0.5.0-dev（M4-T4，2026-12-22）
 
 ### 新增

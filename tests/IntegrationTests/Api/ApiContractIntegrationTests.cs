@@ -206,6 +206,10 @@ public sealed class ApiContractIntegrationTests(PostgresContainerFixture fixture
                 "/api/v1/audit-events",
                 "/api/v1/metrics",
                 "/api/v1/alerts",
+                "/api/v1/backup",
+                "/api/v1/restore",
+                "/api/v1/config/export",
+                "/api/v1/config/import",
             ];
             foreach (var expectedPath in expectedPaths)
             {

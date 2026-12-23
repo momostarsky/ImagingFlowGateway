@@ -1,0 +1,141 @@
+# 部署手册
+
+本文档面向部署与运维人员，说明 ImagingFlow Gateway 的 systemd 部署、Docker Compose 部署、升级与回滚顺序、备份恢复接口与配置导入导出。运维脚本位于 `scripts/ops/`，systemd 单元位于 `deployment/systemd/`。备份/恢复的业务语义与错误码见 [operations.md](./operations.md)、[logging-and-error-codes.md](./logging-and-error-codes.md)，排障见 [troubleshooting.md](./troubleshooting.md)。
+
+## 1. 部署前提
+
+- 运行时：.NET 10 ASP.NET Runtime（`dotnet` 位于 `/usr/bin/dotnet`）。
+- 数据库：PostgreSQL 16，启用所需迁移 `GatewayDbContext`。
+- 备份/恢复：系统需提供 `pg_dump`、`pg_restore`，并在 API 服务账号 `PATH` 中可执行（或通过 `Backup:PgDumpExecutablePath`、`Backup:PgRestoreExecutablePath` 指定绝对路径）。Docker API 镜像已内置 `postgresql-client`。
+- 升级/回滚：除运行时外还需 `dotnet-ef`（10.0.x）与已发布的 `Persistence`/`ApiHost` 程序集；也可用 `IMAGINGFLOW_MIGRATIONS_CMD` 覆盖迁移命令。升级/回滚脚本不依赖 `source` 环境文件，只按键读取，要求 env 文件中存在 `Api__ListenUrl`、`Database__ConnectionString`（或外部提供 `GATEWAY_DB_CONNECTION`）与 `IMAGINGFLOW_ADMIN_API_KEY`。
+- 目录布局（systemd）：
+  - 发布目录 `/opt/imagingflow/releases/<版本>/`，当前链接 `/opt/imagingflow/current`（`api/` 与 `worker/` 子目录）。
+  - 数据根 `/var/lib/imagingflow`（Spool：`<DataRoot>/spool`；DataProtection 密钥环位于 `<DataRoot>/dataprotection`，由 `Auth:KeyRingRelativePath` 决定）。
+  - 备份根 `/var/backups/imagingflow`。
+  - 环境文件 `/etc/imagingflow/imagingflow.env`（权限 `0600`，属主 `root:imagingflow` 或 `imagingflow:imagingflow`）。
+
+## 2. systemd 部署
+
+1. 创建系统用户：`useradd --system --home /var/lib/imagingflow --shell /usr/sbin/nologin imagingflow`。
+2. 创建目录并授权：
+
+   ```bash
+   install -d -o imagingflow -g imagingflow -m 0750 /var/lib/imagingflow /var/backups/imagingflow
+   install -d -o imagingflow -g imagingflow -m 0750 /var/backups/imagingflow/upgrade
+   install -d -o root -g imagingflow -m 0750 /etc/imagingflow
+   ```
+
+3. 发布程序到 `/opt/imagingflow/releases/<版本>/api` 与 `/opt/imagingflow/releases/<版本>/worker`，建立链接 `/opt/imagingflow/current`。
+4. 编写 `/etc/imagingflow/imagingflow.env`，至少包含：
+   - `Gateway__DataRootPath=/var/lib/imagingflow`
+   - `Api__ListenUrl=http://127.0.0.1:5080`（或实际监听地址）
+   - `Database__ConnectionString=Host=...;Port=5432;Database=...;Username=...;Password=...`
+   - `Backup__BackupRootPath=/var/backups/imagingflow`
+   - `Backup__PgDumpExecutablePath=/usr/bin/pg_dump`、`Backup__PgRestoreExecutablePath=/usr/bin/pg_restore`
+   - `Auth__BootstrapAdminUser`/`Auth__BootstrapAdminPasswordHash`（首次引导，完成后移除或改为安全值）
+   - `IMAGINGFLOW_ADMIN_API_KEY=<admin 角色 API Key>`（仅升级/回滚/ops 脚本使用）
+5. 安装单元并启动：
+
+   ```bash
+   cp deployment/systemd/imagingflow-api.service deployment/systemd/imagingflow-worker.service /etc/systemd/system/
+   systemctl daemon-reload
+   systemctl enable --now imagingflow-api.service imagingflow-worker.service
+   ```
+
+单元要点：
+
+| 项 | `imagingflow-api.service` | `imagingflow-worker.service` |
+|---|---|---|
+| 启动命令 | `/usr/bin/dotnet /opt/imagingflow/current/api/ImagingFlow.Gateway.ApiHost.dll` | `/usr/bin/dotnet /opt/imagingflow/current/worker/ImagingFlow.Gateway.WorkerHost.dll` |
+| 环境文件 | `/etc/imagingflow/imagingflow.env` | 同左 |
+| 可写路径 | `/var/lib/imagingflow /var/backups/imagingflow` | `/var/lib/imagingflow` |
+| 加固 | `NoNewPrivileges`、`ProtectSystem=strict`、`ProtectHome`、`PrivateTmp`、`PrivateDevices`、`ProtectKernel*`、`RestrictSUIDSGID`、`LockPersonality` | 同左 |
+| 重启 | `Restart=on-failure`、`RestartSec=5`、`TimeoutStopSec=30` | 同左 |
+
+> 注意：`ProtectSystem=strict` 使仅 `ReadWritePaths` 内路径可写；迁移时新增数据目录或副本路径必须同步加入 `ReadWritePaths`，否则备份/恢复会因路径不可写失败。Worker 只写 `/var/lib/imagingflow`，不授予备份目录权限。
+
+验证：
+
+```bash
+systemctl status imagingflow-api.service imagingflow-worker.service
+curl -fsS http://127.0.0.1:5080/health/live
+curl -fsS http://127.0.0.1:5080/health/ready
+```
+
+## 3. Docker Compose 部署
+
+1. `cp .env.example .env` 并设置 `POSTGRES_PASSWORD`、`BACKUP_*`、可观测性变量等；不要提交 `.env`。
+2. 构建并启动：`docker compose up -d --build`。Compose 包含一次性的 `migrate` 服务（与 API 共用镜像，命令 `--migrate`，按 `Database__ConnectionString` 执行 `Database.MigrateAsync()`）；`api` 与 `worker` 通过 `depends_on` 等待 `migrate` 成功退出（`service_completed_successfully`）后再启动，空卷环境无需手工先迁移。
+3. API 镜像基于 `mcr.microsoft.com/dotnet/aspnet:10.0`，安装 `postgresql-client`，以非 root 用户 `APP_UID` 运行，并创建 `/var/lib/imagingflow`、`/var/backups/imagingflow`。
+4. 卷：
+   - `postgres-data`：PostgreSQL 数据。
+   - `gateway-data`：挂载到 api/worker 的 `/var/lib/imagingflow`（Spool 与密钥环）。
+   - `backup-data`：挂载到 api 的 `/var/backups/imagingflow`（备份产物）。
+5. API 环境变量映射 `Backup__BackupRootPath`、`Backup__PgDumpExecutablePath`、`Backup__PgRestoreExecutablePath`、`Backup__ProcessTimeoutSeconds`；worker 不挂载备份卷。
+6. 健康检查：`postgres` 使用 `pg_isready`；`api` 探测 `/health/live`；`worker` 使用 `pgrep -f ImagingFlow.Gateway.WorkerHost.dll`；`migrate` 为一次性任务，预期状态 `Exited (0)`。
+7. 干净环境演练可在空卷上执行 `docker compose down -v && docker compose up -d --build`，随后通过 `/api/v1/backup` 与 `/api/v1/restore` 验证 OPS-001。也可直接运行 `./scripts/dev/verify-docker.sh` 校验 Compose 启动链路与健康检查。
+
+## 4. 升级（OPS-002）
+
+升级脚本 `scripts/ops/upgrade.sh` 的安全顺序：
+
+1. 校验配置并读取 `Api__ListenUrl`、`Database__ConnectionString`、`IMAGINGFLOW_ADMIN_API_KEY`；将监听地址中的 `0.0.0.0` 归一为 `127.0.0.1` 用于本地调用。
+2. 未指定 `--skip-backup` 时调用 `scripts/ops/backup.sh` 创建升级前备份，并把响应写入 `/var/backups/imagingflow/upgrade/pre-upgrade-<UTC 时间>.json`（权限 `0600`）。
+3. `systemctl stop` 停止 API 与 Worker，标记 `SERVICES_STOPPED`，由 `EXIT` trap 在失败时提示回滚。
+4. 校验连接串后执行迁移：默认 `dotnet ef database update --project <Persistence> --startup-project <ApiHost> --configuration Release --no-build`；可用 `IMAGINGFLOW_MIGRATIONS_CMD` 覆盖，脚本提供 `IMAGINGFLOW_DB_CONNECTION` 环境变量。
+5. 启动 API 与 Worker，轮询 `/health/ready`（最多 60 次、间隔 2 秒）。失败时服务保持停止并提示执行回滚。
+6. 发布目录切换（`current` 链接）应在脚本执行前由发布流程完成或按运维流程在停服窗口执行，确保旧程序集可用于回滚。
+
+选项与环境变量：
+
+| 变量 | 默认值 | 作用 |
+|---|---|---|
+| `IMAGINGFLOW_ENV_FILE` | `/etc/imagingflow/imagingflow.env` | 读取配置键 |
+| `IMAGINGFLOW_API_SERVICE` / `IMAGINGFLOW_WORKER_SERVICE` | `imagingflow-api.service` / `imagingflow-worker.service` | systemd 单元名 |
+| `IMAGINGFLOW_UPGRADE_BACKUP_DIR` | `/var/backups/imagingflow/upgrade` | 升级前备份响应记录目录 |
+| `IMAGINGFLOW_MIGRATIONS_CMD` | — | 覆盖迁移命令 |
+| `--skip-backup` | 关闭 | 跳过升级前备份（仅在已有备份时使用） |
+
+## 5. 回滚
+
+`scripts/ops/rollback.sh <backupPath> [--release-dir <上一个发布目录>]`：
+
+1. 读取备份 `manifest.json` 的 `migrationVersion` 作为目标迁移版本；缺失则拒绝。
+2. 停止 API 与 Worker。
+3. 回退数据库迁移到目标版本：默认 `dotnet ef database update "$TARGET_MIGRATION" --configuration Release --no-build`；可用 `IMAGINGFLOW_ROLLBACK_MIGRATIONS_CMD` 覆盖，脚本提供 `IMAGINGFLOW_DB_CONNECTION` 与 `IMAGINGFLOW_ROLLBACK_TARGET`。
+4. 启动 API 并等待 `/health/ready`。
+5. 调用 `scripts/ops/restore.sh <backupPath> --force` 强制恢复数据库备份（此时目标迁移版本等于备份版本，兼容检查通过）。
+6. 如指定 `--release-dir`，先停 API、更新 `/opt/imagingflow/current` 链接（`IMAGINGFLOW_RELEASE_LINK` 可覆盖），再启动 API 与 Worker 并等待就绪。
+
+> 回滚依赖旧版本程序集与可用的 `dotnet-ef`；若迁移回退或恢复失败，服务保持停止状态，需人工介入并保留日志与备份目录。`restore --force` 仅覆盖目标库，不删除或不匹配任何 Spool 文件，恢复响应中的 `missingFiles`/`extraFiles`/`checksumMismatches` 必须为运维人工核对项。
+
+## 6. 备份与恢复运维脚本
+
+| 脚本 | 用法 | 说明 |
+|---|---|---|
+| `scripts/ops/backup.sh` | `IMAGINGFLOW_ADMIN_API_KEY=<key> scripts/ops/backup.sh` | `POST /api/v1/backup`，输出 JSON 响应（含 `backupId`、`backupPath`） |
+| `scripts/ops/restore.sh` | `restore.sh <backupPath> [--force]` | `POST /api/v1/restore`，输出恢复报告 JSON |
+| `scripts/ops/upgrade.sh` | `upgrade.sh [--skip-backup]` | 升级前备份、停服、迁移、启动并等待就绪 |
+| `scripts/ops/rollback.sh` | `rollback.sh <backupPath> [--release-dir <dir>]` | 迁移回退、强制恢复与发布切换 |
+
+要求运行中的 API 与 `admin` 角色 API Key（`X-Api-Key`）。脚本仅在本机或受控运维跳板机执行；不要将 API Key 写入命令历史或日志。
+
+## 7. 配置导入导出
+
+- `GET /api/v1/config/export`（Admin）：返回脱敏配置快照 `GatewayConfigurationSnapshot`，仅包含允许导出的配置字段与环境变量存在性标记（`environmentVariables`），不包含密码、连接串凭据、密钥环、令牌或任何 secret。
+- `POST /api/v1/config/import`（Admin）：请求体为配置快照 JSON；严格校验 Schema 版本、`Api:ListenUrl`、各配置节范围与枚举、环境变量存在性标记。校验失败返回 `400 CONFIG_INVALID` 且 `details` 为错误列表；成功返回 `{ valid: true, errors: [], snapshot }` 归一化快照。
+- 导入仅执行校验与归一化，**不会**热更新运行中进程配置；应用变更需按新快照更新 env/appsettings 后重启服务。
+
+## 8. 备份布局与排除项
+
+备份目录 `<BackupRootPath>/<yyyymmddTHHmmssZ>-<shortguid>/` 包含：
+
+| 文件 | 内容 |
+|---|---|
+| `database.dump` | `pg_dump --format=custom --no-owner --no-privileges --no-password --exclude-table-data=public.deident_mapping` |
+| `config.json` | 脱敏配置快照（与配置导出同结构） |
+| `manifest.json` | 清单：格式 `imagingflow.backup.v1`、清单/Schema 版本、`createdAt`、`applicationVersion`、`migrationVersion`、文件名、每个文件的 SHA-256 与字节数、排除项列表 |
+
+排除项：`dataprotection_key_ring`（DataProtection 密钥环不在数据库备份内，也未随备份打包）、`deident_mapping_data`（`public.deident_mapping` 仅保留表结构，不导出数据）。`pg_dump`/`pg_restore` 连接凭据仅通过环境变量传递，不进入命令行参数或日志。
+
+恢复前置检查顺序：路径存在 → 严格解析清单 → 校验清单结构与固定文件名/排除项 → 校验文件存在、大小与 SHA-256 → 检查目标库状态 → 非空且未 `force` 拒绝 → 目标迁移版本高于备份版本拒绝（即使 `force`）→ Spool `<DataRoot>/spool` 存在且可写 → 执行 `pg_restore --clean --if-exists --no-owner --no-privileges --exit-on-error --dbname <db> <dump>` → 对照 `DicomObjects` 索引与 `<DataRoot>/spool/objects` 文件生成 `missingFiles`/`extraFiles`/`checksumMismatches` 报告，不静默删除任何文件。

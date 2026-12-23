@@ -12,6 +12,8 @@ COPY src/ImagingFlow.Gateway.WorkerHost/ImagingFlow.Gateway.WorkerHost.csproj sr
 COPY src/ImagingFlow.Gateway.Modules/Core/ImagingFlow.Gateway.Core.csproj src/ImagingFlow.Gateway.Modules/Core/
 COPY src/ImagingFlow.Gateway.Modules/Infrastructure/ImagingFlow.Gateway.Infrastructure.csproj src/ImagingFlow.Gateway.Modules/Infrastructure/
 COPY src/ImagingFlow.Gateway.Modules/Api/ImagingFlow.Gateway.Api.csproj src/ImagingFlow.Gateway.Modules/Api/
+COPY src/ImagingFlow.Gateway.Modules/Auth/ImagingFlow.Gateway.Auth.csproj src/ImagingFlow.Gateway.Modules/Auth/
+COPY src/ImagingFlow.Gateway.Modules/Backup/ImagingFlow.Gateway.Backup.csproj src/ImagingFlow.Gateway.Modules/Backup/
 COPY src/ImagingFlow.Gateway.Modules/Delivery/ImagingFlow.Gateway.Delivery.csproj src/ImagingFlow.Gateway.Modules/Delivery/
 COPY src/ImagingFlow.Gateway.Modules/Diagnostics/ImagingFlow.Gateway.Diagnostics.csproj src/ImagingFlow.Gateway.Modules/Diagnostics/
 COPY src/ImagingFlow.Gateway.Modules/Dicom/ImagingFlow.Gateway.Dicom.csproj src/ImagingFlow.Gateway.Modules/Dicom/
@@ -39,7 +41,11 @@ RUN dotnet publish src/ImagingFlow.Gateway.ApiHost/ImagingFlow.Gateway.ApiHost.c
 
 FROM ${DOTNET_ASPNET_IMAGE} AS api
 WORKDIR /app
-RUN mkdir -p /var/lib/imagingflow && chown -R "$APP_UID:$APP_UID" /var/lib/imagingflow
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /var/lib/imagingflow /var/backups/imagingflow \
+    && chown -R "$APP_UID:$APP_UID" /var/lib/imagingflow /var/backups/imagingflow
 COPY --from=build /app/api ./
 USER $APP_UID
 EXPOSE 5080
