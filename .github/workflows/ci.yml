@@ -71,7 +71,7 @@ jobs:
         run: bash scripts/ci/check-coverage.sh
       - name: Upload unit test and coverage artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: unit-test-results
           path: artifacts/coverage
@@ -107,7 +107,7 @@ jobs:
           --logger "console;verbosity=normal"
       - name: Upload integration test artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: integration-test-results
           path: artifacts/test-results
@@ -157,7 +157,7 @@ jobs:
         run: bash scripts/ci/generate-sbom.sh --version 1.0.0 --no-evidence
       - name: Upload security baseline reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: security-baseline-results
           path: |
