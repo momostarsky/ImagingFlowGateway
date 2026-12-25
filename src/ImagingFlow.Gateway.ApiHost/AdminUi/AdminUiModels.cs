@@ -86,6 +86,27 @@ public interface IAdminUiService
 
     Task<AdminStorageView> GetStorageAsync(StorageProtectionEventQuery query, CancellationToken cancellationToken);
 
+    Task<ArchiveJobQueryResult> QueryArchiveJobsAsync(ArchiveJobQuery query, CancellationToken cancellationToken);
+
+    Task<ArchiveCopyDetails?> GetArchiveCopyAsync(string sopInstanceUid, CancellationToken cancellationToken);
+
+    Task<ArchiveJobOperationResult> RetryArchiveJobAsync(
+        Guid jobId,
+        string actor,
+        CancellationToken cancellationToken);
+
+    Task<ArchiveRestoreResult> RestoreArchiveAsync(
+        string? studyInstanceUid,
+        string? seriesInstanceUid,
+        string actor,
+        CancellationToken cancellationToken);
+
+    Task<CleanupJobQueryResult> QueryCleanupJobsAsync(CleanupJobQuery query, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<CleanupRecordDetails>> ListCleanupRecordsAsync(
+        Guid cleanupJobId,
+        CancellationToken cancellationToken);
+
     Task<StoragePolicyUpdateResult> UpdateStoragePolicyAsync(
         StoragePolicySnapshot policy,
         bool confirmHighRisk,

@@ -318,4 +318,33 @@
   <data name="Common.Checksum" xml:space="preserve"><value>校验和</value></data>
   <data name="Status.Active" xml:space="preserve"><value>有效</value></data>
   <data name="Status.Revoked" xml:space="preserve"><value>已吊销</value></data>
-<data name="Common.Copy" xml:space="preserve"><value>复制</value></data><data name="Confirm.RevokeToken" xml:space="preserve"><value>确认吊销该 API 令牌吗？</value></data><data name="Common.Free" xml:space="preserve"><value>可用</value></data><data name="Common.LocalStorage" xml:space="preserve"><value>本地存储</value></data><data name="Common.JobCount" xml:space="preserve"><value>任务数</value></data><data name="Common.Paused" xml:space="preserve"><value>已暂停</value></data><data name="Common.StatusChanged" xml:space="preserve"><value>状态变更时间</value></data><data name="Page.Objects.SopClassUid" xml:space="preserve"><value>SOP Class UID</value></data><data name="Page.Storage.CleanupJobsTitle" xml:space="preserve"><value>清理任务</value></data><data name="Page.Storage.Free" xml:space="preserve"><value>可用空间</value></data><data name="Page.Storage.HighRiskConfirm" xml:space="preserve"><value>确认高风险</value></data><data name="Page.Storage.LastChecked" xml:space="preserve"><value>最近检查</value></data><data name="Page.Storage.MinFreeEmergency" xml:space="preserve"><value>最小可用空间 / 紧急预留</value></data><data name="Page.Storage.NoEvents" xml:space="preserve"><value>没有匹配的存储保护事件</value></data><data name="Page.Storage.PollingHint" xml:space="preserve"><value>每 30 秒自动刷新</value></data><data name="Page.Storage.Reserved" xml:space="preserve"><value>预留空间</value></data><data name="Page.Storage.SpoolUsed" xml:space="preserve"><value>暂存已用</value></data><data name="Page.Storage.StateChanged" xml:space="preserve"><value>状态变更时间</value></data><data name="Page.Storage.StateTransition" xml:space="preserve"><value>状态迁移</value></data><data name="Page.Storage.SyncWindow" xml:space="preserve"><value>同步窗口</value></data><data name="Page.Storage.WarningCritical" xml:space="preserve"><value>警告 / 严重阈值</value></data></root>
+<data name="Common.Copy" xml:space="preserve"><value>复制</value></data><data name="Confirm.RevokeToken" xml:space="preserve"><value>确认吊销该 API 令牌吗？</value></data><data name="Common.Free" xml:space="preserve"><value>可用</value></data><data name="Common.LocalStorage" xml:space="preserve"><value>本地存储</value></data><data name="Common.JobCount" xml:space="preserve"><value>任务数</value></data><data name="Common.Paused" xml:space="preserve"><value>已暂停</value></data><data name="Common.StatusChanged" xml:space="preserve"><value>状态变更时间</value></data><data name="Page.Objects.SopClassUid" xml:space="preserve"><value>SOP Class UID</value></data><data name="Page.Storage.CleanupJobsTitle" xml:space="preserve"><value>清理任务</value></data><data name="Page.Storage.Free" xml:space="preserve"><value>可用空间</value></data><data name="Page.Storage.HighRiskConfirm" xml:space="preserve"><value>确认高风险</value></data><data name="Page.Storage.LastChecked" xml:space="preserve"><value>最近检查</value></data><data name="Page.Storage.MinFreeEmergency" xml:space="preserve"><value>最小可用空间 / 紧急预留</value></data><data name="Page.Storage.NoEvents" xml:space="preserve"><value>没有匹配的存储保护事件</value></data><data name="Page.Storage.PollingHint" xml:space="preserve"><value>每 30 秒自动刷新</value></data><data name="Page.Storage.Reserved" xml:space="preserve"><value>预留空间</value></data><data name="Page.Storage.SpoolUsed" xml:space="preserve"><value>暂存已用</value></data><data name="Page.Storage.StateChanged" xml:space="preserve"><value>状态变更时间</value></data><data name="Page.Storage.StateTransition" xml:space="preserve"><value>状态迁移</value></data><data name="Page.Storage.SyncWindow" xml:space="preserve"><value>同步窗口</value></data><data name="Page.Storage.WarningCritical" xml:space="preserve"><value>警告 / 严重阈值</value></data>
+  <data name="Nav.Archive" xml:space="preserve"><value>归档</value></data>
+  <data name="Status.Skipped" xml:space="preserve"><value>已跳过</value></data>
+  <data name="Common.SopInstanceUid" xml:space="preserve"><value>SOP Instance UID</value></data>
+  <data name="Common.StudyInstanceUid" xml:space="preserve"><value>Study Instance UID</value></data>
+  <data name="Common.SeriesInstanceUid" xml:space="preserve"><value>Series Instance UID</value></data>
+  <data name="Page.Archive.Title" xml:space="preserve"><value>归档与恢复</value></data>
+  <data name="Page.Archive.Subtitle" xml:space="preserve"><value>查看归档任务、远端验证副本、恢复与清理记录。</value></data>
+  <data name="Page.Archive.RestoreTitle" xml:space="preserve"><value>按 Study / Series 恢复</value></data>
+  <data name="Page.Archive.RestoreHint" xml:space="preserve"><value>输入 Study Instance UID 或 Series Instance UID，至少填写一项。</value></data>
+  <data name="Page.Archive.RestoreSubmit" xml:space="preserve"><value>执行恢复</value></data>
+  <data name="Page.Archive.CreatedTransferJobs" xml:space="preserve"><value>新建转发任务</value></data>
+  <data name="Page.Archive.CopyTitle" xml:space="preserve"><value>远端副本查询</value></data>
+  <data name="Page.Archive.CopyHint" xml:space="preserve"><value>按 SOP Instance UID 查询验证副本路径、大小、校验和与状态。</value></data>
+  <data name="Page.Archive.CopyNotFound" xml:space="preserve"><value>未找到匹配的归档副本。</value></data>
+  <data name="Page.Archive.VerifiedSize" xml:space="preserve"><value>验证大小</value></data>
+  <data name="Page.Archive.VerifiedAt" xml:space="preserve"><value>验证时间</value></data>
+  <data name="Page.Archive.JobsTitle" xml:space="preserve"><value>归档任务</value></data>
+  <data name="Page.Archive.Window" xml:space="preserve"><value>同步窗口</value></data>
+  <data name="Page.Archive.Objects" xml:space="preserve"><value>完成 / 总数（失败）</value></data>
+  <data name="Page.Archive.NoJobs" xml:space="preserve"><value>没有归档任务</value></data>
+  <data name="Page.Archive.Retry" xml:space="preserve"><value>重试</value></data>
+  <data name="Page.Archive.FailedCount" xml:space="preserve"><value>失败数</value></data>
+  <data name="Page.Archive.Records" xml:space="preserve"><value>清理记录</value></data>
+  <data name="Page.Archive.CleanupRecordsTitle" xml:space="preserve"><value>清理记录</value></data>
+  <data name="Page.Archive.NoCleanupRecords" xml:space="preserve"><value>该清理任务没有逐对象记录</value></data>
+  <data name="Error.RestoreFailed" xml:space="preserve"><value>恢复未成功，请查看详情。</value></data>
+  <data name="Message.ArchiveRetried" xml:space="preserve"><value>已触发归档同步重试。</value></data>
+  <data name="Message.RestoreCompleted" xml:space="preserve"><value>归档恢复完成。</value></data>
+</root>

@@ -24,7 +24,9 @@ public sealed record CleanupJobRecord(
     long CandidateBytes,
     int DeletedCount,
     DateTimeOffset? StartedAt,
-    DateTimeOffset? FinishedAt);
+    DateTimeOffset? FinishedAt,
+    long TotalBytes = 0,
+    int FailedCount = 0);
 
 public static class CleanupJobQueryLimits
 {

@@ -37,6 +37,8 @@ public sealed class GatewayDbContext(DbContextOptions<GatewayDbContext> options)
 
     public DbSet<CleanupJob> CleanupJobs => Set<CleanupJob>();
 
+    public DbSet<CleanupRecord> CleanupRecords => Set<CleanupRecord>();
+
     public DbSet<StoragePolicy> StoragePolicies => Set<StoragePolicy>();
 
     public DbSet<DeidentificationProfile> DeidentificationProfiles => Set<DeidentificationProfile>();

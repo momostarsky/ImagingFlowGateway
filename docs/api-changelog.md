@@ -2,6 +2,26 @@
 
 本文档记录 ImagingFlow Gateway HTTP 管理 API（版本前缀 `/api/v1`）的契约变更、破坏性变更与迁移说明。破坏性变更必须在合并前登记于此，并与 `docs/logging-and-error-codes.md` 的错误码/错误响应规范保持同步。
 
+## 1.1.0-dev（M5，2026-12-25）
+
+### 新增
+
+- **`GET /api/v1/archive/jobs`**：分页查询归档任务，授权策略 `Reader`。支持 `status`（`ArchiveJobStatus` 枚举名，忽略大小写）、`page`（默认 1）、`pageSize`（默认 50，1–200）、`sort`（`startedAt` 默认 desc、`id`、`status`）；非法参数返回 400 `ARCHIVE_QUERY_INVALID`，响应 `{ items, page, pageSize, total }`。
+- **`GET /api/v1/archive/jobs/{id}`**：归档任务详情与 `attempts` 尝试记录，授权策略 `Reader`；不存在返回 404 `ARCHIVE_JOB_NOT_FOUND`。
+- **`POST /api/v1/archive/jobs/{id}/retry`**：人工触发同步重试，授权策略 `Operator`；受同步窗口、活动任务与候选约束，错误码 `ARCHIVE_JOB_NOT_FOUND`（404）、`ARCHIVE_SYNC_DISABLED`/`ARCHIVE_OUTSIDE_WINDOW`/`ARCHIVE_JOB_CONFLICT`/`ARCHIVE_NO_CANDIDATES`（409）。
+- **`GET /api/v1/archive/copies/{sopInstanceUid}`**：查询对象远程副本与校验状态，授权策略 `Reader`；UID 空/超长/含斜杠返回 400 `ARCHIVE_VALIDATION_FAILED`，不存在返回 404 `ARCHIVE_COPY_NOT_FOUND`。
+- **`POST /api/v1/archive/restore`**：按 `studyInstanceUid` 和/或 `seriesInstanceUid` 恢复已验证归档副本，授权策略 `Operator`；至少提供一个合法 DICOM UID（否则 400 `ARCHIVE_RESTORE_REQUEST_INVALID`），未配置远端根路径返回 503 `ARCHIVE_VALIDATION_FAILED`，无匹配副本返回 404 `ARCHIVE_COPY_NOT_FOUND`；其余情况返回 200 与 `ArchiveRestoreResponse`（`success`、`total`、`restoredCount`、`failedCount`、`items`、`errorCode`、`errorMessage`），部分/全部对象失败通过 `items[].errorCode` 与 `success=false` 表达。
+- **`GET /api/v1/cleanup/jobs/{id}/records`**：查询指定清理任务逐对象清理记录（含 `outcome`、`verifiedCopyId`、`reason`、`deletedAt`、`errorCode`、`errorMessage`），授权策略 `Reader`。
+- **`GET /api/v1/cleanup/jobs`**、`POST /api/v1/cleanup/dry-run` 保持既有契约并兼容 M5 `cleanup_record`/`VerifiedCleanup`/`HighRiskNoArchive` 数据。
+- **管理界面 `/Archive`**：归档任务/尝试、副本状态、人工重试、Study/Series 恢复表单及清理任务/逐对象记录；`Reader` 可读，重试/恢复仅 `admin`/`operator`。页面支持 zh-CN/en/es。
+
+### 兼容性说明
+
+- 均为非破坏性新增：既有端点路径、认证方式、错误响应体结构 `{ code, message, details }` 与角色策略名称保持不变。
+- 新增迁移 `AddStorageLifecycleSchema` 仅新增列、表与索引，不删除既有列/表/索引。
+- OpenAPI `GET /openapi/v1.json` 自动覆盖新增归档与清理记录路径。
+- 归档同步与清理默认关闭；未启用时既有数据保持 `NotArchived`/本地持久化状态，不触发自动删除。
+
 ## 0.7.0-dev（M4B-T4，2026-12-23）
 
 ### 新增

@@ -16,5 +16,13 @@ public sealed class ArchiveAttempt
 
     public ArchiveAttemptResult Result { get; set; } = ArchiveAttemptResult.Failure;
 
+    public string? ErrorCode { get; set; }
+
     public string? ErrorMessage { get; set; }
+
+    public long BytesTransferred { get; set; }
+
+    public long ResumeOffset { get; set; }
+
+    public string? ChecksumRemote { get; set; }
 }

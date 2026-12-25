@@ -9,6 +9,7 @@ using ImagingFlow.Gateway.Infrastructure.Hosting;
 using ImagingFlow.Gateway.Ingestion;
 using ImagingFlow.Gateway.Jobs;
 using ImagingFlow.Gateway.Licensing;
+using ImagingFlow.Gateway.Lifecycle;
 using ImagingFlow.Gateway.Persistence;
 using ImagingFlow.Gateway.Routing;
 using ImagingFlow.Gateway.Security.Tls;
@@ -66,8 +67,33 @@ builder.Services.AddSingleton<Func<INetworkStream, INetworkStream>>(
         Func<INetworkStream, INetworkStream> wrapper = stream => new CapacityGuardNetworkStream(stream, guard, chunkBytes);
         return wrapper;
     });
+builder.Services.AddSingleton<Func<string, string>>(
+    services =>
+    {
+        var layout = services.GetRequiredService<SpoolLayout>();
+        Func<string, string> resolver = relativePath => layout.ResolvePath(relativePath);
+        return resolver;
+    });
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<CleanupJobStore>();
+builder.Services.AddSingleton<IStoragePolicyStore, StoragePolicyStore>();
+builder.Services.AddSingleton<CleanupExecutionStore>();
+builder.Services.AddSingleton<ICleanupExecutionStore>(services => services.GetRequiredService<CleanupExecutionStore>());
+builder.Services.AddSingleton<ICleanupRecordQueryStore>(services => services.GetRequiredService<CleanupExecutionStore>());
+builder.Services.AddSingleton<ICleanupFileDeleter, FileSystemCleanupFileDeleter>();
+builder.Services.AddSingleton<RemoteStorageVolumeStore>();
+builder.Services.AddSingleton<IRemoteStorageVolumeStore>(services => services.GetRequiredService<RemoteStorageVolumeStore>());
+builder.Services.AddSingleton<IArchiveCandidateSource, ArchiveCandidateSource>();
+builder.Services.AddSingleton<ArchiveJobStore>();
+builder.Services.AddSingleton<IArchiveJobRepository>(services => services.GetRequiredService<ArchiveJobStore>());
+builder.Services.AddSingleton<IArchiveJobQueryService>(services => services.GetRequiredService<ArchiveJobStore>());
+builder.Services.AddSingleton<ArchiveJobService>();
+builder.Services.AddSingleton<ArchiveCompletionService>();
+builder.Services.AddSingleton<IRemoteStorageAdapter>(
+    _ => new MountedFileSystemRemoteAdapter(
+        storageOptions.Archive.RemoteRootPath,
+        TimeSpan.FromSeconds(storageOptions.Archive.OperationTimeoutSeconds)));
+builder.Services.AddSingleton<ProtectedCleanupService>();
 builder.Services.AddSingleton<ISpoolStartupScanner, SpoolStartupScanner>();
 builder.Services.AddSingleton<SpoolScanReportStore>();
 builder.Services.AddSingleton<ISpoolScanReportStore>(services => services.GetRequiredService<SpoolScanReportStore>());
@@ -130,6 +156,8 @@ builder.Services.AddHostedService<StorageMonitorService>();
 builder.Services.AddHostedService<DicomListenerHeartbeatService>();
 builder.Services.AddHostedService<DicomScpHostedService>();
 builder.Services.AddHostedService<QueueSchedulerHostedService>();
+builder.Services.AddHostedService<StorageSyncWorker>();
+builder.Services.AddHostedService<CleanupWorker>();
 
 var host = builder.Build();
 host.Run();

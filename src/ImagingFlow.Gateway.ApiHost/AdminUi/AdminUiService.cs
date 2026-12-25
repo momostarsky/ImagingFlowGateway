@@ -3,6 +3,7 @@ using ImagingFlow.Gateway.Auth;
 using ImagingFlow.Gateway.Core.Configuration;
 using ImagingFlow.Gateway.Core.Contracts;
 using ImagingFlow.Gateway.Core.Domain;
+using ImagingFlow.Gateway.Lifecycle;
 using ImagingFlow.Gateway.Storage;
 
 namespace ImagingFlow.Gateway.ApiHost;
@@ -26,7 +27,11 @@ public sealed class AdminUiService(
     TokenService tokenService,
     SpoolLayout spoolLayout,
     StorageOptions storageOptions,
-    DicomOptions dicomOptions) : IAdminUiService
+    DicomOptions dicomOptions,
+    IArchiveJobQueryService archiveJobQueryService,
+    ArchiveJobService archiveJobService,
+    ArchiveRestoreService archiveRestoreService,
+    ICleanupRecordQueryStore cleanupRecordQueryStore) : IAdminUiService
 {
     public async Task<AdminDashboardView> GetDashboardAsync(CancellationToken cancellationToken)
     {
@@ -94,6 +99,39 @@ public sealed class AdminUiService(
         bool confirmHighRisk,
         CancellationToken cancellationToken)
         => storagePolicyStore.UpdateAsync(policy, confirmHighRisk, cancellationToken);
+
+    public Task<ArchiveJobQueryResult> QueryArchiveJobsAsync(
+        ArchiveJobQuery query,
+        CancellationToken cancellationToken)
+        => archiveJobQueryService.QueryJobsAsync(query, cancellationToken);
+
+    public Task<ArchiveCopyDetails?> GetArchiveCopyAsync(
+        string sopInstanceUid,
+        CancellationToken cancellationToken)
+        => archiveJobQueryService.GetCopyBySopInstanceUidAsync(sopInstanceUid, cancellationToken);
+
+    public Task<ArchiveJobOperationResult> RetryArchiveJobAsync(
+        Guid jobId,
+        string actor,
+        CancellationToken cancellationToken)
+        => archiveJobService.RetryAsync(jobId, actor, cancellationToken);
+
+    public Task<ArchiveRestoreResult> RestoreArchiveAsync(
+        string? studyInstanceUid,
+        string? seriesInstanceUid,
+        string actor,
+        CancellationToken cancellationToken)
+        => archiveRestoreService.RestoreAsync(studyInstanceUid, seriesInstanceUid, actor, cancellationToken);
+
+    public Task<CleanupJobQueryResult> QueryCleanupJobsAsync(
+        CleanupJobQuery query,
+        CancellationToken cancellationToken)
+        => cleanupJobRepository.QueryAsync(query, cancellationToken);
+
+    public Task<IReadOnlyList<CleanupRecordDetails>> ListCleanupRecordsAsync(
+        Guid cleanupJobId,
+        CancellationToken cancellationToken)
+        => cleanupRecordQueryStore.ListByJobAsync(cleanupJobId, cancellationToken);
 
     public Task<IReadOnlyList<DicomNodeDetails>> ListNodesAsync(CancellationToken cancellationToken)
         => nodeRegistry.ListAsync(cancellationToken);

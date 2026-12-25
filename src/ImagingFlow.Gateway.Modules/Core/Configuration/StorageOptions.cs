@@ -29,4 +29,12 @@ public sealed class StorageOptions
     public bool CleanupEnabled { get; set; }
 
     public bool AllowCleanupWithoutArchive { get; set; }
+
+    public StorageArchiveOptions Archive { get; set; } = new();
+
+    public int CleanupPollIntervalSeconds { get; set; } = 60;
+
+    public int CleanupMaxObjectsPerBatch { get; set; } = 1000;
+
+    public long CleanupMaxBytesPerBatch { get; set; } = 10L * 1024 * 1024 * 1024;
 }

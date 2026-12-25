@@ -206,9 +206,23 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("archive_job_id");
 
+                    b.Property<long>("BytesTransferred")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bytes_transferred");
+
+                    b.Property<string>("ChecksumRemote")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("checksum_remote");
+
                     b.Property<DateTimeOffset?>("EndedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ended_at");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("error_code");
 
                     b.Property<string>("ErrorMessage")
                         .HasColumnType("text")
@@ -224,6 +238,10 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("result");
 
+                    b.Property<long>("ResumeOffset")
+                        .HasColumnType("bigint")
+                        .HasColumnName("resume_offset");
+
                     b.Property<DateTimeOffset>("StartedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("started_at");
@@ -232,7 +250,7 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
 
                     b.HasIndex("ArchiveJobId");
 
-                    b.HasIndex("ObjectId");
+                    b.HasIndex("ObjectId", "StartedAt");
 
                     b.ToTable("archive_attempt", (string)null);
                 });
@@ -243,6 +261,10 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt_count");
 
                     b.Property<string>("Checksum")
                         .IsRequired()
@@ -274,6 +296,10 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("verified_at");
 
+                    b.Property<long?>("VerifiedSize")
+                        .HasColumnType("bigint")
+                        .HasColumnName("verified_size");
+
                     b.Property<Guid>("VolumeId")
                         .HasColumnType("uuid")
                         .HasColumnName("volume_id");
@@ -295,6 +321,18 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<int>("CompletedObjects")
+                        .HasColumnType("integer")
+                        .HasColumnName("completed_objects");
+
+                    b.Property<int>("FailedObjects")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_objects");
+
                     b.Property<DateTimeOffset?>("FinishedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("finished_at");
@@ -309,10 +347,22 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("status");
 
+                    b.Property<int>("TotalObjects")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_objects");
+
                     b.Property<string>("Window")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("window");
+
+                    b.Property<DateTimeOffset?>("WindowEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("window_end");
+
+                    b.Property<DateTimeOffset?>("WindowStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("window_start");
 
                     b.HasKey("Id");
 
@@ -382,6 +432,10 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("deleted_count");
 
+                    b.Property<int>("FailedCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_count");
+
                     b.Property<DateTimeOffset?>("FinishedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("finished_at");
@@ -402,11 +456,78 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("status");
 
+                    b.Property<long>("TotalBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("total_bytes");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Status");
 
                     b.ToTable("cleanup_job", (string)null);
+                });
+
+            modelBuilder.Entity("ImagingFlow.Gateway.Persistence.Entities.CleanupRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CleanupJobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cleanup_job_id");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("error_code");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasColumnType("text")
+                        .HasColumnName("error_message");
+
+                    b.Property<string>("LocalPath")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("local_path");
+
+                    b.Property<Guid>("ObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("object_id");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("outcome");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("reason");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<Guid?>("VerifiedCopyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("verified_copy_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CleanupJobId");
+
+                    b.HasIndex("ObjectId");
+
+                    b.ToTable("cleanup_record", (string)null);
                 });
 
             modelBuilder.Entity("ImagingFlow.Gateway.Persistence.Entities.DeidentMapping", b =>
@@ -1275,6 +1396,21 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                     b.HasOne("ImagingFlow.Gateway.Persistence.Entities.StorageVolume", null)
                         .WithMany()
                         .HasForeignKey("VolumeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ImagingFlow.Gateway.Persistence.Entities.CleanupRecord", b =>
+                {
+                    b.HasOne("ImagingFlow.Gateway.Persistence.Entities.CleanupJob", null)
+                        .WithMany()
+                        .HasForeignKey("CleanupJobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ImagingFlow.Gateway.Persistence.Entities.DicomObject", null)
+                        .WithMany()
+                        .HasForeignKey("ObjectId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

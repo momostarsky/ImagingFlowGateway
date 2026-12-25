@@ -106,6 +106,7 @@ public sealed class ApiContractIntegrationTests(PostgresContainerFixture fixture
                 "/api/v1/jobs?page=1&pageSize=2&sort=statusChangedAt:desc",
                 "/api/v1/storage/events?page=1&pageSize=2&sort=eventType:asc",
                 "/api/v1/cleanup/jobs?page=1&pageSize=2&sort=id:asc",
+                "/api/v1/archive/jobs?page=1&pageSize=2&sort=id:asc",
                 "/api/v1/auth/users?page=1&pageSize=2&sort=userName:asc",
                 "/api/v1/auth/tokens?page=1&pageSize=1&sort=createdAt:desc",
             ];
@@ -145,12 +146,61 @@ public sealed class ApiContractIntegrationTests(PostgresContainerFixture fixture
                     "/api/v1/audit-events?from=2026-12-23T00%3A00%3A00Z&to=2026-12-22T00%3A00%3A00Z",
                     "AUDIT_QUERY_INVALID"),
                 ("/api/v1/audit-events?sort=unknown", "AUDIT_QUERY_INVALID"),
+                ("/api/v1/archive/jobs?pageSize=201", "ARCHIVE_QUERY_INVALID"),
+                ("/api/v1/archive/jobs?status=UnknownStatus", "ARCHIVE_QUERY_INVALID"),
+                ("/api/v1/archive/jobs?sort=unknown", "ARCHIVE_QUERY_INVALID"),
             ];
             foreach (var (url, expectedCode) in invalidQueries)
             {
                 var response = await admin.GetAsync(url);
                 await AssertErrorBodyAsync(response, HttpStatusCode.BadRequest, expectedCode);
             }
+
+            // M5 归档/恢复/清理记录端点契约与 RBAC。
+            var missingJobId = Guid.NewGuid();
+            Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/v1/archive/jobs")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await reader.GetAsync("/api/v1/archive/jobs?page=1&pageSize=10&sort=startedAt:desc")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await reader.GetAsync($"/api/v1/cleanup/jobs/{Guid.NewGuid()}/records")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsJsonAsync($"/api/v1/archive/jobs/{missingJobId}/retry", new { })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsJsonAsync("/api/v1/archive/restore", new { studyInstanceUid = "1.2.826.0.1.3680043.8.498.1" })).StatusCode);
+            await AssertErrorBodyAsync(
+                await admin.GetAsync("/api/v1/archive/jobs?pageSize=201"),
+                HttpStatusCode.BadRequest,
+                "ARCHIVE_QUERY_INVALID");
+            await AssertErrorBodyAsync(
+                await admin.GetAsync($"/api/v1/archive/jobs/{missingJobId}"),
+                HttpStatusCode.NotFound,
+                "ARCHIVE_JOB_NOT_FOUND",
+                requireDetails: false);
+            await AssertErrorBodyAsync(
+                await admin.GetAsync("/api/v1/archive/copies/%20"),
+                HttpStatusCode.BadRequest,
+                "ARCHIVE_VALIDATION_FAILED",
+                requireDetails: false);
+            await AssertErrorBodyAsync(
+                await admin.GetAsync("/api/v1/archive/copies/1.2.826.0.1.3680043.8.498.99999"),
+                HttpStatusCode.NotFound,
+                "ARCHIVE_COPY_NOT_FOUND",
+                requireDetails: false);
+            await AssertErrorBodyAsync(
+                await operatorClient.PostAsJsonAsync($"/api/v1/archive/jobs/{missingJobId}/retry", new { }),
+                HttpStatusCode.NotFound,
+                "ARCHIVE_JOB_NOT_FOUND",
+                requireDetails: false);
+            await AssertErrorBodyAsync(
+                await operatorClient.PostAsJsonAsync("/api/v1/archive/restore", new { }),
+                HttpStatusCode.BadRequest,
+                "ARCHIVE_RESTORE_REQUEST_INVALID",
+                requireDetails: false);
+            var missingRestore = await operatorClient.PostAsJsonAsync(
+                "/api/v1/archive/restore",
+                new { studyInstanceUid = "1.2.826.0.1.3680043.8.498.12345" });
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, missingRestore.StatusCode);
+            await AssertErrorBodyAsync(
+                missingRestore,
+                HttpStatusCode.ServiceUnavailable,
+                "ARCHIVE_VALIDATION_FAILED",
+                requireDetails: false);
         }
         finally
         {
@@ -189,7 +239,13 @@ public sealed class ApiContractIntegrationTests(PostgresContainerFixture fixture
                 "/api/v1/storage/events",
                 "/api/v1/storage/policies",
                 "/api/v1/cleanup/jobs",
+                "/api/v1/cleanup/jobs/{id}/records",
                 "/api/v1/cleanup/dry-run",
+                "/api/v1/archive/jobs",
+                "/api/v1/archive/jobs/{id}",
+                "/api/v1/archive/jobs/{id}/retry",
+                "/api/v1/archive/copies/{sopInstanceUid}",
+                "/api/v1/archive/restore",
                 "/api/v1/nodes",
                 "/api/v1/nodes/{id}",
                 "/api/v1/nodes/{id}/echo",
@@ -311,7 +367,8 @@ public sealed class ApiContractIntegrationTests(PostgresContainerFixture fixture
     private static async Task AssertErrorBodyAsync(
         HttpResponseMessage response,
         HttpStatusCode expectedStatus,
-        string expectedCode)
+        string expectedCode,
+        bool requireDetails = true)
     {
         var body = await response.Content.ReadAsStringAsync();
         Assert.Equal(expectedStatus, response.StatusCode);
@@ -322,7 +379,10 @@ public sealed class ApiContractIntegrationTests(PostgresContainerFixture fixture
         Assert.Equal(JsonValueKind.String, root.GetProperty("message").ValueKind);
         Assert.False(string.IsNullOrWhiteSpace(root.GetProperty("message").GetString()));
         Assert.Equal(JsonValueKind.Array, root.GetProperty("details").ValueKind);
-        Assert.True(root.GetProperty("details").GetArrayLength() > 0);
+        if (requireDetails)
+        {
+            Assert.True(root.GetProperty("details").GetArrayLength() > 0);
+        }
     }
 
     private async Task<(BackgroundProcess Process, string ListenUrl)> StartApiAsync(

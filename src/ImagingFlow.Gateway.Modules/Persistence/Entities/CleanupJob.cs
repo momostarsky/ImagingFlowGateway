@@ -12,6 +12,8 @@ public sealed class CleanupJob
 
     public int DeletedCount { get; set; }
 
+    public int FailedCount { get; set; }
+
     public CleanupJobStatus Status { get; set; } = CleanupJobStatus.Pending;
 
     public CleanupJobMode Mode { get; set; } = CleanupJobMode.DryRun;
@@ -19,4 +21,6 @@ public sealed class CleanupJob
     public int CandidateCount { get; set; }
 
     public long CandidateBytes { get; set; }
+
+    public long TotalBytes { get; set; }
 }

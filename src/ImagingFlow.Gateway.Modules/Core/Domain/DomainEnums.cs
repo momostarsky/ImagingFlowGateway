@@ -112,6 +112,21 @@ public enum CleanupJobMode
     HighRiskNoArchive,
 }
 
+public enum CleanupRecordOutcome
+{
+    Pending,
+    Deleted,
+    Failed,
+    Skipped,
+}
+
+public enum ArchiveRestoreJobRoutingMode
+{
+    None,
+    CurrentRules,
+    OriginalDestinations,
+}
+
 public enum StorageProtectionEventType
 {
     StateChanged,

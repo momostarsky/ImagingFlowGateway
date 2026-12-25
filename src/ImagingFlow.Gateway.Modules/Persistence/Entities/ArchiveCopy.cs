@@ -19,4 +19,8 @@ public sealed class ArchiveCopy
     public ArchiveCopyStatus Status { get; set; } = ArchiveCopyStatus.Pending;
 
     public DateTimeOffset? VerifiedAt { get; set; }
+
+    public long? VerifiedSize { get; set; }
+
+    public int AttemptCount { get; set; }
 }

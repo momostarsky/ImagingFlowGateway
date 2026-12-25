@@ -66,6 +66,22 @@ public static class StorageOptionsValidator
             errors.Add($"{StorageOptions.SectionName}:{nameof(StorageOptions.RetentionDays)} must be at least 1.");
         }
 
+        if (options.CleanupPollIntervalSeconds <= 0)
+        {
+            errors.Add($"{StorageOptions.SectionName}:{nameof(StorageOptions.CleanupPollIntervalSeconds)} must be greater than zero.");
+        }
+
+        if (options.CleanupMaxObjectsPerBatch <= 0)
+        {
+            errors.Add($"{StorageOptions.SectionName}:{nameof(StorageOptions.CleanupMaxObjectsPerBatch)} must be greater than zero.");
+        }
+
+        if (options.CleanupMaxBytesPerBatch <= 0)
+        {
+            errors.Add($"{StorageOptions.SectionName}:{nameof(StorageOptions.CleanupMaxBytesPerBatch)} must be greater than zero.");
+        }
+
+        errors.AddRange(StorageArchiveOptionsValidator.Validate(options.Archive ?? new StorageArchiveOptions()));
         return errors;
     }
 

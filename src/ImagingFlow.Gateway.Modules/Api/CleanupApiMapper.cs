@@ -15,7 +15,37 @@ public static class CleanupApiMapper
             job.CandidateBytes,
             job.DeletedCount,
             job.StartedAt,
-            job.FinishedAt);
+            job.FinishedAt,
+            job.TotalBytes,
+            job.FailedCount);
+    }
+
+    public static CleanupRecordResponse ToRecordResponse(CleanupRecordDetails record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        return new CleanupRecordResponse(
+            record.Id,
+            record.CleanupJobId,
+            record.ObjectId,
+            record.SopInstanceUid,
+            record.LocalPath,
+            record.SizeBytes,
+            record.VerifiedCopyId,
+            record.Reason,
+            record.Outcome.ToString(),
+            record.DeletedAt,
+            record.ErrorCode,
+            record.ErrorMessage);
+    }
+
+    public static CleanupRecordsResponse ToRecordsResponse(
+        Guid cleanupJobId,
+        IReadOnlyList<CleanupRecordDetails> records)
+    {
+        ArgumentNullException.ThrowIfNull(records);
+        return new CleanupRecordsResponse(
+            cleanupJobId,
+            records.Select(ToRecordResponse).ToArray());
     }
 
     public static CleanupDryRunResponse ToDryRunResponse(CleanupDryRunResult result)

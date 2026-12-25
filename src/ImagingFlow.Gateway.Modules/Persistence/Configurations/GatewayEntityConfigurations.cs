@@ -220,8 +220,14 @@ internal sealed class ArchiveJobConfiguration : IEntityTypeConfiguration<Archive
         builder.Property(job => job.Id).HasColumnName("id");
         builder.Property(job => job.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(16).IsRequired();
         builder.Property(job => job.Window).HasColumnName("window").HasMaxLength(64);
+        builder.Property(job => job.WindowStart).HasColumnName("window_start");
+        builder.Property(job => job.WindowEnd).HasColumnName("window_end");
+        builder.Property(job => job.TotalObjects).HasColumnName("total_objects");
+        builder.Property(job => job.CompletedObjects).HasColumnName("completed_objects");
+        builder.Property(job => job.FailedObjects).HasColumnName("failed_objects");
         builder.Property(job => job.StartedAt).HasColumnName("started_at");
         builder.Property(job => job.FinishedAt).HasColumnName("finished_at");
+        builder.Property(job => job.CancelledAt).HasColumnName("cancelled_at");
         builder.HasIndex(job => job.Status);
     }
 }
@@ -238,8 +244,13 @@ internal sealed class ArchiveAttemptConfiguration : IEntityTypeConfiguration<Arc
         builder.Property(attempt => attempt.StartedAt).HasColumnName("started_at");
         builder.Property(attempt => attempt.EndedAt).HasColumnName("ended_at");
         builder.Property(attempt => attempt.Result).HasColumnName("result").HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(attempt => attempt.ErrorCode).HasColumnName("error_code").HasMaxLength(64);
         builder.Property(attempt => attempt.ErrorMessage).HasColumnName("error_message");
+        builder.Property(attempt => attempt.BytesTransferred).HasColumnName("bytes_transferred");
+        builder.Property(attempt => attempt.ResumeOffset).HasColumnName("resume_offset");
+        builder.Property(attempt => attempt.ChecksumRemote).HasColumnName("checksum_remote").HasMaxLength(128);
         builder.HasIndex(attempt => attempt.ArchiveJobId);
+        builder.HasIndex(attempt => new { attempt.ObjectId, attempt.StartedAt });
         builder.HasOne<ArchiveJob>().WithMany().HasForeignKey(attempt => attempt.ArchiveJobId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<DicomObject>().WithMany().HasForeignKey(attempt => attempt.ObjectId).OnDelete(DeleteBehavior.Restrict);
     }
@@ -259,6 +270,8 @@ internal sealed class ArchiveCopyConfiguration : IEntityTypeConfiguration<Archiv
         builder.Property(copy => copy.Checksum).HasColumnName("checksum").HasMaxLength(128).IsRequired();
         builder.Property(copy => copy.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(16).IsRequired();
         builder.Property(copy => copy.VerifiedAt).HasColumnName("verified_at");
+        builder.Property(copy => copy.VerifiedSize).HasColumnName("verified_size");
+        builder.Property(copy => copy.AttemptCount).HasColumnName("attempt_count");
         builder.HasIndex(copy => new { copy.ObjectId, copy.VolumeId }).IsUnique();
         builder.HasOne<DicomObject>().WithMany().HasForeignKey(copy => copy.ObjectId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<StorageVolume>().WithMany().HasForeignKey(copy => copy.VolumeId).OnDelete(DeleteBehavior.Restrict);
@@ -275,11 +288,37 @@ internal sealed class CleanupJobConfiguration : IEntityTypeConfiguration<Cleanup
         builder.Property(job => job.StartedAt).HasColumnName("started_at");
         builder.Property(job => job.FinishedAt).HasColumnName("finished_at");
         builder.Property(job => job.DeletedCount).HasColumnName("deleted_count");
+        builder.Property(job => job.FailedCount).HasColumnName("failed_count");
         builder.Property(job => job.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(16).IsRequired();
         builder.Property(job => job.Mode).HasColumnName("mode").HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(job => job.CandidateCount).HasColumnName("candidate_count");
         builder.Property(job => job.CandidateBytes).HasColumnName("candidate_bytes");
+        builder.Property(job => job.TotalBytes).HasColumnName("total_bytes");
         builder.HasIndex(job => job.Status);
+    }
+}
+
+internal sealed class CleanupRecordConfiguration : IEntityTypeConfiguration<CleanupRecord>
+{
+    public void Configure(EntityTypeBuilder<CleanupRecord> builder)
+    {
+        builder.ToTable("cleanup_record");
+        builder.HasKey(record => record.Id);
+        builder.Property(record => record.Id).HasColumnName("id");
+        builder.Property(record => record.CleanupJobId).HasColumnName("cleanup_job_id");
+        builder.Property(record => record.ObjectId).HasColumnName("object_id");
+        builder.Property(record => record.LocalPath).HasColumnName("local_path").HasMaxLength(1024).IsRequired();
+        builder.Property(record => record.SizeBytes).HasColumnName("size_bytes");
+        builder.Property(record => record.VerifiedCopyId).HasColumnName("verified_copy_id");
+        builder.Property(record => record.Reason).HasColumnName("reason").HasMaxLength(128).IsRequired();
+        builder.Property(record => record.Outcome).HasColumnName("outcome").HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(record => record.DeletedAt).HasColumnName("deleted_at");
+        builder.Property(record => record.ErrorCode).HasColumnName("error_code").HasMaxLength(64);
+        builder.Property(record => record.ErrorMessage).HasColumnName("error_message");
+        builder.HasIndex(record => record.CleanupJobId);
+        builder.HasIndex(record => record.ObjectId);
+        builder.HasOne<CleanupJob>().WithMany().HasForeignKey(record => record.CleanupJobId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<DicomObject>().WithMany().HasForeignKey(record => record.ObjectId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

@@ -320,3 +320,46 @@ curl -s -H "X-Api-Key: <reader-or-admin-key>" "http://127.0.0.1:5080/api/v1/aler
 | `Backup:ProcessTimeoutSeconds` | `600` | > 0 | `pg_dump`/`pg_restore` 超时（秒） |
 
 `Backup` 配置校验失败抛出 `InvalidOperationException("Invalid Backup configuration: ...")` 并终止启动。
+
+## 9. 存储生命周期与远程归档（M5）
+
+存储生命周期配置、运维流程与故障排查详见 [storage-lifecycle.md](./storage-lifecycle.md)；远端挂载、权限、容量与错误码详见 [remote-storage.md](./remote-storage.md)。本节列出运维必须关注的关键点。
+
+### 9.1 配置与默认值
+
+- `Storage:Archive:Enabled=false`、`Storage:CleanupEnabled=false`、`Storage:AllowCleanupWithoutArchive=false` 默认全部关闭；启用同步时 `Storage:Archive:RemoteRootPath` 必须为绝对路径挂载点。
+- 同步窗口按 Gateway 本地时区计算（`WindowStart` 左闭、`WindowEnd` 右开，支持跨日）；存储策略中的窗口可覆盖配置。
+- 完整配置项与示例见 [remote-storage.md](./remote-storage.md) 第 2 节；ApiHost 与 WorkerHost 均需能访问同一远端挂载路径（ApiHost 用于恢复，WorkerHost 用于同步）。
+- `.env.example` 提供 `Storage__Archive__*` 示例；Compose 需显式映射环境变量并挂载远端共享卷。
+
+### 9.2 运行时行为
+
+- `StorageSyncWorker`：按 `PollIntervalSeconds` 轮询，仅窗口内启动任务；窗口结束完成当前块后中断并记录续传偏移；默认关闭，异常不终止服务。
+- 归档成功条件：远端大小与 SHA-256 均与本地一致后才写 `Verified` 副本与 `Archived` 状态；失败/中断保留本地文件并写告警，下个窗口重试。
+- `CleanupWorker`：先持久化 `cleanup_job` 与 `cleanup_record`，事务提交后再删除文件；删除前复核 Verified 副本/大小/哈希、保留期、转发状态、路径穿越、卷锁与 License（高风险无归档模式要求 `Valid`）。
+- 恢复：下载到 `spool/restore/<job>/` 临时区，校验大小/SHA-256 后原子移动至 `spool/objects/...`，提交状态并按 `RestoreJobRoutingMode` 重建任务；失败不改变原对象状态。
+
+### 9.3 新增 API 与页面
+
+- `GET /api/v1/archive/jobs`、`GET /api/v1/archive/jobs/{id}`、`POST /api/v1/archive/jobs/{id}/retry`、`GET /api/v1/archive/copies/{sopInstanceUid}`、`POST /api/v1/archive/restore`、`GET /api/v1/cleanup/jobs`、`GET /api/v1/cleanup/jobs/{id}/records`；权限矩阵见 [storage-lifecycle.md](./storage-lifecycle.md) 第 5 节。
+- 管理界面 `/Archive` 展示归档任务、尝试记录、副本查询、清理任务/记录与恢复表单；`readonly`/`auditor` 只读，`admin`/`operator` 可恢复与重试。
+
+### 9.4 新增告警与审计
+
+- 告警类型：`archive_sync_failed`、`archive_sync_interrupted`、`archive_restore_failed`、`cleanup_delete_failed`（去重键包含对象标识，冷却由 `AlertStore` 控制）。
+- 审计动作：`ARCHIVE_VERIFIED`、`ARCHIVE_FAILED`、`ARCHIVE_RESTORED`、`ARCHIVE_RESTORE_FAILED`、`ARCHIVE_JOB_RETRIED`、`LOCAL_OBJECT_DELETED`、`CLEANUP_DELETE_FAILED`、`CLEANUP_SKIPPED`。
+- 错误码、原因码与配置校验补充见 [logging-and-error-codes.md](./logging-and-error-codes.md)。
+
+### 9.5 常见问题定位
+
+```bash
+curl -s -H "X-Api-Key: <reader-key>" "http://127.0.0.1:5080/api/v1/archive/jobs?page=1&pageSize=20"
+curl -s -H "X-Api-Key: <reader-key>" "http://127.0.0.1:5080/api/v1/cleanup/jobs?page=1&pageSize=20"
+curl -s -H "X-Api-Key: <reader-key>" "http://127.0.0.1:5080/api/v1/alerts?page=1&pageSize=20&sort=triggeredAt:desc"
+```
+
+- 不生成归档任务：检查 `Storage:Archive:Enabled`、窗口/策略窗口、候选是否全部 `Delivered` 且无 Verified 副本、是否有活动任务。
+- 归档反复失败：按 `archive_attempt.error_code` 区分远端不可达/权限/空间/超时/校验不符；先按 [remote-storage.md](./remote-storage.md) 排查挂载，再检查本地文件是否变化。
+- 本地文件未删除：查看 `cleanup_record` 或跳过原因码；`LICENSE_RESTRICTED`/`HIGH_RISK_NOT_ALLOWED`/`COPY_NOT_VERIFIED`/`ARCHIVE_SIZE_MISMATCH`/`ARCHIVE_CHECKSUM_MISMATCH` 均表示安全门禁拦截。
+- 恢复失败：查看响应 `items[].errorCode` 与 `archive_restore_failed` 告警；确认副本 `status=Verified` 且远端挂载可读。
+

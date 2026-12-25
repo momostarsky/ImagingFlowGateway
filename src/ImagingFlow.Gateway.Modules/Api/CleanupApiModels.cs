@@ -19,7 +19,27 @@ public sealed record CleanupJobResponse(
     long CandidateBytes,
     int DeletedCount,
     DateTimeOffset? StartedAt,
-    DateTimeOffset? FinishedAt);
+    DateTimeOffset? FinishedAt,
+    long TotalBytes = 0,
+    int FailedCount = 0);
+
+public sealed record CleanupRecordResponse(
+    Guid Id,
+    Guid CleanupJobId,
+    Guid ObjectId,
+    string? SopInstanceUid,
+    string LocalPath,
+    long SizeBytes,
+    Guid? VerifiedCopyId,
+    string Reason,
+    string Outcome,
+    DateTimeOffset? DeletedAt,
+    string? ErrorCode,
+    string? ErrorMessage);
+
+public sealed record CleanupRecordsResponse(
+    Guid CleanupJobId,
+    IReadOnlyList<CleanupRecordResponse> Records);
 
 public sealed record CleanupDryRunCandidateResponse(
     Guid ObjectId,

@@ -122,8 +122,28 @@ builder.Services.AddSingleton<IStoragePolicyStore, StoragePolicyStore>();
 builder.Services.AddSingleton<ICleanupFactProvider, CleanupFactStore>();
 builder.Services.AddSingleton<CleanupJobStore>();
 builder.Services.AddSingleton<ICleanupJobRepository>(services => services.GetRequiredService<CleanupJobStore>());
+builder.Services.AddSingleton<CleanupExecutionStore>();
+builder.Services.AddSingleton<ICleanupExecutionStore>(services => services.GetRequiredService<CleanupExecutionStore>());
+builder.Services.AddSingleton<ICleanupRecordQueryStore>(services => services.GetRequiredService<CleanupExecutionStore>());
 builder.Services.AddSingleton<CleanupCandidateCalculator>();
 builder.Services.AddSingleton<CleanupDryRunService>();
+builder.Services.AddSingleton<IRoutingEngine, RoutingEngine>();
+builder.Services.AddSingleton<RemoteStorageVolumeStore>();
+builder.Services.AddSingleton<IRemoteStorageVolumeStore>(services => services.GetRequiredService<RemoteStorageVolumeStore>());
+builder.Services.AddSingleton<IArchiveCandidateSource, ArchiveCandidateSource>();
+builder.Services.AddSingleton<ArchiveJobStore>();
+builder.Services.AddSingleton<IArchiveJobRepository>(services => services.GetRequiredService<ArchiveJobStore>());
+builder.Services.AddSingleton<IArchiveJobQueryService>(services => services.GetRequiredService<ArchiveJobStore>());
+builder.Services.AddSingleton<ArchiveJobService>();
+builder.Services.AddSingleton<ArchiveCompletionService>();
+builder.Services.AddSingleton<IRestoreCandidateSource, RestoreCandidateSource>();
+builder.Services.AddSingleton<IRestoreCommitStore, RestoreCommitStore>();
+builder.Services.AddSingleton(services => new RestorePathResolver(services.GetRequiredService<GatewayOptions>()));
+builder.Services.AddSingleton<IRemoteStorageAdapter>(
+    _ => new MountedFileSystemRemoteAdapter(
+        storageOptions.Archive.RemoteRootPath,
+        TimeSpan.FromSeconds(storageOptions.Archive.OperationTimeoutSeconds)));
+builder.Services.AddSingleton<ArchiveRestoreService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<INodeStore, DicomNodeStore>();
 builder.Services.AddSingleton<INodeRegistry, NodeRegistry>();
@@ -134,6 +154,7 @@ builder.Services.AddSingleton<ITransferJobPauseStore, JobPauseStore>();
 builder.Services.AddSingleton<ITransferJobQueryService, TransferJobQueryStore>();
 builder.Services.AddSingleton<ITransferJobOperations, TransferJobOperations>();
 builder.Services.AddSingleton<RouteRuleStore>();
+builder.Services.AddSingleton<IRouteRuleStore>(services => services.GetRequiredService<RouteRuleStore>());
 builder.Services.AddSingleton<IRouteRuleRepository>(services => services.GetRequiredService<RouteRuleStore>());
 builder.Services.AddSingleton<IRouteRuleService, RouteRuleService>();
 builder.Services.AddSingleton<IDicomObjectQueryService, DicomObjectQueryStore>();
@@ -596,6 +617,128 @@ app.MapPost("/api/v1/cleanup/dry-run", async (
 {
     var result = await service.RunAsync(cancellationToken);
     return Results.Ok(CleanupApiMapper.ToDryRunResponse(result));
+}).RequireAuthorization(GatewayPolicies.Operator);
+
+app.MapGet("/api/v1/cleanup/jobs/{id:guid}/records", async (
+    Guid id,
+    ICleanupRecordQueryStore recordQueryStore,
+    CancellationToken cancellationToken) =>
+{
+    var records = await recordQueryStore.ListByJobAsync(id, cancellationToken);
+    return Results.Ok(CleanupApiMapper.ToRecordsResponse(id, records));
+}).RequireAuthorization(GatewayPolicies.Reader);
+
+app.MapGet("/api/v1/archive/jobs", async (
+    string? status,
+    string? page,
+    string? pageSize,
+    string? sort,
+    IArchiveJobQueryService queryService,
+    CancellationToken cancellationToken) =>
+{
+    if (!ArchiveApiMapper.TryParseJobsQuery(status, page, pageSize, sort, out var query, out var errors))
+    {
+        return Results.BadRequest(ApiResults.Error(
+            ArchiveApiErrorCodes.InvalidQuery,
+            "Archive jobs query parameters are invalid.",
+            errors));
+    }
+
+    var result = await queryService.QueryJobsAsync(query!, cancellationToken);
+    return Results.Ok(ArchiveApiMapper.ToPagedResponse(result, query!));
+}).RequireAuthorization(GatewayPolicies.Reader);
+
+app.MapGet("/api/v1/archive/jobs/{id:guid}", async (
+    Guid id,
+    IArchiveJobQueryService queryService,
+    CancellationToken cancellationToken) =>
+{
+    var details = await queryService.GetJobAsync(id, cancellationToken);
+    return details is null
+        ? Results.NotFound(ApiResults.Error(
+            ArchiveApiErrorCodes.JobNotFound,
+            $"Archive job '{id:D}' was not found."))
+        : Results.Ok(ArchiveApiMapper.ToDetailsResponse(details));
+}).RequireAuthorization(GatewayPolicies.Reader);
+
+app.MapPost("/api/v1/archive/jobs/{id:guid}/retry", async (
+    Guid id,
+    HttpContext httpContext,
+    ArchiveJobService jobService,
+    CancellationToken cancellationToken) =>
+{
+    var result = await jobService.RetryAsync(
+        id,
+        ArchiveApiMapper.ResolveActor(httpContext.User),
+        cancellationToken);
+    return ToArchiveOperationHttpResult(result);
+}).RequireAuthorization(GatewayPolicies.Operator);
+
+app.MapGet("/api/v1/archive/copies/{sopInstanceUid}", async (
+    string sopInstanceUid,
+    IArchiveJobQueryService queryService,
+    CancellationToken cancellationToken) =>
+{
+    var normalized = sopInstanceUid?.Trim() ?? string.Empty;
+    if (normalized.Length is 0 or > 64 || normalized.Contains('/', StringComparison.Ordinal))
+    {
+        return Results.BadRequest(ApiResults.Error(
+            ArchiveApiErrorCodes.ValidationFailed,
+            "sopInstanceUid is invalid."));
+    }
+
+    var copy = await queryService.GetCopyBySopInstanceUidAsync(normalized, cancellationToken);
+    return copy is null
+        ? Results.NotFound(ApiResults.Error(
+            ArchiveApiErrorCodes.CopyNotFound,
+            $"Archive copy for SOP Instance UID '{normalized}' was not found."))
+        : Results.Ok(ArchiveApiMapper.ToCopyResponse(copy));
+}).RequireAuthorization(GatewayPolicies.Reader);
+
+app.MapPost("/api/v1/archive/restore", async (
+    ArchiveRestoreRequest request,
+    HttpContext httpContext,
+    ArchiveRestoreService restoreService,
+    CancellationToken cancellationToken) =>
+{
+    var hasStudy = !string.IsNullOrWhiteSpace(request.StudyInstanceUid);
+    var hasSeries = !string.IsNullOrWhiteSpace(request.SeriesInstanceUid);
+    if (!hasStudy && !hasSeries)
+    {
+        return Results.BadRequest(ApiResults.Error(
+            ArchiveApiErrorCodes.RestoreRequestInvalid,
+            "At least one of studyInstanceUid or seriesInstanceUid is required."));
+    }
+
+    var result = await restoreService.RestoreAsync(
+        request.StudyInstanceUid,
+        request.SeriesInstanceUid,
+        ArchiveApiMapper.ResolveActor(httpContext.User),
+        cancellationToken);
+    if (!result.Success && result.ErrorCode == ArchiveErrorCodes.InvalidRequest)
+    {
+        return Results.BadRequest(ApiResults.Error(
+            ArchiveApiErrorCodes.RestoreRequestInvalid,
+            result.ErrorMessage ?? "Restore request is invalid."));
+    }
+
+    if (!result.Success && result.ErrorCode == ArchiveErrorCodes.RestoreNotFound)
+    {
+        return Results.NotFound(ApiResults.Error(
+            ArchiveApiErrorCodes.CopyNotFound,
+            result.ErrorMessage ?? "No verified archive copies matched the restore selection."));
+    }
+
+    if (!result.Success && result.ErrorCode == ArchiveErrorCodes.RemoteNotConfigured)
+    {
+        return Results.Json(
+            ApiResults.Error(
+                ArchiveApiErrorCodes.ValidationFailed,
+                result.ErrorMessage ?? "Remote storage is not configured."),
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+
+    return Results.Ok(ArchiveApiMapper.ToRestoreResponse(result));
 }).RequireAuthorization(GatewayPolicies.Operator);
 
 app.MapGet("/api/v1/nodes", async (
@@ -1193,6 +1336,29 @@ static IResult ToRestoreFailureResult(string? errorCode, string? errorMessage)
         _ => Results.Json(body, statusCode: StatusCodes.Status500InternalServerError),
     };
 }
+
+static IResult ToArchiveOperationHttpResult(ArchiveJobOperationResult result) => result.Outcome switch
+{
+    ArchiveJobOperationOutcome.Success => Results.Ok(ArchiveApiMapper.ToOperationResponse(result)),
+    ArchiveJobOperationOutcome.JobNotFound => Results.NotFound(ApiResults.Error(
+        ArchiveApiErrorCodes.JobNotFound,
+        result.ErrorMessage ?? "Archive job was not found.")),
+    ArchiveJobOperationOutcome.SyncDisabled or ArchiveJobOperationOutcome.OutsideWindow =>
+        Results.Json(
+            ApiResults.Error(
+                result.ErrorCode ?? ArchiveErrorCodes.OutsideWindow,
+                result.ErrorMessage ?? "Archive retry is not available."),
+            statusCode: StatusCodes.Status409Conflict),
+    ArchiveJobOperationOutcome.Conflict => Results.Conflict(ApiResults.Error(
+        result.ErrorCode ?? ArchiveErrorCodes.JobConflict,
+        result.ErrorMessage ?? "Archive job state conflicts with the retry request.")),
+    ArchiveJobOperationOutcome.NoCandidates => Results.Conflict(ApiResults.Error(
+        result.ErrorCode ?? ArchiveErrorCodes.NoCandidates,
+        result.ErrorMessage ?? "No archive candidates are ready.")),
+    _ => Results.BadRequest(ApiResults.Error(
+        result.ErrorCode ?? ArchiveErrorCodes.InvalidRequest,
+        result.ErrorMessage ?? "Archive retry failed.")),
+};
 
 static IResult ToJobOperationHttpResult(TransferJobOperationResult result) => result.Outcome switch
 {

@@ -371,6 +371,38 @@ C-ECHO 超时复用 `Dicom:DeliveryRequestTimeoutSeconds`（连接、Association
 | `DIAGNOSTICS_BUNDLE_BLOCKED` | 409 | 包内文件命中 PHI/UID/令牌/私钥/连接字符串扫描规则 | 按 `findings` 清理来源数据后重试；不返回 ZIP、不泄露原值 |
 | `DIAGNOSTICS_BUNDLE_UNAVAILABLE` | 503 | 诊断包构建异常（临时目录/IO 等） | 检查服务日志与临时目录/磁盘可用性 |
 
+### 2.3.10 存储生命周期、归档与恢复（M5）
+
+| 错误码 | 阶段 | HTTP/场景 | 含义与处理 |
+|---|---|---|---|
+| `ARCHIVE_INVALID_QUERY` | API | 400 | 归档任务查询参数非法 |
+| `ARCHIVE_JOB_NOT_FOUND` | API | 404 | 归档任务不存在 |
+| `ARCHIVE_COPY_NOT_FOUND` | API | 404 | SOP 对应归档副本不存在，或恢复未匹配到 Verified 副本 |
+| `ARCHIVE_VALIDATION_FAILED` | API | 400/503 | 副本查询 UID 非法；恢复时远端根路径未配置（503） |
+| `ARCHIVE_RESTORE_REQUEST_INVALID` | API | 400 | 恢复请求缺少 Study/Series 或 UID 非法 |
+| `ARCHIVE_SYNC_DISABLED` | 调度/API | 409 | `Storage:Archive:Enabled=false` 或配置禁用 |
+| `ARCHIVE_OUTSIDE_WINDOW` | 调度/API | 409 | 不在本地同步窗口（或策略窗口）内 |
+| `ARCHIVE_JOB_CONFLICT` | 调度/API | 409 | 已存在活动归档任务，或目标任务仍处于活动状态 |
+| `ARCHIVE_NO_CANDIDATES` | 调度/API | 409 | 当前无满足条件的归档候选 |
+| `ARCHIVE_JOB_RETRIED` | 审计 | — | 审计动作：人工重试已创建新归档任务 |
+| `ARCHIVE_WINDOW_ENDED` | 尝试 | — | 窗口结束安全中断当前对象并记录续传偏移 |
+| `ARCHIVE_SHUTDOWN` | 尝试 | — | 宿主停止导致中断，保留续传偏移 |
+| `ARCHIVE_LOCAL_FILE_MISSING` / `ARCHIVE_LOCAL_SIZE_MISMATCH` | 尝试 | — | 本地 Spool 文件缺失或大小与 `storage_object` 不一致 |
+| `ARCHIVE_RESUME_OFFSET_INVALID` | 尝试 | — | 续传偏移与远端/本地状态不一致 |
+| `ARCHIVE_REMOTE_PROBE_FAILED` | 尝试 | — | 远端探测失败（不可达/无权限/容量不足/路径非法） |
+| `ARCHIVE_STATE_CONFLICT` | 尝试 | — | 并发状态变化导致提交/更新冲突 |
+| `ARCHIVE_SIZE_MISMATCH` / `ARCHIVE_CHECKSUM_MISMATCH` / `ARCHIVE_REMOTE_READ_FAILED` | 尝试 | — | 远端大小、哈希校验失败或远端读取失败；不更新为 Archived |
+| `ARCHIVE_REMOTE_NOT_CONFIGURED` | 恢复 | 503 | 未配置远端根路径 |
+| `ARCHIVE_RESTORE_OBJECT_MISSING` | 恢复 | — | `dicom_object`/`storage_object` 元数据缺失 |
+| `ARCHIVE_RESTORE_INTEGRITY_FAILED` | 恢复 | — | 副本元数据与本地记录不一致，或恢复文件大小/哈希校验失败 |
+| `ARCHIVE_RESTORE_SIZE_MISMATCH` / `ARCHIVE_RESTORE_CHECKSUM_MISMATCH` / `ARCHIVE_RESTORE_FILE_MISSING` | 恢复 | — | 临时文件大小、SHA-256 或文件存在性校验失败 |
+| `ARCHIVE_RESTORE_REMOTE_FAILED` / `REMOTE_*` | 恢复 | — | 远端下载失败；`items[].errorCode` 保留远端分类错误码 |
+| `ARCHIVE_RESTORE_LOCAL_FAILED` | 恢复 | — | 本地路径非法/越界或原子移动失败 |
+| `ARCHIVE_RESTORE_COMMIT_FAILED` / `ARCHIVE_RESTORE_FAILED` | 恢复 | — | 状态/任务提交失败或部分对象失败（`success=false`） |
+| `NO_VERIFIED_COPY` / `COPY_NOT_VERIFIED` / `ARCHIVE_NOT_VERIFIED` / `ARCHIVE_SIZE_MISMATCH` / `ARCHIVE_CHECKSUM_MISMATCH` / `ARCHIVE_COPY_MISMATCH` | 清理 | 跳过原因 | 清理前防御性门禁发现缺少或不一致的已验证归档副本 |
+| `LOCAL_PATH_INVALID` / `LICENSE_RESTRICTED` / `HIGH_RISK_NOT_ALLOWED` / `VOLUME_LOCK_NOT_HELD` | 清理 | 跳过原因 | 本地路径未通过穿越校验、高风险模式 License 非 Valid、策略未允许或卷锁未持有 |
+| `CLEANUP_DELETE_FAILED` / `CLEANUP_PERMISSION_DENIED` / `CLEANUP_IO_ERROR` / `CLEANUP_FILE_MISSING` | 清理 | 记录/告警 | 文件删除失败分类；保留清理记录与对象状态并告警 |
+
 ### 2.4 DICOM 状态码映射
 
 接收侧（`GatewayCStoreScp`）将失败分类映射为 C-STORE 响应状态：
@@ -456,6 +488,14 @@ Association 协商阶段（`DicomAssociationNegotiator`）：
 | `ALERT_TRIGGERED` | 告警评估成功写入 `alert_event`（`database_unavailable`/`dead_letter_growth`/`license_expired`/`license_invalid`；冷却命中抑制写入时不写） | `system` | `alert:{alertType}` |
 | `DIAGNOSTICS_BUNDLE_EXPORTED` | 诊断包逐文件扫描通过并成功打包返回（M4B-T4） | 当前请求主体（缺失为 `unknown`） | `diagnostics:bundle`（`Outcome=Success`） |
 | `DIAGNOSTICS_BUNDLE_BLOCKED` | 诊断包任一文件扫描命中并阻断导出（M4B-T4） | 当前请求主体（缺失为 `unknown`） | `diagnostics:bundle`（`Outcome=Denied`） |
+| `ARCHIVE_VERIFIED` | 远端大小与 SHA-256 校验通过并提交 Verified 副本/Archived 状态（M5） | `WORKER` | `archive_copy:{CopyId}` 或 `storage_object:{ObjectId}` |
+| `ARCHIVE_FAILED` | 归档尝试失败或校验失败（M5） | `WORKER` | `storage_object:{ObjectId}` |
+| `ARCHIVE_RESTORED` | 恢复对象状态与传输任务提交成功（M5） | API/操作主体（缺失 `OPERATOR`） | `storage_object:{ObjectId}` |
+| `ARCHIVE_RESTORE_FAILED` | 恢复对象失败并告警（M5） | API/操作主体（缺失 `OPERATOR`） | `storage_object:{ObjectId} error={ErrorCode}` |
+| `ARCHIVE_JOB_RETRIED` | 人工触发归档重试成功创建任务（M5） | API/操作主体（缺失 `OPERATOR`） | `archive_job:{JobId}` |
+| `LOCAL_OBJECT_DELETED` | 受保护清理删除本地对象成功（M5） | `WORKER` | `storage_object:{ObjectId}` |
+| `CLEANUP_DELETE_FAILED` | 受保护清理删除失败（M5） | `WORKER` | `storage_object:{ObjectId}` |
+| `CLEANUP_SKIPPED` | 受保护清理候选被门禁跳过（M5） | `WORKER` | `storage_object:{ObjectId}` |
 
 审计事件字段：`Actor`、`Action`、`Resource`、`Timestamp`、`Outcome`（`Success`/`Failure`）。恢复、清理、策略变更、同步目标变更等存储管理操作必须审计（后续里程碑实现）。存储 Critical 状态只读展示直接读取 `storage_protection_event` 最新 `StateChanged`，不重复写入事件、告警或审计。
 
@@ -479,4 +519,4 @@ Association 协商阶段（`DicomAssociationNegotiator`）：
 - `Invalid Backup configuration: Backup:<Field> must be ... .`（`BackupRootPath`/`PgDumpExecutablePath`/`PgRestoreExecutablePath` 非空，`ProcessTimeoutSeconds` > 0）。
 - `Invalid Licensing configuration: Licensing:<Field> must be ... .`（`GracePeriodDays` 0..365；`PublicKey` 非空时必须为 Base64 编码的 32 字节 Ed25519 公钥）。
 
-校验项：`Gateway:InstanceName`/`EnvironmentName`/`DataRootPath` 非空；`Database:ConnectionString` 非空；`Dicom:ListenIpAddress` 非空、`ListenPort` 1–65535、`AeTitle` 非空且 ≤16 字符、`MaxObjectSizeBytes`/`MaxClientsAllowed`/`MaxConcurrentStores`/`DeliveryPollIntervalSeconds`/`DeliveryMaxAttempts`/`DeliveryRequestTimeoutSeconds` > 0；`Dicom:Compatibility` 非空、启用宽容解析时 `AllowedCallingAeTitles` 至少包含一个非空且 ≤16 字符的 AE Title、`AllowedTransferSyntaxUids` 中每个 UID 合法；`Storage:MonitorIntervalSeconds` > 0、`WarningFreePercent`/`CriticalFreePercent` ∈ (0,100] 且 `Warning > Critical`、`RecoveryHysteresisPercent` ≥ 0 且 `Critical + 滞回 < 100`、`MinimumFreeSpaceBytes`/`EmergencyReserveBytes`/`RecoveryBufferBytes` ≥ 0、`InitialReservationBytes`/`ReservationIncrementBytes`/`ReceiveGuardChunkBytes` > 0、`RetentionDays` ≥ 1；`Delivery:WorkerCount` ∈ [1,16]、`LeaseDurationSeconds` > 0、`LeaseRenewSeconds` > 0 且小于 `LeaseDurationSeconds`、`BaseRetryDelaySeconds` > 0、`MaxRetryDelaySeconds` > 0 且不小于 `BaseRetryDelaySeconds`、`RetryJitterRatio` ∈ [0,1)；`Observability:MetricsRefreshIntervalSeconds`/`AlertEvaluationIntervalSeconds`/`DeadLetterGrowthThreshold`/`DeadLetterGrowthWindowMinutes`/`DicomListenerHeartbeatIntervalSeconds`/`DicomListenerHeartbeatTimeoutSeconds`/`HealthCheckTimeoutSeconds` > 0、`AlertCooldownSeconds` ≥ 0（`MetricsEndpointEnabled` 为布尔）；`Licensing:GracePeriodDays` ∈ [0,365]、`PublicKey` 非空时为 32 字节 Base64 公钥。调度器另校验 `PollInterval` > 0（取自 `Dicom:DeliveryPollIntervalSeconds`）。可观测性配置默认值与运维说明见 [operations.md](./operations.md) 第 1 节，License 配置见 [licensing.md](./licensing.md)。
+校验项：`Gateway:InstanceName`/`EnvironmentName`/`DataRootPath` 非空；`Database:ConnectionString` 非空；`Dicom:ListenIpAddress` 非空、`ListenPort` 1–65535、`AeTitle` 非空且 ≤16 字符、`MaxObjectSizeBytes`/`MaxClientsAllowed`/`MaxConcurrentStores`/`DeliveryPollIntervalSeconds`/`DeliveryMaxAttempts`/`DeliveryRequestTimeoutSeconds` > 0；`Dicom:Compatibility` 非空、启用宽容解析时 `AllowedCallingAeTitles` 至少包含一个非空且 ≤16 字符的 AE Title、`AllowedTransferSyntaxUids` 中每个 UID 合法；`Storage:MonitorIntervalSeconds` > 0、`WarningFreePercent`/`CriticalFreePercent` ∈ (0,100] 且 `Warning > Critical`、`RecoveryHysteresisPercent` ≥ 0 且 `Critical + 滞回 < 100`、`MinimumFreeSpaceBytes`/`EmergencyReserveBytes`/`RecoveryBufferBytes` ≥ 0、`InitialReservationBytes`/`ReservationIncrementBytes`/`ReceiveGuardChunkBytes` > 0、`RetentionDays` ≥ 1；`Delivery:WorkerCount` ∈ [1,16]、`LeaseDurationSeconds` > 0、`LeaseRenewSeconds` > 0 且小于 `LeaseDurationSeconds`、`BaseRetryDelaySeconds` > 0、`MaxRetryDelaySeconds` > 0 且不小于 `BaseRetryDelaySeconds`、`RetryJitterRatio` ∈ [0,1)；`Observability:MetricsRefreshIntervalSeconds`/`AlertEvaluationIntervalSeconds`/`DeadLetterGrowthThreshold`/`DeadLetterGrowthWindowMinutes`/`DicomListenerHeartbeatIntervalSeconds`/`DicomListenerHeartbeatTimeoutSeconds`/`HealthCheckTimeoutSeconds` > 0、`AlertCooldownSeconds` ≥ 0（`MetricsEndpointEnabled` 为布尔）；`Licensing:GracePeriodDays` ∈ [0,365]、`PublicKey` 非空时为 32 字节 Base64 公钥。 `Storage:Archive`：`WindowStart`/`WindowEnd` 为合法 `HH:mm`/`H:mm` 且不相等；`Enabled=true` 时 `RemoteRootPath` 为非空绝对路径；`ChunkSizeBytes`/`OperationTimeoutSeconds`/`PollIntervalSeconds`/`MaxObjectsPerBatch`/`MaxBytesPerBatch` > 0；`MaxAttemptsPerObject` ≥ 1；`RetryBaseDelaySeconds`/`RetryMaxDelaySeconds` ≥ 0 且上限不小于基准；`MinObjectAgeDays` ≥ 0；`RestoreJobRoutingMode` 为枚举定义值。调度器另校验 `PollInterval` > 0（取自 `Dicom:DeliveryPollIntervalSeconds`）。可观测性配置默认值与运维说明见 [operations.md](./operations.md) 第 1 节，License 配置见 [licensing.md](./licensing.md)。

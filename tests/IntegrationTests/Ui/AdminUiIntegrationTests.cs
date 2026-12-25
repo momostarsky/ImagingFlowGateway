@@ -38,7 +38,7 @@ public sealed class AdminUiIntegrationTests(PostgresContainerFixture fixture)
         Assert.Contains("/login", anonymousHome.Headers.Location?.ToString(), StringComparison.Ordinal);
 
         using var admin = await LoginBrowserAsync(listenUrl);
-        foreach (var path in new[] { "/", "/Nodes", "/Routes", "/Transfers", "/Objects", "/Storage", "/Logs", "/Settings" })
+        foreach (var path in new[] { "/", "/Nodes", "/Routes", "/Transfers", "/Objects", "/Storage", "/Archive", "/Logs", "/Settings" })
         {
             var response = await admin.GetAsync(path);
             var html = await response.Content.ReadAsStringAsync();
@@ -133,8 +133,22 @@ public sealed class AdminUiIntegrationTests(PostgresContainerFixture fixture)
         Assert.Equal(HttpStatusCode.OK, operatorNodes.StatusCode);
         var operatorNodesHtml = await operatorNodes.Content.ReadAsStringAsync();
         Assert.Contains("handler=Create", operatorNodesHtml, StringComparison.OrdinalIgnoreCase);
+        var operatorArchive = await @operator.GetAsync("/Archive");
+        Assert.Equal(HttpStatusCode.OK, operatorArchive.StatusCode);
+        var operatorArchiveHtml = await operatorArchive.Content.ReadAsStringAsync();
+        Assert.Contains("handler=Restore", operatorArchiveHtml, StringComparison.Ordinal);
 
         var operatorCsrf = await GetCsrfTokenAsync(@operator);
+        var invalidOperatorRestore = await PostFormAsync(
+            @operator,
+            "/Archive?handler=Restore",
+            new Dictionary<string, string>
+            {
+                ["studyInstanceUid"] = "not-a-uid",
+            },
+            operatorCsrf);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidOperatorRestore.StatusCode);
+
         var nodeName = $"UIOperatorNode{suffix}";
         var createNode = await PostFormAsync(
             @operator,
@@ -182,7 +196,27 @@ public sealed class AdminUiIntegrationTests(PostgresContainerFixture fixture)
             await readerNodes.Content.ReadAsStringAsync(),
             StringComparison.OrdinalIgnoreCase);
         Assert.Equal(HttpStatusCode.OK, (await reader.GetAsync("/Storage")).StatusCode);
+        var readerArchive = await reader.GetAsync("/Archive");
+        Assert.Equal(HttpStatusCode.OK, readerArchive.StatusCode);
+        var readerArchiveHtml = await readerArchive.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("handler=Restore", readerArchiveHtml, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("handler=Retry", readerArchiveHtml, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Restore by Study / Series", readerArchiveHtml, StringComparison.Ordinal);
         var readerCsrf = await GetCsrfTokenAsync(reader);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await PostFormAsync(
+                reader,
+                "/Archive?handler=Restore",
+                new Dictionary<string, string> { ["studyInstanceUid"] = "1.2.826.0.1.3680043.8.498.1" },
+                readerCsrf)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await PostFormAsync(
+                reader,
+                "/Archive?handler=Retry",
+                new Dictionary<string, string> { ["jobId"] = Guid.NewGuid().ToString() },
+                readerCsrf)).StatusCode);
         Assert.Equal(
             HttpStatusCode.Forbidden,
             (await PostFormAsync(

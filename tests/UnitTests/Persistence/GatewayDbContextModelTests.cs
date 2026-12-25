@@ -16,6 +16,7 @@ public sealed class GatewayDbContextModelTests
         "archive_job",
         "audit_event",
         "cleanup_job",
+        "cleanup_record",
         "deident_mapping",
         "deidentification_profile",
         "dicom_node",
@@ -61,7 +62,7 @@ public sealed class GatewayDbContextModelTests
     {
         using var context = CreateContext();
 
-        Assert.Equal(23, context.Model.GetEntityTypes().Count());
+        Assert.Equal(24, context.Model.GetEntityTypes().Count());
         Assert.NotNull(context.AppUsers);
         Assert.NotNull(context.ApiTokens);
         Assert.NotNull(context.DicomNodes);
@@ -78,6 +79,7 @@ public sealed class GatewayDbContextModelTests
         Assert.NotNull(context.ArchiveAttempts);
         Assert.NotNull(context.ArchiveCopies);
         Assert.NotNull(context.CleanupJobs);
+        Assert.NotNull(context.CleanupRecords);
         Assert.NotNull(context.StoragePolicies);
         Assert.NotNull(context.DeidentificationProfiles);
         Assert.NotNull(context.ResearchQueries);

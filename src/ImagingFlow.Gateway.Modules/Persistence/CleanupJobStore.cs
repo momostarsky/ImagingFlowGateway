@@ -153,5 +153,7 @@ public sealed class CleanupJobStore : ICleanupJobRepository
             job.CandidateBytes,
             job.DeletedCount,
             job.StartedAt,
-            job.FinishedAt);
+            job.FinishedAt,
+            job.TotalBytes,
+            job.FailedCount);
 }
