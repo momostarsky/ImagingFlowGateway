@@ -170,13 +170,13 @@ public sealed partial class QueueSchedulerHostedService : BackgroundService
         CancellationTokenSource leaseLostCts,
         CancellationToken stoppingToken)
     {
-        while (!stoppingToken.IsCancellationRequested)
+        while (!stoppingToken.IsCancellationRequested && !leaseLostCts.IsCancellationRequested)
         {
             try
             {
-                await Task.Delay(_scheduler.LeaseRenewInterval, stoppingToken).ConfigureAwait(false);
+                await Task.Delay(_scheduler.LeaseRenewInterval, leaseLostCts.Token).ConfigureAwait(false);
             }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            catch (OperationCanceledException)
             {
                 return;
             }
@@ -185,10 +185,10 @@ public sealed partial class QueueSchedulerHostedService : BackgroundService
             try
             {
                 renewed = await _scheduler
-                    .TryRenewAsync(lease.Job.JobId, lease.LeaseOwner, stoppingToken)
+                    .TryRenewAsync(lease.Job.JobId, lease.LeaseOwner, leaseLostCts.Token)
                     .ConfigureAwait(false);
             }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            catch (OperationCanceledException)
             {
                 return;
             }

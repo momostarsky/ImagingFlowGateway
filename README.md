@@ -8,7 +8,7 @@ ImagingFlow Gateway 是部署在医院、影像中心、PACS 或医学 AI 系统
 - 提供可观察、可管理、可审计的传输工作流。
 - 与现有 PACS 并存，不要求客户替换 PACS。
 
-> 当前进度：M0–M4B 已完成并落地 M5（存储生命周期与远程归档，V1.1）：DCMTK `storescu` → Gateway（C-STORE SCP）→ Spool 原子落盘 → 路由 → PostgreSQL 持久化 → Delivery Worker → DCMTK `storescp` 基础链路、节点管理与 C-ECHO/C-STORE 协议层、容量保护与受保护清理、任务状态机/多目标投递、路由规则、认证与 RBAC、离线 License、备份/恢复/诊断包，以及归档同步 Worker（窗口/续传/重试）、远端挂载适配器、远端 SHA-256 校验、Verified-before-Cleanup 清理、归档恢复、归档/清理 API 与管理界面。默认关闭远程归档与清理；详见 [存储生命周期指南](docs/storage-lifecycle.md) 与 [远端存储指南](docs/remote-storage.md)。后续进度见 [工作台账](docs/ImagingFlowGatway工作台账与进度.md)。
+> 当前进度：M0–M6 已完成并落地 M7（客户试用本地验证）：在既有接收/持久化/路由/管理/安全/生命周期/科研导出链路基础上，完成独立 fo-dicom 对端双向互操作与兼容性矩阵、加速长稳与故障演练（修复 P1 `M7-DEF-001` Worker 心跳阻塞）、Docker 干净卷部署体验验证与候选部署包、合规边界增补/脱敏证据扫描/试用反馈与已知问题清单。现场 PACS/设备实测、24h/72h 长稳、Windows 原生路径、真实断电与客户数据审批/签认按 [known-issues.md](docs/known-issues.md) 待现场归档；M8 发布未开始。详见 [兼容性矩阵](docs/compatibility-matrix.md)、[已知问题](docs/known-issues.md) 与 [工作台账](docs/ImagingFlowGatway工作台账与进度.md)。
 
 ## 1. 架构概览
 
@@ -102,6 +102,10 @@ docker compose up -d --build
 | [日志与错误码规范](docs/logging-and-error-codes.md) | 结构化日志字段、PHI 脱敏规则、错误码与 DICOM 状态码映射 |
 | [离线 License 授权与边界](docs/licensing.md) | Ed25519 License 文件格式、离线激活、配置、宽限期、功能边界矩阵与到期处理 |
 | [DICOM 支持矩阵](docs/dicom-support-matrix.md) | SOP Class / Transfer Syntax 支持矩阵、老旧设备兼容范围与宽容解析模式（[English](docs/dicom-support-matrix.en.md)） |
+| [兼容性矩阵（M7）](docs/compatibility-matrix.md) | 独立实现（DCMTK、独立 fo-dicom 对端）互通场景、Transfer Syntax、宽容模式/拒绝语义与现场接入检查清单 |
+| [已知问题与缺陷清单](docs/known-issues.md) | 缺陷分级、M7-DEF-001 修复记录、已知限制与试用需求清单（区分 V1.0 与后续版本） |
+| [试用反馈报告](docs/trial-feedback.md) | 本地合成演练反馈、反馈处理表与客户现场试用/签认模板 |
+| [M7-T1 互操作验证记录](docs/verification/m7-t1-interop.md)、[M7-T2 稳定性验证记录](docs/verification/m7-t2-stability.md)、[M7-T3 部署体验验证记录](docs/verification/m7-t3-deployment.md)、[M7-T4 合规与试用验证记录](docs/verification/m7-t4-compliance.md) | M7 互操作、长稳/故障演练、部署体验、合规边界增补与脱敏证据摘要 |
 | [路由规则运维指南](docs/routing-operations.md) | 路由条件与优先级/默认规则、多目标投递、`NO_ROUTE` 语义、决策快照字段、路由与对象查询 API、故障排查 |
 | [M3-T6 端到端与可靠性验证报告](docs/verification/m3-t6-e2e-reliability.md) | DCMTK 双端投递、多目标部分失败、重试/恢复/对账与验收用例追踪 |
 | [DCMTK 安装说明](docs/dcmtk-installation.md) | DCMTK 安装、版本验证与常用工具 |

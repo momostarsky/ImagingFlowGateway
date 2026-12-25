@@ -26,6 +26,13 @@ public sealed class RepositoryDocumentationTests
     [InlineData("docs/dicom-support-matrix.en.md")]
     [InlineData("docs/ImagingFlowGatway技术方案.md")]
     [InlineData("docs/ImagingFlowGatway工作台账与进度.md")]
+    [InlineData("docs/compatibility-matrix.md")]
+    [InlineData("docs/known-issues.md")]
+    [InlineData("docs/trial-feedback.md")]
+    [InlineData("docs/verification/m7-t1-interop.md")]
+    [InlineData("docs/verification/m7-t2-stability.md")]
+    [InlineData("docs/verification/m7-t3-deployment.md")]
+    [InlineData("docs/verification/m7-t4-compliance.md")]
     public void RequiredRepositoryFiles_ShouldExist(string relativePath)
     {
         var path = Path.Combine([RepositoryRoot, .. relativePath.Split('/')]);
@@ -335,5 +342,51 @@ public sealed class RepositoryDocumentationTests
 
         Assert.DoesNotContain("HIPAA Compliant", combined, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("HIPAA Certified", combined, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void M7Deliverables_ShouldDocumentValidationBoundariesAndAvoidAbsoluteClaims()
+    {
+        var readme = ReadRepositoryFile("README.md");
+        var matrix = ReadRepositoryFile("docs", "compatibility-matrix.md");
+        var knownIssues = ReadRepositoryFile("docs", "known-issues.md");
+        var feedback = ReadRepositoryFile("docs", "trial-feedback.md");
+        var boundary = ReadRepositoryFile("docs", "compliance-boundary.md");
+        var plan = ReadRepositoryFile("docs", "M7里程碑开发任务计划.md");
+        var ledger = ReadRepositoryFile("docs", "ImagingFlowGatway工作台账与进度.md");
+        var combined = string.Concat(readme, matrix, knownIssues, feedback, boundary, plan, ledger);
+
+        foreach (var keyword in new[]
+                 {
+                     "InteropPeer", "DCMTK", "M7-DEF-001", "M7-REQ-001", "脱敏证据摘要", "待现场",
+                     "m7-interop.sh", "m7-stability.sh", "m7-deployment.sh", "m7-compliance.sh",
+                 })
+        {
+            Assert.Contains(keyword, combined, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("compatibility-matrix.md", readme, StringComparison.Ordinal);
+        Assert.Contains("known-issues.md", readme, StringComparison.Ordinal);
+        Assert.Contains("trial-feedback.md", readme, StringComparison.Ordinal);
+        Assert.Contains("| M7 客户试用 | 0.9 | 已完成 | 100% | 4 | 4 |", ledger, StringComparison.Ordinal);
+        Assert.Contains("| M8 V1.0 发布 | 1.0 | 未开始 | 0% | 3 | 0 |", ledger, StringComparison.Ordinal);
+        Assert.Contains("| M7-T4 隐私合规试用交付 | 已完成", plan, StringComparison.Ordinal);
+
+        Assert.True(File.Exists(Path.Combine(RepositoryRoot, "tools", "ImagingFlow.Gateway.InteropPeer", "ImagingFlow.Gateway.InteropPeer.csproj")));
+        foreach (var script in new[]
+                 {
+                     "scripts/test/m7-interop.sh", "scripts/test/m7-stability.sh",
+                     "scripts/test/m7-deployment.sh", "scripts/test/m7-compliance.sh",
+                     "scripts/ops/package-release.sh",
+                 })
+        {
+            Assert.True(File.Exists(Path.Combine(RepositoryRoot, script.Replace('/', Path.DirectorySeparatorChar))), $"Missing M7 script: {script}");
+        }
+
+        foreach (var document in new[] { readme, matrix, knownIssues, feedback })
+        {
+            Assert.DoesNotContain("HIPAA Compliant", document, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("HIPAA Certified", document, StringComparison.OrdinalIgnoreCase);
+        }
     }
 }

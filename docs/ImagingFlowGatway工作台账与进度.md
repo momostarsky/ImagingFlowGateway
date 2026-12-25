@@ -3,7 +3,7 @@
 **依据文档：** [ImagingFlowGatway技术方案.md](./ImagingFlowGatway技术方案.md)（V2.2）  
 **台账版本：** V1.0（基线）  
 **基线日期：** 2026-12-19  
-**当前状态：** 技术方案 V2.2 已完成；本机开发环境已就绪（.NET 10.0.405、Docker 29.10.2、Compose v5.8.1、DCMTK 3.6.6、dotnet-ef 10.0.16）；M0 已完成（7/7）；M1 已完成（6/6）；M2 已完成（7/7）；M3 已完成（6/6；2026-12-22 在 Docker 29.10.2 环境执行 `bash scripts/test/m3-e2e.sh`，端到端与可靠性用例 26/26 通过并生成 `artifacts/verification/m3-e2e-results.json`）；M4 已完成（M4-T1 认证授权与审计、M4-T2 管理 API/OpenAPI 与统一错误响应、M4-T3 管理界面（Razor Pages + HTMX + Alpine.js + 预编译 Tailwind CSS + zh-CN/en/es i18n）、M4-T4 指标/健康检查/告警、M4-T5 配置导入导出/备份恢复与 systemd 部署；M4-T5 Release 构建零警告、格式检查通过、单元测试 1670/1670、集成测试 83/83（Backup 新增 2）、`m3-e2e.sh` 26/26 回归通过、Compose 空卷演练通过、覆盖率总体 91.1%/87.0%、`Backup` 84.6% 行通过、历史缺口未扩大）；源码开发完成度 31/31（M0 7/7 + M1 6/6 + M2 7/7 + M3 6/6 + M4 5/5）；M4B-T1（DICOM TLS 与证书轮换）、M4B-T2（管理 API HTTPS 与证书管理）、M4B-T3（Ed25519 License 验签与授权边界）、M4B-T4（脱敏诊断包与 PHI/秘密扫描）、M4B-T5（安全基线与依赖漏洞扫描）均已完成，M4B 里程碑完成（Release 构建零警告、格式检查通过、单元测试 1917/1917、集成测试 95/95、安全基线 28 项目/102 包零漏洞且许可证清单通过、历史覆盖率缺口未扩大；未打 tag，待发布流程统一打 tag）；M5 存储生命周期与远程归档（T1–T7）已完成（Release 构建零警告、格式检查通过、单元测试 1990/1990、集成测试 99/99、M5 定向脚本 73 单测 + 4 集成通过、覆盖率 Lifecycle 93.3%/93.5% 达标、历史 Storage 缺口未扩大、安全与许可证门禁通过；未打 tag）；M6 匿名化与科研数据筛选导出（T1–T9）已完成（Release 构建零警告、格式检查通过、全量单元 2055/2055、全量集成 100/100、M6 定向脚本 64 单测 + 8 集成通过、覆盖率 Research 95.6%/90.6%、Api 83.3%/92.8%、Core 95.2%/90.7%、Persistence 93.0%/91.0%，Storage 历史缺口未恶化、安全与许可证门禁通过；未打 tag）
+**当前状态：** 技术方案 V2.2 已完成；本机开发环境已就绪（.NET 10.0.405、Docker 29.10.2、Compose v5.8.1、DCMTK 3.6.6、dotnet-ef 10.0.16）；M0 已完成（7/7）；M1 已完成（6/6）；M2 已完成（7/7）；M3 已完成（6/6；2026-12-22 在 Docker 29.10.2 环境执行 `bash scripts/test/m3-e2e.sh`，端到端与可靠性用例 26/26 通过并生成 `artifacts/verification/m3-e2e-results.json`）；M4 已完成（M4-T1 认证授权与审计、M4-T2 管理 API/OpenAPI 与统一错误响应、M4-T3 管理界面（Razor Pages + HTMX + Alpine.js + 预编译 Tailwind CSS + zh-CN/en/es i18n）、M4-T4 指标/健康检查/告警、M4-T5 配置导入导出/备份恢复与 systemd 部署；M4-T5 Release 构建零警告、格式检查通过、单元测试 1670/1670、集成测试 83/83（Backup 新增 2）、`m3-e2e.sh` 26/26 回归通过、Compose 空卷演练通过、覆盖率总体 91.1%/87.0%、`Backup` 84.6% 行通过、历史缺口未扩大）；源码开发完成度 31/31（M0 7/7 + M1 6/6 + M2 7/7 + M3 6/6 + M4 5/5）；M4B-T1（DICOM TLS 与证书轮换）、M4B-T2（管理 API HTTPS 与证书管理）、M4B-T3（Ed25519 License 验签与授权边界）、M4B-T4（脱敏诊断包与 PHI/秘密扫描）、M4B-T5（安全基线与依赖漏洞扫描）均已完成，M4B 里程碑完成（Release 构建零警告、格式检查通过、单元测试 1917/1917、集成测试 95/95、安全基线 28 项目/102 包零漏洞且许可证清单通过、历史覆盖率缺口未扩大；未打 tag，待发布流程统一打 tag）；M5 存储生命周期与远程归档（T1–T7）已完成（Release 构建零警告、格式检查通过、单元测试 1990/1990、集成测试 99/99、M5 定向脚本 73 单测 + 4 集成通过、覆盖率 Lifecycle 93.3%/93.5% 达标、历史 Storage 缺口未扩大、安全与许可证门禁通过；未打 tag）；M6 匿名化与科研数据筛选导出（T1–T9）已完成（Release 构建零警告、格式检查通过、全量单元 2055/2055、全量集成 100/100、M6 定向脚本 64 单测 + 8 集成通过、覆盖率 Research 95.6%/90.6%、Api 83.3%/92.8%、Core 95.2%/90.7%、Persistence 93.0%/91.0%，Storage 历史缺口未恶化、安全与许可证门禁通过；未打 tag）；M7 客户试用（T1–T4）已在本地环境完成（互操作 19/19、加速长稳负载 191/191 与故障演练 19/19、Docker 干净卷部署与候选包、合规措辞/脱敏证据扫描通过；修复 P1 `M7-DEF-001`；未打 tag，现场实测与签认待现场归档）
 **适用范围：** 开发、测试、代码审查、里程碑验收与客户试用跟踪
 
 ---
@@ -22,10 +22,10 @@
 | M4B 安全增强、TLS、授权边界与诊断包 | 0.4 | 已完成 | 100% | 5 | 5 | M4 | TLS/mTLS、License 边界、脱敏诊断包、安全基线 | 里程碑完成（T1–T5 完成；进入 M5 存储生命周期与远程归档） |
 | M5 存储生命周期与远程归档（V1.1） | 1.1 | 已完成 | 100% | 7 | 7 | M2、M3、M4、M4B；远端存储测试环境 | 里程碑完成（T1–T7 完成；进入 M6 匿名化与科研数据筛选导出） |
 | M6 匿名化与科研数据筛选导出 | 0.5 | 已完成 | 100% | 9 | 9 | M2、M3、M4、M4B | 里程碑完成；验证记录 `docs/verification/m6-t1~t9`，进入 M7 客户试用 |
-| M7 客户试用 | 0.9 | 未开始 | 0% | 4 | 0 | M0–M6 可运行版本 | 兼容性矩阵与故障演练 |
+| M7 客户试用 | 0.9 | 已完成 | 100% | 4 | 4 | M0–M6 可运行版本 | 本地互操作/长稳/部署/合规交付完成；验证记录 `docs/verification/m7-t1~t4`，现场实测与客户签认待现场归档 |
 | M8 V1.0 发布 | 1.0 | 未开始 | 0% | 3 | 0 | M7 缺陷修复与发布准入验收 | 发布候选冻结与最终审查 |
 
-**当前总体进度：** 方案基线 100%；源码与测试已完成任务 43/43（M0 7/7 + M1 6/6 + M2 7/7 + M3 6/6 + M4 5/5 + M4B 5/5 + M5 7/7，7/10 里程碑完成）；**M5 里程碑已完成**（T1–T7 全部完成，全量单元测试 1990/1990、集成测试 99/99 通过，M5 定向脚本 73/4 通过，Lifecycle 覆盖率 93.3%/93.5% 达标，历史 Storage 缺口未扩大，未打 tag）。
+**当前总体进度：** 方案基线 100%；源码与测试已完成任务 56/56（M0 7/7 + M1 6/6 + M2 7/7 + M3 6/6 + M4 5/5 + M4B 5/5 + M5 7/7 + M6 9/9 + M7 4/4，9/10 里程碑完成）；**M7 客户试用里程碑已在本地环境完成交付**（独立 fo-dicom 对端互操作、加速长稳与故障演练、Docker 干净卷部署与候选包、合规边界增补与脱敏证据扫描；修复 P1 `M7-DEF-001`；现场 PACS/设备实测、24h/72h 长稳、Windows 原生路径、真实断电与客户数据审批/签认按 `docs/known-issues.md` 待现场归档，不伪造现场结果）。
 
 **开发顺序：** M0 → M1 → M2 → M3 → M4 → M4B → M5 → M6 → M7 → M8。  
 **版本说明：** M5 的功能归属 V1.1，但按技术方案顺序在 M6 前建设；V1.0 发布验收不包含远程归档完整功能，但包含 M2 本地保留策略基础与 M6 科研导出。  
@@ -330,10 +330,10 @@
 
 | 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
 |---|---|---|---|---|---|
-| M7-T1 | 与至少两种独立 DICOM 实现及试用客户 PACS/设备互通，建立兼容性矩阵 | 兼容性矩阵；互操作测试记录 | 至少两种独立实现测试通过；异常场景结果可解释 | 试用缺陷修复必须附回归单元测试（可单测部分） | 未开始 |
-| M7-T2 | 长时间稳定性测试与故障演练：持续接收/排队/转发/同步；断网、目标故障、重启、磁盘不足/写满、远程同步失败、导出中断 | 长时间稳定性报告；故障演练报告；缺陷清单 | 所有 P0 测试通过；无静默数据丢失、无虚假成功；进程/磁盘故障可恢复 | 缺陷修复回归单测；状态机与异常路径补充单测 | 未开始 |
-| M7-T3 | 部署体验验证（Linux/Windows/Docker）；安装、运维、故障排查文档验证 | 部署体验报告；修订后部署/运维文档；修复后候选部署包 | 客户环境按文档完成安装与基本运维；已知限制书面披露 | 部署配置校验相关回归单测 | 未开始 |
-| M7-T4 | 隐私与合规试用：仅使用合成或经授权匿名化样本，禁止真实 PHI 演示；在 M6-T9 起草的 `docs/compliance-boundary.md` 上增补试用反馈与脱敏证据摘要（不另建第二份边界文档）；收集反馈 | 更新后的 `docs/compliance-boundary.md`（M7 增补版，M8 冻结终稿）；脱敏测试证据摘要；试用反馈报告 | 客户批准数据与网络使用方式；Demo 无真实 PHI；匿名化边界与像素烧录风险书面明示；合规文档唯一来源检查 | 脱敏/授权缺陷修复回归单测；合规输出检查 | 未开始 |
+| M7-T1 | 与至少两种独立 DICOM 实现及试用客户 PACS/设备互通，建立兼容性矩阵 | 兼容性矩阵；互操作测试记录 | 至少两种独立实现测试通过；异常场景结果可解释 | 试用缺陷修复必须附回归单元测试（可单测部分） | 已完成（[验证记录](./verification/m7-t1-interop.md)，`docs/compatibility-matrix.md`；DCMTK + 独立 fo-dicom 对端工具双向互通与拒绝场景 19/19 通过；现场实测待 M7-OBS-001） |
+| M7-T2 | 长时间稳定性测试与故障演练：持续接收/排队/转发/同步；断网、目标故障、重启、磁盘不足/写满、远程同步失败、导出中断 | 长时间稳定性报告；故障演练报告；缺陷清单 | 所有 P0 测试通过；无静默数据丢失、无虚假成功；进程/磁盘故障可恢复 | 缺陷修复回归单测；状态机与异常路径补充单测 | 已完成（[验证记录](./verification/m7-t2-stability.md)，`docs/known-issues.md`；加速负载 191/191 投递、故障演练 19/19；修复 P1 `M7-DEF-001`；现场时长/真实断电待 M7-OBS-002/005） |
+| M7-T3 | 部署体验验证（Linux/Windows/Docker）；安装、运维、故障排查文档验证 | 部署体验报告；修订后部署/运维文档；修复后候选部署包 | 客户环境按文档完成安装与基本运维；已知限制书面披露 | 部署配置校验相关回归单测 | 已完成（[验证记录](./verification/m7-t3-deployment.md)，修订 `deployment.md`/`operations.md`/`troubleshooting.md`，生成候选包与 SHA-256；Docker 干净卷部署、systemd 静态检查通过；Windows 路径待 M7-OBS-003） |
+| M7-T4 | 隐私与合规试用：仅使用合成或经授权匿名化样本，禁止真实 PHI 演示；在 M6-T9 起草的 `docs/compliance-boundary.md` 上增补试用反馈与脱敏证据摘要（不另建第二份边界文档）；收集反馈 | 更新后的 `docs/compliance-boundary.md`（M7 增补版，M8 冻结终稿）；脱敏测试证据摘要；试用反馈报告 | 客户批准数据与网络使用方式；Demo 无真实 PHI；匿名化边界与像素烧录风险书面明示；合规文档唯一来源检查 | 脱敏/授权缺陷修复回归单测；合规输出检查 | 已完成（[验证记录](./verification/m7-t4-compliance.md)，`docs/compliance-boundary.md` 增补版、`docs/trial-feedback.md`、`docs/known-issues.md`；措辞与证据敏感键扫描通过；客户审批/签认待现场 M7-REQ-001~004） |
 
 **里程碑交付物：** 兼容性矩阵；长时间稳定性与故障演练报告；试用反馈与缺陷清单；安装/运维/故障排查/隐私安全文档；`docs/compliance-boundary.md`（M7 增补版）与脱敏证据摘要；候选部署包。  
 **里程碑验收：** 所有 P0 测试通过；无未解决 Critical/High 缺陷；无静默丢失与虚假成功；客户明确批准试用数据和网络使用方式；已知限制书面披露。
@@ -342,7 +342,7 @@
 
 **目标版本：** 1.0  
 **前置依赖：** M7 完成且缺陷修复闭环  
-**状态：** 已完成（2026-12-25）
+**状态：** 未开始
 
 | 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
 |---|---|---|---|---|---|
@@ -445,3 +445,4 @@
 **后续更新模板：** 每次完成任务后在本表追加记录，并在 1.1 看板中更新完成度；里程碑完成时必须同步更新状态、Git tag、测试报告与验收证据链接。
 
 | 2026-12-25 | M6 匿名化与科研数据筛选导出（T1–T9）完成 | 未开始 → 已完成 | `docs/verification/m6-t1-research-filter.md`～`m6-t9-report.md`、`artifacts/verification/m6-research-export-results.json`、`artifacts/verification/m6-unit-coverage-summary.json`、`scripts/test/m6-research-export.sh`、`docs/anonymization-and-research-export.md`、`docs/compliance-boundary.md` | Release 构建 0 warning/0 error、格式检查通过、全量单测 2055/2055、全量集成 100/100、定向脚本 64 单测 + 8 集成通过；覆盖率 Research 95.6%/90.6%、Api 83.3%/92.8%、Core 95.2%/90.7%、Persistence 93.0%/91.0%，Storage 88.8%/77.2% 历史缺口未恶化；安全扫描 28 项目 0 漏洞、许可证 102 包一致；未打 tag |
+| 2026-12-25 | M7 客户试用（T1–T4）完成 | 未开始 → 已完成 | `tools/ImagingFlow.Gateway.InteropPeer/`、`scripts/test/m7-interop.sh`、`scripts/test/m7-stability.sh`、`scripts/test/m7-deployment.sh`、`scripts/ops/package-release.sh`、`scripts/test/m7-compliance.sh`、`docs/compatibility-matrix.md`、`docs/known-issues.md`、`docs/trial-feedback.md`、`docs/compliance-boundary.md`（M7 增补版）、`docs/verification/m7-t1~t4`、`src/ImagingFlow.Gateway.WorkerHost/QueueSchedulerHostedService.cs`（M7-DEF-001）、`tests/IntegrationTests/EndToEnd/M7InteropCompatibilityTests.cs`、`M7StabilityIntegrationTests.cs`、`docs/deployment.md`/`operations.md`/`troubleshooting.md`、`README.md` | Release 构建 0 warning/0 error、格式检查通过、全量单测 2063/2063（文档测试 85/85）、全量集成 104/104；覆盖率 Core 95.2%/90.7%、Research 95.6%/90.6%、Persistence 93.0%/91.0%、Api 83.3%/92.8%、总体 93.1%/89.4%，Storage 88.8%/77.2% 历史缺口未恶化；M7 定向：互操作 19/19、加速负载 191/191 投递（15s 吞吐 12.72/s）、故障演练 19/19、Docker 干净卷部署与候选包校验通过、合规措辞与证据敏感键扫描通过；修复 P1 M7-DEF-001；安全基线 29 项目 0 漏洞（1 项已豁免弃用、0 违规）、许可证 102 包一致；现场 PACS/设备、24h/72h 长稳、真实断电、Windows 原生主机与客户签认待现场归档；未打 tag |

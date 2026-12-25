@@ -389,3 +389,21 @@ curl -s -H "X-Api-Key: <reader-key>" "http://127.0.0.1:5080/api/v1/alerts?page=1
 - `EXPORT_PHI_SCAN_FAILED`：导出产物 PHI 扫描命中，交付目录已删除且已导出项置失败；纠正数据或规则后重试。
 - `DEID_BURNED_IN_BLOCKED`：像素烧录风险，需授权用户显式放行（审计 `DEID_BURNED_IN_OVERRIDE`）或从源头处理。
 - `MAPPING_KEY_UNAVAILABLE` / `MAPPING_KEY_PERMISSION_INSECURE`：检查 `Research:MappingKeyPath` 路径、内容长度与 `0400` 权限。
+
+## 11. M7 部署、长稳与证据运维（试用期）
+
+- **部署快速验证：** `scripts/dev/verify-docker.sh` 用于本地 Docker 健康检查；完整干净卷/包/静态校验执行 `bash scripts/test/m7-deployment.sh`（镜像地址适配见 [deployment.md](deployment.md) §11.3）。
+- **候选包校验：** 升级前对包执行 `sha256sum -c <package>.sha256` 并核对 `manifest.json` 条目哈希；校验失败禁止上线。
+- **长稳与故障回归：**
+  ```bash
+  # 快速（15s 负载 + 19 条故障演练）
+  bash scripts/test/m7-stability.sh
+  # 24h / 72h 长稳（预生产或试用窗口执行）
+  bash scripts/test/m7-stability.sh --duration-seconds 86400
+  bash scripts/test/m7-stability.sh --duration-seconds 259200
+  ```
+  长稳观察项：Worker 是否存活、发送失败数、`Delivered` 与发送数一致、无失败/死信异常增长、工作集内存趋势平稳、目标 SCP 落盘数一致；发现系统性缺陷按 [known-issues.md](known-issues.md) 流程回归修复。
+- **互操作回归：** `bash scripts/test/m7-interop.sh`（需 Docker + DCMTK 3.6.x + 独立 fo-dicom 对端构建）；矩阵与现场清单见 [compatibility-matrix.md](compatibility-matrix.md)。
+- **脱敏证据与措辞检查：** 发布/归档前执行 `bash scripts/test/m7-compliance.sh`，生成 `artifacts/verification/m7-t4-compliance-summary.json`；禁止归档 `.env`、密钥、证书私钥、映射数据或原始 PHI。归档材料不得使用绝对合规声明（见 [compliance-boundary.md](compliance-boundary.md) §10）。
+- **日志与告警关注：** 投递故障关注任务 `LastErrorCode`、`TransferAttempt` 与 `failed`/`dead_letter` 告警；队列吞吐异常时检查 Worker 日志是否出现 `Queue worker lost job lease` 或长时间无新 claim（M7-DEF-001 已修复，若再现按缺陷处理）。
+

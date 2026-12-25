@@ -205,3 +205,64 @@ curl -fsS http://127.0.0.1:5080/health/ready
    - 过期或无效时检查 `/api/v1/alerts` 中 `license_expired`（宽限期 `warning`、超期 `critical`）或 `license_invalid`（`critical`）以及 `ALERT_TRIGGERED` 审计（`alert:license_expired`/`alert:license_invalid`）。
    - 核心能力（接收/存储、容量保护、C-ECHO/C-STORE、保留 dry-run 等）在 License 失效时保持既有行为；不要通过修改代码或伪造配置绕过验签。
 6. 到期处理：宽限期内商业功能只读，应尽快离线续期替换；宽限期结束后商业功能全部关闭并持续告警；核心安全能力不受影响。详见 [licensing.md](licensing.md)、[security.md](security.md) 与 [m4b-t3-license.md](verification/m4b-t3-license.md)。
+
+## 11. 候选部署包与 M7 部署体验验证
+
+### 11.1 生成候选部署包
+
+```bash
+bash scripts/ops/package-release.sh --version 0.9.0-m7-candidate
+```
+
+- 产出（默认 `artifacts/deployment/`）：
+  - `imagingflow-gateway-<version>-linux-x64.tar.gz`
+  - `imagingflow-gateway-<version>-linux-x64.tar.gz.sha256`
+  - 包里 `manifest.json` 记录每个条目的大小与 SHA-256；同时写入 `artifacts/verification/m7-t3-candidate-package.json` 证据。
+- 包内容：`api/`（已发布 ApiHost）、`worker/`（已发布 WorkerHost）、`deployment/systemd/`、`deployment/docker/`、`docker-compose.yml`、`.env.example`、`scripts/ops/`、部署/运维/排障/合规文档、`README.md`、`LICENSE`、`SECURITY.md`。
+- 运行时要求：目标主机已安装 .NET 10 ASP.NET Runtime（框架依赖发布，非 self-contained）与 PostgreSQL 客户端工具（`psql`/`pg_dump`/`pg_restore`，备份恢复脚本使用）。如需完全离线，在构建端生成包后仅复制 tar.gz，目标主机无需访问 NuGet。
+- 包用于 **systemd/原生主机** 部署（`api/` 与 `worker/` 为已发布程序集）；Docker Compose 部署需从源码仓库构建镜像（`docker compose up -d --build` 或 `scripts/dev/verify-docker.sh`），必要时将镜像 `docker save` 后分发到离线主机。
+
+**校验与解包：**
+
+```bash
+cd artifacts/deployment
+sha256sum -c imagingflow-gateway-0.9.0-m7-candidate-linux-x64.tar.gz.sha256
+tar -tzf imagingflow-gateway-0.9.0-m7-candidate-linux-x64.tar.gz | head -30
+tar -xzf imagingflow-gateway-0.9.0-m7-candidate-linux-x64.tar.gz -C /opt/imagingflow/releases/0.9.0-m7-candidate
+# 核对 manifest 中条目哈希（示例由 python 校验）
+python3 - <<'PY'
+import hashlib, json, os
+root = "/opt/imagingflow/releases/0.9.0-m7-candidate"
+manifest = json.load(open(os.path.join(root, "manifest.json")))
+for entry in manifest["entries"]:
+    path = os.path.join(root, entry["path"])
+    assert os.path.getsize(path) == entry["sizeBytes"], entry["path"]
+    assert hashlib.sha256(open(path, "rb").read()).hexdigest() == entry["sha256"], entry["path"]
+print("manifest ok:", manifest["entryCount"], "entries")
+PY
+```
+
+### 11.2 使用候选包升级/回滚（systemd）
+
+1. 解包到新的版本目录 `/opt/imagingflow/releases/<version>`，核对 `manifest.json` 与 SHA-256；不要覆盖正在运行的版本目录。
+2. 按第 2 节要求确认 `/etc/imagingflow/imagingflow.env`、数据目录归属、`/usr/bin/dotnet`（或调整 unit 中 `ExecStart` 为实际 dotnet 路径）。
+3. 令 `current` 指向新版本（或按 `scripts/ops/upgrade.sh` 流程运行迁移/备份），重启 `imagingflow-api`、`imagingflow-worker` 并验证 `/health/live`、`/health/ready` 与 `/metrics`。
+4. 回滚：`current` 指回旧版本目录并重启服务；数据库迁移仅在确认向前兼容时保留，否则按 [operations.md](operations.md) §8 从备份恢复。先备份再升级。
+
+### 11.3 M7 部署体验验证
+
+```bash
+# 完整模式（Docker + systemd 静态校验 + 候选包生成/校验）
+DOTNET_SDK_IMAGE=mcr.m.daocloud.io/dotnet/sdk:10.0 \
+DOTNET_ASPNET_IMAGE=mcr.m.daocloud.io/dotnet/aspnet:10.0 \
+bash scripts/test/m7-deployment.sh
+
+# 无 Docker 环境（systemd 静态校验 + 候选包）
+bash scripts/test/m7-deployment.sh --skip-docker
+```
+
+- 结果记录：`artifacts/verification/m7-t3-deployment-results.json`，详细步骤与证据见 [verification/m7-t3-deployment.md](verification/m7-t3-deployment.md)。
+- 干净卷部署演练使用独立 Compose 项目名 `ifgw-m7-deploy`，结束后自动 `docker compose down -v` 清理，不污染本地开发卷。
+- 当前环境直连 `mcr.microsoft.com` 可能受网络策略影响；示例使用本机已缓存镜像的镜像地址覆盖 `DOTNET_SDK_IMAGE`/`DOTNET_ASPNET_IMAGE`（与 M1-T6 记录一致）。生产/客户环境应按实际镜像仓库配置。
+- **平台边界：** 本轮在 Linux 验证容器与原生部署流程；Windows 原生主机未实测，Windows 客户优先使用 Docker Desktop / WSL2，按 [known-issues.md](known-issues.md) `M7-OBS-003` 跟踪。
+

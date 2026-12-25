@@ -77,3 +77,35 @@ docker compose ps
 docker compose logs --tail=200 api worker postgres
 docker compose config --quiet
 ```
+
+## 6. M7 试用期常见问题
+
+### 6.1 Docker 构建卡在拉取基础镜像
+
+- 现象：`docker compose up --build` 长时间停在 `FROM mcr.microsoft.com/dotnet/sdk:10.0`，或日志出现连接重置/超时。
+- 处理：在可访问的镜像仓库环境重试，或通过 `DOTNET_SDK_IMAGE` / `DOTNET_ASPNET_IMAGE` 指定同一主版本的内部镜像/已缓存镜像，例如：
+  ```bash
+  DOTNET_SDK_IMAGE=<registry>/dotnet/sdk:10.0 DOTNET_ASPNET_IMAGE=<registry>/dotnet/aspnet:10.0 \
+    bash scripts/dev/verify-docker.sh
+  ```
+- 离线 Docker 主机：在可构建主机 `docker save` api/worker 镜像后传输导入，或将部署切换为 systemd 候选包。
+
+### 6.2 长稳/负载下投递吞吐异常偏低
+
+- 现象：接收仍成功但 `Delivered` 长时间不增长；Worker 日志出现 `Queue worker lost job lease` 或每个对象完成后约 20 秒无新任务 claim。
+- 处理：确认版本包含 M7-DEF-001 修复（`QueueSchedulerHostedService.RunHeartbeatAsync` 使用任务级租约取消令牌）；同时检查目标 `storescp` 是否健康、是否因并发/单连接限制导致失败重试退避。清理方法见 [known-issues.md](known-issues.md)。
+- 排查命令：查询 `transfer_job` 状态分组与最近 `last_error_code`；查看 `transfer_attempt`；对目标端口执行 C-ECHO（`echoscu -aec <AE> <host> <port>`）。
+
+### 6.3 候选包校验失败或部署启动失败
+
+- `sha256sum -c` 或 `manifest.json` 校验失败：重新传输/重新生成包，禁止使用损坏包上线。
+- systemd 报 `ExecStart` 找不到 `/usr/bin/dotnet`：安装 .NET 10 ASP.NET Runtime 到 `/usr/bin/dotnet`，或按现场安装路径修改 unit 并 `systemctl daemon-reload`（注意保持 `ProtectSystem=strict` 与 `ReadWritePaths` 最小权限）。
+- 启动报数据目录/备份目录权限错误：确认 `imagingflow` 服务用户对 `/var/lib/imagingflow`、API 对 `/var/backups/imagingflow` 有读写权限；Worker 不应持有备份目录写权限。
+- 健康检查失败：按 [operations.md](operations.md) §3 检查 `/health/live` 与 `/health/ready`；`/health/ready` 包含 database/spool/dicom_listener 检查原因。
+
+### 6.4 互操作/合规脚本失败
+
+- `m7-interop.sh` 报缺少 `echoscu/storescu/storescp`：安装 DCMTK 3.6.x；报 Docker 不可用：确保 Docker daemon 可访问（Testcontainers 需要）。
+- `m7-compliance.sh` 报敏感键命中：从证据 JSON 移除 `password`、`secret`、`connectionString`、`apiKey`、`token`、`privateKey` 等字段；不要将 `.env` 或原始日志放入 `artifacts/verification/`。
+- 文档/对外材料被指绝对合规措辞：按 [compliance-boundary.md](compliance-boundary.md) §10 改为客观描述技术控制与验证范围，删除认证式或绝对保证类表述。
+
