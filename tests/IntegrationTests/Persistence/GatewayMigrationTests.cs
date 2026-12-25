@@ -46,6 +46,7 @@ public sealed class GatewayMigrationTests(PostgresContainerFixture fixture)
         "deidentification_profile",
         "dicom_node",
         "dicom_object",
+        "export_cleanup_record",
         "export_item",
         "export_job",
         "research_query",
@@ -67,6 +68,7 @@ public sealed class GatewayMigrationTests(PostgresContainerFixture fixture)
         "cleanup_job",
         "deidentification_profile",
         "deident_mapping",
+        "export_cleanup_record",
         "export_item",
         "export_job",
         "research_query",
@@ -109,7 +111,7 @@ public sealed class GatewayMigrationTests(PostgresContainerFixture fixture)
         var secondApplied = (await context.Database.GetAppliedMigrationsAsync()).ToArray();
 
         Assert.Equal(firstApplied, secondApplied);
-        Assert.Equal(8, secondApplied.Length);
+        Assert.Equal(9, secondApplied.Length);
         Assert.Contains(secondApplied, id => id.EndsWith("_AddStorageLifecycleSchema", StringComparison.Ordinal));
         Assert.Contains(secondApplied, id => id.EndsWith("_AddStorageProtectionSchema", StringComparison.Ordinal));
         Assert.Contains(secondApplied, id => id.EndsWith("_AddTransferJobStateMachine", StringComparison.Ordinal));
@@ -117,6 +119,7 @@ public sealed class GatewayMigrationTests(PostgresContainerFixture fixture)
         Assert.Contains(secondApplied, id => id.EndsWith("_AddAuthPersistence", StringComparison.Ordinal));
         Assert.Contains(secondApplied, id => id.EndsWith("_AddAlertEvents", StringComparison.Ordinal));
         Assert.Contains(secondApplied, id => id.EndsWith("_AddDicomNodeUseTls", StringComparison.Ordinal));
+        Assert.Contains(secondApplied, id => id.EndsWith("_M6ResearchSchema", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -141,6 +144,7 @@ public sealed class GatewayMigrationTests(PostgresContainerFixture fixture)
         Assert.Contains(migrationIds, id => id.EndsWith("_AddAlertEvents", StringComparison.Ordinal));
         Assert.Contains(migrationIds, id => id.EndsWith("_AddDicomNodeUseTls", StringComparison.Ordinal));
         Assert.Contains(migrationIds, id => id.EndsWith("_AddStorageLifecycleSchema", StringComparison.Ordinal));
+        Assert.Contains(migrationIds, id => id.EndsWith("_M6ResearchSchema", StringComparison.Ordinal));
 
         var allUpOperations = new List<MigrationOperation>();
         foreach (var migrationId in migrationIds)

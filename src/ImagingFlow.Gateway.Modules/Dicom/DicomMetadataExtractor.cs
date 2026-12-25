@@ -38,7 +38,10 @@ public static class DicomMetadataExtractor
             GetOptionalString(dataset, DicomTag.Modality),
             GetOptionalString(dataset, DicomTag.StudyDescription),
             transferSyntaxUid!,
-            string.IsNullOrWhiteSpace(sourceAeTitle) ? null : sourceAeTitle.Trim());
+            string.IsNullOrWhiteSpace(sourceAeTitle) ? null : sourceAeTitle.Trim(),
+            GetOptionalDate(dataset, DicomTag.StudyDate),
+            GetOptionalDate(dataset, DicomTag.SeriesDate),
+            GetOptionalString(dataset, DicomTag.BodyPartExamined));
     }
 
     public static string ResolveTransferSyntaxUid(string? fileMetaTransferSyntaxUid, string? datasetTransferSyntaxUid)
@@ -60,6 +63,16 @@ public static class DicomMetadataExtractor
         }
 
         return value;
+    }
+
+    private static DateOnly? GetOptionalDate(DicomDataset dataset, DicomTag tag)
+    {
+        if (!dataset.TryGetSingleValue<string>(tag, out var value) || string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        return DateOnly.TryParseExact(value.Trim(), "yyyyMMdd", out var date) ? date : null;
     }
 
     private static string? GetOptionalString(DicomDataset dataset, DicomTag tag)

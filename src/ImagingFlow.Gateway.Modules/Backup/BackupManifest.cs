@@ -11,11 +11,13 @@ public static class BackupLayout
     public const string ConfigFileName = "config.json";
     public const string ExcludedDataProtectionKeyRing = "dataprotection_key_ring";
     public const string ExcludedDeidentMappingData = "deident_mapping_data";
+    public const string ExcludedResearchMappingKey = "research_mapping_key";
 
     public static readonly IReadOnlyList<string> ExcludedItems =
     [
         ExcludedDataProtectionKeyRing,
         ExcludedDeidentMappingData,
+        ExcludedResearchMappingKey,
     ];
 }
 

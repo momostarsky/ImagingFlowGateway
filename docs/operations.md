@@ -363,3 +363,29 @@ curl -s -H "X-Api-Key: <reader-key>" "http://127.0.0.1:5080/api/v1/alerts?page=1
 - 本地文件未删除：查看 `cleanup_record` 或跳过原因码；`LICENSE_RESTRICTED`/`HIGH_RISK_NOT_ALLOWED`/`COPY_NOT_VERIFIED`/`ARCHIVE_SIZE_MISMATCH`/`ARCHIVE_CHECKSUM_MISMATCH` 均表示安全门禁拦截。
 - 恢复失败：查看响应 `items[].errorCode` 与 `archive_restore_failed` 告警；确认副本 `status=Verified` 且远端挂载可读。
 
+
+
+## 10. 科研筛选与匿名化导出（M6）
+
+配置、Profile 模式差异、烧录放行与清理运维详见 [anonymization-and-research-export.md](./anonymization-and-research-export.md)，合规边界见 [compliance-boundary.md](./compliance-boundary.md)。
+
+### 10.1 关键配置
+
+- `Research:MappingKeyPath`：32 字节映射密钥 Base64 文件（权限 0400）；空值或不可读时导出失败关闭，错误码 `MAPPING_KEY_UNAVAILABLE`/`MAPPING_KEY_PERMISSION_INSECURE`。密钥文件不进入普通备份。
+- `Research:ExportRelativePath`（默认 `export`）、`Research:ExportCleanupEnabled`（默认 `false`）、`Research:ExportCleanupRetentionDays`（默认 `30`）。
+- `Research:MaxQueryObjects`（默认 50000）、`Research:MaxQueryBytes`（默认 2 TiB）。
+- `Research:MappingAccessRoles`（默认 `admin`）、`Research:ReidentificationEnabled`（默认 `false`）、`Research:BurnedInOverrideEnabled`（默认 `true`）。
+
+### 10.2 导出区与缓存保护
+
+- 导出写入 `<DataRootPath>/export/jobs/<jobId>/`，使用容量预留与临时文件 + rename；导出区不足或存储保护 Critical/Unavailable 时任务 `PausedByStorageProtection`，不阻塞 Spool 接收。
+- `ExportCleanupService` 默认关闭；启用后仅清理超过保留期且未处于活动/待下载/被引用状态的导出目录，先写 `export_cleanup_record` 再删除。
+- 下载/交付需要 `research_exporter` 或 `admin`；映射表默认仅 `admin` 可访问；重标识默认禁用。
+- 备份排除：`BackupLayout.ExcludedItems` 包含 `data_protection_key_ring`、`deident_mapping_data`、`research_mapping_key`；恢复前检查必须包含这三项。
+
+### 10.3 故障排查
+
+- `EXPORT_STORAGE_CRITICAL` / `EXPORT_CAPACITY_INSUFFICIENT`：释放导出区空间或检查存储保护状态后重试任务。
+- `EXPORT_PHI_SCAN_FAILED`：导出产物 PHI 扫描命中，交付目录已删除且已导出项置失败；纠正数据或规则后重试。
+- `DEID_BURNED_IN_BLOCKED`：像素烧录风险，需授权用户显式放行（审计 `DEID_BURNED_IN_OVERRIDE`）或从源头处理。
+- `MAPPING_KEY_UNAVAILABLE` / `MAPPING_KEY_PERMISSION_INSECURE`：检查 `Research:MappingKeyPath` 路径、内容长度与 `0400` 权限。

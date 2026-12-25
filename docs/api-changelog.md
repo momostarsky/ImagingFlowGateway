@@ -2,6 +2,24 @@
 
 本文档记录 ImagingFlow Gateway HTTP 管理 API（版本前缀 `/api/v1`）的契约变更、破坏性变更与迁移说明。破坏性变更必须在合并前登记于此，并与 `docs/logging-and-error-codes.md` 的错误码/错误响应规范保持同步。
 
+## 0.9.0-dev（M6，2026-12-25）
+
+### 新增
+
+- **科研筛选**：`POST /api/v1/research/query`（策略 `ResearchExporter`），请求体含 `filter` 与可选 `name`；成功返回 Study/Series/Object 计数、预估字节、排除摘要与匹配对象摘要（无原始 PHI）。筛选字段非法返回 400 `RESEARCH_FILTER_INVALID`；超上限返回 400 `RESEARCH_QUERY_LIMIT_*`，空集按筛选校验返回 400 `RESEARCH_QUERY_EMPTY`。
+- **Profile**：`GET /api/v1/deidentification/profiles`、`POST /api/v1/deidentification/profiles`（策略 `ResearchExporter`；创建仅 `admin` 可用，非 `admin` 返回 403）；请求 `profileType` 接受 `StrictSafeHarbor`/`LongitudinalShift`/`Custom`（忽略大小写），非法角色/参数返回 400 `PROFILE_VALIDATION_FAILED`/`PROFILE_INVALID_DATE_SHIFT`。
+- **导出任务**：`POST /api/v1/research/exports`、`GET /api/v1/research/exports`、`GET /api/v1/research/exports/{id}`、`POST .../cancel`、`POST .../retry`、`POST .../burned-in/override`（策略 `ResearchExporter`，放行仅 `admin`）；导出状态/Profile 类型对外均为字符串枚举。创建返回 201 与 `Location`；任务不存在 404 `EXPORT_JOB_NOT_FOUND`；非法状态 409 `EXPORT_INVALID_STATE`。
+- **交付下载**：`GET /api/v1/research/exports/{id}/manifest`、`.../report`、`.../package`（策略 `ResearchExporter`）；未完成返回 409 `EXPORT_*_NOT_READY`；下载写审计。
+- **映射与重标识**：`GET /api/v1/deidentification/mappings`（需 `MappingAccessRoles` 权限，默认 `admin`）、`POST /api/v1/deidentification/reidentify`（默认禁用返回 403 `REIDENTIFY_DISABLED`；需独立授权）。响应不返回原始患者标识；数据库映射值均为 `v1:` 密文。
+- **UI**：新增 `/Research` 页面（`research_exporter`/`admin` 可见），支持筛选预览、Profile 选择、创建/查看/取消/重试导出、下载与放行，三语资源 zh-CN/en/es。
+- **迁移**：新增 `M6ResearchSchema`（`research_query`、`deidentification_profile`、`deident_mapping`、`export_job`、`export_item`、`export_cleanup_record`）。
+
+### 兼容性说明
+
+- 均为非破坏性新增；既有认证方式、错误体结构 `{ code, message, details }` 与角色策略保持不变。
+- 新增角色策略 `research_exporter`；既有 `admin`/`operator`/`readonly`/`auditor` 权限默认不变。
+- OpenAPI `GET /openapi/v1.json` 自动覆盖新增路径；`Research:ReidentificationEnabled=false` 与 `Research:BurnedInOverrideEnabled=true` 为默认值。
+
 ## 1.1.0-dev（M5，2026-12-25）
 
 ### 新增

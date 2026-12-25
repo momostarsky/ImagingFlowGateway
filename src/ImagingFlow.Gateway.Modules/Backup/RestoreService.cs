@@ -365,7 +365,8 @@ public sealed partial class RestoreService
 
         if (manifest.ExcludedItems is null
             || !manifest.ExcludedItems.Contains(BackupLayout.ExcludedDataProtectionKeyRing, StringComparer.Ordinal)
-            || !manifest.ExcludedItems.Contains(BackupLayout.ExcludedDeidentMappingData, StringComparer.Ordinal))
+            || !manifest.ExcludedItems.Contains(BackupLayout.ExcludedDeidentMappingData, StringComparer.Ordinal)
+            || !manifest.ExcludedItems.Contains(BackupLayout.ExcludedResearchMappingKey, StringComparer.Ordinal))
         {
             return "备份清单缺少排除项声明。";
         }

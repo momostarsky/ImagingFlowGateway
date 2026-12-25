@@ -50,6 +50,9 @@ internal sealed class DicomObjectConfiguration : IEntityTypeConfiguration<DicomO
         builder.Property(item => item.StudyUid).HasColumnName("study_uid").HasMaxLength(64).IsRequired();
         builder.Property(item => item.SeriesUid).HasColumnName("series_uid").HasMaxLength(64).IsRequired();
         builder.Property(item => item.Modality).HasColumnName("modality").HasMaxLength(16);
+        builder.Property(item => item.StudyDate).HasColumnName("study_date");
+        builder.Property(item => item.SeriesDate).HasColumnName("series_date");
+        builder.Property(item => item.BodyPartExamined).HasColumnName("body_part_examined").HasMaxLength(64);
         builder.Property(item => item.FilePath).HasColumnName("file_path").HasMaxLength(1024).IsRequired();
         builder.Property(item => item.Size).HasColumnName("size");
         builder.Property(item => item.Checksum).HasColumnName("checksum").HasMaxLength(128).IsRequired();
@@ -366,6 +369,9 @@ internal sealed class ResearchQueryConfiguration : IEntityTypeConfiguration<Rese
         builder.Property(query => query.Id).HasColumnName("id");
         builder.Property(query => query.Name).HasColumnName("name").HasMaxLength(200).IsRequired();
         builder.Property(query => query.FilterExpression).HasColumnName("filter_expression").HasColumnType("jsonb").IsRequired();
+        builder.Property(query => query.FilterSnapshot).HasColumnName("filter_snapshot").HasColumnType("jsonb").IsRequired();
+        builder.Property(query => query.MatchedObjectIds).HasColumnName("matched_object_ids").HasColumnType("jsonb").IsRequired();
+        builder.Property(query => query.ExcludedReasons).HasColumnName("excluded_reasons").HasColumnType("jsonb").IsRequired();
         builder.Property(query => query.MatchedStudyCount).HasColumnName("matched_study_count");
         builder.Property(query => query.MatchedObjectCount).HasColumnName("matched_object_count");
         builder.Property(query => query.EstimatedBytes).HasColumnName("estimated_bytes");
@@ -384,7 +390,11 @@ internal sealed class ExportJobConfiguration : IEntityTypeConfiguration<ExportJo
         builder.Property(job => job.QueryId).HasColumnName("query_id");
         builder.Property(job => job.ProfileId).HasColumnName("profile_id");
         builder.Property(job => job.ProfileSnapshotHash).HasColumnName("profile_snapshot_hash").HasMaxLength(128).IsRequired();
-        builder.Property(job => job.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(job => job.Status).HasColumnName("status").HasMaxLength(16)
+            .HasConversion(
+                status => status == ExportJobStatus.PausedByStorageProtection ? "PausedStorage" : status.ToString(),
+                value => value == "PausedStorage" ? ExportJobStatus.PausedByStorageProtection : Enum.Parse<ExportJobStatus>(value))
+            .IsRequired();
         builder.Property(job => job.DestinationPath).HasColumnName("destination_path").HasMaxLength(1024).IsRequired();
         builder.Property(job => job.TotalObjects).HasColumnName("total_objects");
         builder.Property(job => job.ExportedObjects).HasColumnName("exported_objects");
@@ -394,7 +404,13 @@ internal sealed class ExportJobConfiguration : IEntityTypeConfiguration<ExportJo
         builder.Property(job => job.PackageSha256).HasColumnName("package_sha256").HasMaxLength(128);
         builder.Property(job => job.StartedAt).HasColumnName("started_at");
         builder.Property(job => job.FinishedAt).HasColumnName("finished_at");
+        builder.Property(job => job.PausedAt).HasColumnName("paused_at");
+        builder.Property(job => job.CleanedAt).HasColumnName("cleaned_at");
         builder.Property(job => job.CreatedBy).HasColumnName("created_by").HasMaxLength(200).IsRequired();
+        builder.Property(job => job.CreatedAt).HasColumnName("created_at");
+        builder.Property(job => job.ErrorCode).HasColumnName("error_code").HasMaxLength(64);
+        builder.Property(job => job.ErrorMessage).HasColumnName("error_message");
+        builder.Property(job => job.BurnedInOverrideJson).HasColumnName("burned_in_override").HasColumnType("jsonb");
         builder.HasIndex(job => job.Status);
         builder.HasOne<ResearchQuery>().WithMany().HasForeignKey(job => job.QueryId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<DeidentificationProfile>().WithMany().HasForeignKey(job => job.ProfileId).OnDelete(DeleteBehavior.Restrict);
@@ -434,10 +450,31 @@ internal sealed class DeidentMappingConfiguration : IEntityTypeConfiguration<Dei
         builder.Property(mapping => mapping.ExportJobId).HasColumnName("export_job_id");
         builder.Property(mapping => mapping.EntityType).HasColumnName("entity_type").HasConversion<string>().HasMaxLength(16).IsRequired();
         builder.Property(mapping => mapping.SourceKey).HasColumnName("source_key").HasMaxLength(256).IsRequired();
+        builder.Property(mapping => mapping.SourceKeyHash).HasColumnName("source_key_hash").HasMaxLength(128).IsRequired();
         builder.Property(mapping => mapping.TargetValue).HasColumnName("target_value").HasMaxLength(256).IsRequired();
         builder.Property(mapping => mapping.CreatedAt).HasColumnName("created_at");
         builder.HasIndex(mapping => new { mapping.ExportJobId, mapping.EntityType, mapping.SourceKey }).IsUnique();
+        builder.HasIndex(mapping => new { mapping.ExportJobId, mapping.EntityType, mapping.SourceKeyHash }).IsUnique();
         builder.HasOne<ExportJob>().WithMany().HasForeignKey(mapping => mapping.ExportJobId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class ExportCleanupRecordConfiguration : IEntityTypeConfiguration<ExportCleanupRecord>
+{
+    public void Configure(EntityTypeBuilder<ExportCleanupRecord> builder)
+    {
+        builder.ToTable("export_cleanup_record");
+        builder.HasKey(record => record.Id);
+        builder.Property(record => record.Id).HasColumnName("id");
+        builder.Property(record => record.ExportJobId).HasColumnName("export_job_id");
+        builder.Property(record => record.Path).HasColumnName("path").HasMaxLength(1024).IsRequired();
+        builder.Property(record => record.DeletedBytes).HasColumnName("deleted_bytes");
+        builder.Property(record => record.Reason).HasColumnName("reason").HasMaxLength(200).IsRequired();
+        builder.Property(record => record.Outcome).HasColumnName("outcome").HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(record => record.CreatedAt).HasColumnName("created_at");
+        builder.Property(record => record.DeletedAt).HasColumnName("deleted_at");
+        builder.HasIndex(record => record.ExportJobId);
+        builder.HasOne<ExportJob>().WithMany().HasForeignKey(record => record.ExportJobId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

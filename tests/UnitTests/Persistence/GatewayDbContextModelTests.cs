@@ -21,6 +21,7 @@ public sealed class GatewayDbContextModelTests
         "deidentification_profile",
         "dicom_node",
         "dicom_object",
+        "export_cleanup_record",
         "export_item",
         "export_job",
         "research_query",
@@ -62,7 +63,7 @@ public sealed class GatewayDbContextModelTests
     {
         using var context = CreateContext();
 
-        Assert.Equal(24, context.Model.GetEntityTypes().Count());
+        Assert.Equal(25, context.Model.GetEntityTypes().Count());
         Assert.NotNull(context.AppUsers);
         Assert.NotNull(context.ApiTokens);
         Assert.NotNull(context.DicomNodes);
@@ -86,6 +87,7 @@ public sealed class GatewayDbContextModelTests
         Assert.NotNull(context.ExportJobs);
         Assert.NotNull(context.ExportItems);
         Assert.NotNull(context.DeidentMappings);
+        Assert.NotNull(context.ExportCleanupRecords);
         Assert.NotNull(context.AlertEvents);
     }
 
@@ -173,8 +175,9 @@ public sealed class GatewayDbContextModelTests
         var property = entityType.GetProperties()
             .Single(prop => prop.GetColumnName() == columnName);
 
-        Assert.NotNull(property.GetTypeMapping().Converter);
-        Assert.Equal(typeof(string), property.GetProviderClrType());
+        var converter = property.GetTypeMapping().Converter;
+        Assert.NotNull(converter);
+        Assert.Equal(typeof(string), converter!.ProviderClrType);
     }
 
     [Theory]

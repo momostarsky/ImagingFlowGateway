@@ -46,6 +46,7 @@
 
   <ItemGroup>
     <Compile Include="../Shared/Ed25519TestSigner.cs" Link="TestSupport/Ed25519TestSigner.cs" />
+    <Compile Include="../Shared/SyntheticPhiDatasetFactory.cs" Link="TestSupport/SyntheticPhiDatasetFactory.cs" />
   </ItemGroup>
 
 </Project>

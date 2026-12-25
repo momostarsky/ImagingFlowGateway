@@ -13,6 +13,7 @@ public static class GatewayRoles
     public const string Operator = "operator";
     public const string ReadOnly = "readonly";
     public const string Auditor = "auditor";
+    public const string ResearchExporter = "research_exporter";
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -20,6 +21,7 @@ public static class GatewayRoles
         Operator,
         ReadOnly,
         Auditor,
+        ResearchExporter,
     ];
 
     public static bool IsValid(string? role)
@@ -35,6 +37,7 @@ public static class GatewayPolicies
     public const string Operator = "Operator";
     public const string Reader = "Reader";
     public const string Auditor = "Auditor";
+    public const string ResearchExporter = "ResearchExporter";
 }
 
 public static class AuthorizationPolicies
@@ -72,6 +75,12 @@ public static class AuthorizationPolicies
                 policy => policy
                     .RequireAuthenticatedUser()
                     .RequireRole(GatewayRoles.Admin, GatewayRoles.Auditor));
+
+            options.AddPolicy(
+                GatewayPolicies.ResearchExporter,
+                policy => policy
+                    .RequireAuthenticatedUser()
+                    .RequireRole(GatewayRoles.Admin, GatewayRoles.ResearchExporter));
         });
 
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, AuditAuthorizationMiddlewareResultHandler>();

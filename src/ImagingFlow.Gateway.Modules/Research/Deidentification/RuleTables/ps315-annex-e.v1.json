@@ -1,0 +1,630 @@
+{
+  "version": "ps315-annex-e.v1",
+  "name": "PS3.15 Annex E Basic Application Level Confidentiality Profile",
+  "description": "DICOM PS3.15 基本应用级保密性 Profile 的声明式标签动作表；未覆盖标签默认移除。",
+  "safeHarborDeclared": true,
+  "rules": [
+    {
+      "tag": "0010,1020",
+      "action": "KEEP",
+      "reason": "RetainPatientCharacteristics:PatientSize",
+      "option": "RetainPatientCharacteristics"
+    },
+    {
+      "tag": "0010,1030",
+      "action": "KEEP",
+      "reason": "RetainPatientCharacteristics:PatientWeight",
+      "option": "RetainPatientCharacteristics"
+    },
+    {
+      "tag": "0008,0070",
+      "action": "KEEP",
+      "reason": "RetainDeviceIdentity:Manufacturer",
+      "option": "RetainDeviceIdentity"
+    },
+    {
+      "tag": "0008,1090",
+      "action": "KEEP",
+      "reason": "RetainDeviceIdentity:ManufacturerModelName",
+      "option": "RetainDeviceIdentity"
+    },
+    {
+      "tag": "0008,0080",
+      "action": "KEEP",
+      "reason": "RetainInstitutionIdentity:InstitutionName",
+      "option": "RetainInstitutionIdentity"
+    },
+    {
+      "tag": "0008,0020",
+      "action": "DATE_SHIFT",
+      "reason": "StudyDate"
+    },
+    {
+      "tag": "0008,0021",
+      "action": "DATE_SHIFT",
+      "reason": "SeriesDate"
+    },
+    {
+      "tag": "0008,0022",
+      "action": "DATE_SHIFT",
+      "reason": "AcquisitionDate"
+    },
+    {
+      "tag": "0008,0023",
+      "action": "DATE_SHIFT",
+      "reason": "ContentDate"
+    },
+    {
+      "tag": "0008,002A",
+      "action": "DATE_SHIFT",
+      "reason": "AcquisitionDateTime"
+    },
+    {
+      "tag": "0008,0030",
+      "action": "KEEP",
+      "reason": "StudyTime"
+    },
+    {
+      "tag": "0008,0031",
+      "action": "KEEP",
+      "reason": "SeriesTime"
+    },
+    {
+      "tag": "0008,0032",
+      "action": "KEEP",
+      "reason": "AcquisitionTime"
+    },
+    {
+      "tag": "0008,0033",
+      "action": "KEEP",
+      "reason": "ContentTime"
+    },
+    {
+      "tag": "0010,1010",
+      "action": "AGE_GENERALIZE",
+      "reason": "PatientAge"
+    },
+    {
+      "tag": "0010,0030",
+      "action": "REMOVE",
+      "reason": "PatientBirthDate"
+    },
+    {
+      "tag": "0010,0032",
+      "action": "REMOVE",
+      "reason": "PatientBirthTime"
+    },
+    {
+      "tag": "0010,1000",
+      "action": "REMOVE",
+      "reason": "OtherPatientIDs"
+    },
+    {
+      "tag": "0010,1001",
+      "action": "REMOVE",
+      "reason": "OtherPatientNames"
+    },
+    {
+      "tag": "0010,1002",
+      "action": "REMOVE",
+      "reason": "OtherPatientIDsSequence"
+    },
+    {
+      "tag": "0010,0010",
+      "action": "REMOVE",
+      "reason": "PatientName"
+    },
+    {
+      "tag": "0010,0020",
+      "action": "REMOVE",
+      "reason": "PatientID"
+    },
+    {
+      "tag": "0010,0021",
+      "action": "REMOVE",
+      "reason": "IssuerOfPatientID"
+    },
+    {
+      "tag": "0010,1040",
+      "action": "REMOVE",
+      "reason": "PatientAddress"
+    },
+    {
+      "tag": "0010,2154",
+      "action": "REMOVE",
+      "reason": "PatientTelephoneNumbers"
+    },
+    {
+      "tag": "0010,2160",
+      "action": "REMOVE",
+      "reason": "EthnicGroup"
+    },
+    {
+      "tag": "0010,4000",
+      "action": "REMOVE",
+      "reason": "PatientComments"
+    },
+    {
+      "tag": "0008,0050",
+      "action": "REMOVE",
+      "reason": "AccessionNumber"
+    },
+    {
+      "tag": "0020,0010",
+      "action": "REMOVE",
+      "reason": "StudyID"
+    },
+    {
+      "tag": "0008,0080",
+      "action": "REMOVE",
+      "reason": "InstitutionName"
+    },
+    {
+      "tag": "0008,0081",
+      "action": "REMOVE",
+      "reason": "InstitutionAddress"
+    },
+    {
+      "tag": "0008,1040",
+      "action": "REMOVE",
+      "reason": "InstitutionalDepartmentName"
+    },
+    {
+      "tag": "0008,0090",
+      "action": "REMOVE",
+      "reason": "ReferringPhysicianName"
+    },
+    {
+      "tag": "0008,0092",
+      "action": "REMOVE",
+      "reason": "ReferringPhysicianAddress"
+    },
+    {
+      "tag": "0008,0094",
+      "action": "REMOVE",
+      "reason": "ReferringPhysicianTelephoneNumbers"
+    },
+    {
+      "tag": "0008,1048",
+      "action": "REMOVE",
+      "reason": "PhysiciansOfRecord"
+    },
+    {
+      "tag": "0008,1050",
+      "action": "REMOVE",
+      "reason": "PerformingPhysicianName"
+    },
+    {
+      "tag": "0008,1060",
+      "action": "REMOVE",
+      "reason": "NameOfPhysiciansReadingStudy"
+    },
+    {
+      "tag": "0008,1070",
+      "action": "REMOVE",
+      "reason": "OperatorsName"
+    },
+    {
+      "tag": "0008,1010",
+      "action": "REMOVE",
+      "reason": "StationName"
+    },
+    {
+      "tag": "0018,1000",
+      "action": "REMOVE",
+      "reason": "DeviceSerialNumber"
+    },
+    {
+      "tag": "0018,1030",
+      "action": "REMOVE",
+      "reason": "ProtocolName"
+    },
+    {
+      "tag": "0008,1030",
+      "action": "CLEAN_TEXT",
+      "reason": "StudyDescription"
+    },
+    {
+      "tag": "0008,103E",
+      "action": "CLEAN_TEXT",
+      "reason": "SeriesDescription"
+    },
+    {
+      "tag": "0008,0018",
+      "action": "UID_REMAP",
+      "reason": "SOPInstanceUID"
+    },
+    {
+      "tag": "0020,000D",
+      "action": "UID_REMAP",
+      "reason": "StudyInstanceUID"
+    },
+    {
+      "tag": "0020,000E",
+      "action": "UID_REMAP",
+      "reason": "SeriesInstanceUID"
+    },
+    {
+      "tag": "0020,0052",
+      "action": "UID_REMAP",
+      "reason": "FrameOfReferenceUID"
+    },
+    {
+      "tag": "0020,0200",
+      "action": "UID_REMAP",
+      "reason": "SynchronizationFrameOfReferenceUID"
+    },
+    {
+      "tag": "0008,1150",
+      "action": "KEEP",
+      "reason": "ReferencedSOPClassUID"
+    },
+    {
+      "tag": "0008,1155",
+      "action": "UID_REMAP",
+      "reason": "ReferencedSOPInstanceUID"
+    },
+    {
+      "tag": "0002,0002",
+      "action": "KEEP",
+      "reason": "MediaStorageSOPClassUID"
+    },
+    {
+      "tag": "0002,0003",
+      "action": "UID_REMAP",
+      "reason": "MediaStorageSOPInstanceUID"
+    },
+    {
+      "tag": "0002,0010",
+      "action": "KEEP",
+      "reason": "TransferSyntaxUID"
+    },
+    {
+      "tag": "0002,0012",
+      "action": "KEEP",
+      "reason": "ImplementationClassUID"
+    },
+    {
+      "tag": "0008,0005",
+      "action": "KEEP",
+      "reason": "SpecificCharacterSet"
+    },
+    {
+      "tag": "0008,0008",
+      "action": "KEEP",
+      "reason": "ImageType"
+    },
+    {
+      "tag": "0008,0016",
+      "action": "KEEP",
+      "reason": "SOPClassUID"
+    },
+    {
+      "tag": "0008,0020",
+      "action": "KEEP",
+      "reason": "StudyDate"
+    },
+    {
+      "tag": "0008,0021",
+      "action": "KEEP",
+      "reason": "SeriesDate"
+    },
+    {
+      "tag": "0008,0022",
+      "action": "KEEP",
+      "reason": "AcquisitionDate"
+    },
+    {
+      "tag": "0008,0023",
+      "action": "KEEP",
+      "reason": "ContentDate"
+    },
+    {
+      "tag": "0008,002A",
+      "action": "KEEP",
+      "reason": "AcquisitionDateTime"
+    },
+    {
+      "tag": "0008,0030",
+      "action": "KEEP",
+      "reason": "StudyTime"
+    },
+    {
+      "tag": "0008,0031",
+      "action": "KEEP",
+      "reason": "SeriesTime"
+    },
+    {
+      "tag": "0008,0032",
+      "action": "KEEP",
+      "reason": "AcquisitionTime"
+    },
+    {
+      "tag": "0008,0033",
+      "action": "KEEP",
+      "reason": "ContentTime"
+    },
+    {
+      "tag": "0008,0060",
+      "action": "KEEP",
+      "reason": "Modality"
+    },
+    {
+      "tag": "0008,0061",
+      "action": "KEEP",
+      "reason": "ModalitiesInStudy"
+    },
+    {
+      "tag": "0008,103E",
+      "action": "KEEP",
+      "reason": "SeriesDescription"
+    },
+    {
+      "tag": "0010,0040",
+      "action": "KEEP",
+      "reason": "PatientSex"
+    },
+    {
+      "tag": "0018,0015",
+      "action": "KEEP",
+      "reason": "BodyPartExamined"
+    },
+    {
+      "tag": "0018,0050",
+      "action": "KEEP",
+      "reason": "SliceThickness"
+    },
+    {
+      "tag": "0018,0088",
+      "action": "KEEP",
+      "reason": "SpacingBetweenSlices"
+    },
+    {
+      "tag": "0018,5101",
+      "action": "KEEP",
+      "reason": "ViewPosition"
+    },
+    {
+      "tag": "0020,0011",
+      "action": "KEEP",
+      "reason": "SeriesNumber"
+    },
+    {
+      "tag": "0020,0013",
+      "action": "KEEP",
+      "reason": "InstanceNumber"
+    },
+    {
+      "tag": "0020,0032",
+      "action": "KEEP",
+      "reason": "ImagePositionPatient"
+    },
+    {
+      "tag": "0020,0037",
+      "action": "KEEP",
+      "reason": "ImageOrientationPatient"
+    },
+    {
+      "tag": "0020,0060",
+      "action": "KEEP",
+      "reason": "Laterality"
+    },
+    {
+      "tag": "0020,0062",
+      "action": "KEEP",
+      "reason": "ImageLaterality"
+    },
+    {
+      "tag": "0020,1002",
+      "action": "KEEP",
+      "reason": "ImagesInAcquisition"
+    },
+    {
+      "tag": "0028,0002",
+      "action": "KEEP",
+      "reason": "SamplesPerPixel"
+    },
+    {
+      "tag": "0028,0004",
+      "action": "KEEP",
+      "reason": "PhotometricInterpretation"
+    },
+    {
+      "tag": "0028,0006",
+      "action": "KEEP",
+      "reason": "PlanarConfiguration"
+    },
+    {
+      "tag": "0028,0008",
+      "action": "KEEP",
+      "reason": "NumberOfFrames"
+    },
+    {
+      "tag": "0028,0010",
+      "action": "KEEP",
+      "reason": "Rows"
+    },
+    {
+      "tag": "0028,0011",
+      "action": "KEEP",
+      "reason": "Columns"
+    },
+    {
+      "tag": "0028,0030",
+      "action": "KEEP",
+      "reason": "PixelSpacing"
+    },
+    {
+      "tag": "0028,0100",
+      "action": "KEEP",
+      "reason": "BitsAllocated"
+    },
+    {
+      "tag": "0028,0101",
+      "action": "KEEP",
+      "reason": "BitsStored"
+    },
+    {
+      "tag": "0028,0102",
+      "action": "KEEP",
+      "reason": "HighBit"
+    },
+    {
+      "tag": "0028,0103",
+      "action": "KEEP",
+      "reason": "PixelRepresentation"
+    },
+    {
+      "tag": "0028,0301",
+      "action": "KEEP",
+      "reason": "BurnedInAnnotation"
+    },
+    {
+      "tag": "7FE0,0008",
+      "action": "KEEP",
+      "reason": "FloatPixelData"
+    },
+    {
+      "tag": "7FE0,0009",
+      "action": "KEEP",
+      "reason": "DoubleFloatPixelData"
+    },
+    {
+      "tag": "7FE0,0010",
+      "action": "KEEP",
+      "reason": "PixelData"
+    },
+    {
+      "tag": "0008,1032",
+      "action": "KEEP",
+      "reason": "ProcedureCodeSequence",
+      "appliesTo": [
+        "nested"
+      ]
+    },
+    {
+      "tag": "0008,1110",
+      "action": "KEEP",
+      "reason": "ReferencedStudySequence",
+      "appliesTo": [
+        "nested"
+      ]
+    },
+    {
+      "tag": "0008,1111",
+      "action": "KEEP",
+      "reason": "ReferencedPerformedProcedureStepSequence",
+      "appliesTo": [
+        "nested"
+      ]
+    },
+    {
+      "tag": "0008,1115",
+      "action": "KEEP",
+      "reason": "ReferencedSeriesSequence",
+      "appliesTo": [
+        "nested"
+      ]
+    },
+    {
+      "tag": "0008,1140",
+      "action": "KEEP",
+      "reason": "ReferencedImageSequence",
+      "appliesTo": [
+        "nested"
+      ]
+    },
+    {
+      "tag": "0008,114A",
+      "action": "KEEP",
+      "reason": "ReferencedInstanceSequence",
+      "appliesTo": [
+        "nested"
+      ]
+    },
+    {
+      "tag": "0008,2112",
+      "action": "KEEP",
+      "reason": "SourceImageSequence",
+      "appliesTo": [
+        "nested"
+      ]
+    },
+    {
+      "tag": "0008,9215",
+      "action": "KEEP",
+      "reason": "DerivationCodeSequence",
+      "appliesTo": [
+        "nested"
+      ]
+    },
+    {
+      "tag": "0040,A730",
+      "action": "KEEP",
+      "reason": "ContentSequence",
+      "appliesTo": [
+        "nested"
+      ]
+    },
+    {
+      "tag": "3006,0010",
+      "action": "KEEP",
+      "reason": "ReferencedFrameOfReferenceSequence",
+      "appliesTo": [
+        "nested"
+      ]
+    },
+    {
+      "tag": "5200,9229",
+      "action": "KEEP",
+      "reason": "SharedFunctionalGroupsSequence",
+      "appliesTo": [
+        "nested"
+      ]
+    },
+    {
+      "tag": "5200,9230",
+      "action": "KEEP",
+      "reason": "PerFrameFunctionalGroupsSequence",
+      "appliesTo": [
+        "nested"
+      ]
+    },
+    {
+      "tag": "*",
+      "action": "UID_REMAP",
+      "reason": "VR兜底:UI重映射",
+      "vr": [
+        "UI"
+      ]
+    },
+    {
+      "tag": "*",
+      "action": "DATE_SHIFT",
+      "reason": "VR兜底:日期偏移",
+      "vr": [
+        "DA",
+        "DT"
+      ]
+    },
+    {
+      "tag": "*",
+      "action": "AGE_GENERALIZE",
+      "reason": "VR兜底:年龄泛化",
+      "vr": [
+        "AS"
+      ]
+    },
+    {
+      "tag": "*",
+      "action": "KEEP",
+      "reason": "VR兜底:序列递归",
+      "vr": [
+        "SQ"
+      ],
+      "appliesTo": [
+        "nested"
+      ]
+    }
+  ]
+}

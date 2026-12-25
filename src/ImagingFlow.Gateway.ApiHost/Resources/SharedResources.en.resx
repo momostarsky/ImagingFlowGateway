@@ -347,4 +347,50 @@
   <data name="Error.RestoreFailed" xml:space="preserve"><value>Restore did not succeed; check details.</value></data>
   <data name="Message.ArchiveRetried" xml:space="preserve"><value>Archive sync retry was triggered.</value></data>
   <data name="Message.RestoreCompleted" xml:space="preserve"><value>Archive restore completed.</value></data>
+  <data name="Nav.Research" xml:space="preserve"><value>Research Export</value></data>
+  <data name="Page.Research.Title" xml:space="preserve"><value>Research Filter &amp; De-identification Export</value></data>
+  <data name="Page.Research.Subtitle" xml:space="preserve"><value>Filter and preview object sets by metadata, freeze the query, then generate de-identified research packages, manifests and reports.</value></data>
+  <data name="Page.Research.FilterTitle" xml:space="preserve"><value>Filter Criteria</value></data>
+  <data name="Page.Research.FilterHint" xml:space="preserve"><value>Filtering uses object metadata only; preview does not modify or export files.</value></data>
+  <data name="Page.Research.StudyDateFrom" xml:space="preserve"><value>Study Date From</value></data>
+  <data name="Page.Research.StudyDateTo" xml:space="preserve"><value>Study Date To</value></data>
+  <data name="Page.Research.Modality" xml:space="preserve"><value>Modality</value></data>
+  <data name="Page.Research.BodyPartExamined" xml:space="preserve"><value>Body Part Examined</value></data>
+  <data name="Page.Research.SourceAeTitle" xml:space="preserve"><value>Source AE Title</value></data>
+  <data name="Page.Research.ProfileLabel" xml:space="preserve"><value>De-identification Profile</value></data>
+  <data name="Page.Research.PreviewSubmit" xml:space="preserve"><value>Preview Matches</value></data>
+  <data name="Page.Research.ExportSubmit" xml:space="preserve"><value>Create Export Job</value></data>
+  <data name="Page.Research.PreviewSummary" xml:space="preserve"><value>Preview Result</value></data>
+  <data name="Page.Research.StudyCount" xml:space="preserve"><value>Studies</value></data>
+  <data name="Page.Research.SeriesCount" xml:space="preserve"><value>Series</value></data>
+  <data name="Page.Research.ObjectCount" xml:space="preserve"><value>Objects</value></data>
+  <data name="Page.Research.EstimatedBytes" xml:space="preserve"><value>Estimated Bytes</value></data>
+  <data name="Page.Research.Exclusions" xml:space="preserve"><value>Exclusions</value></data>
+  <data name="Page.Research.Quarantined" xml:space="preserve"><value>Quarantined</value></data>
+  <data name="Page.Research.Missing" xml:space="preserve"><value>Missing</value></data>
+  <data name="Page.Research.NonPersisted" xml:space="preserve"><value>Not Persisted</value></data>
+  <data name="Page.Research.FileMissing" xml:space="preserve"><value>File Missing</value></data>
+  <data name="Page.Research.Warnings" xml:space="preserve"><value>Warnings</value></data>
+  <data name="Page.Research.NoWarnings" xml:space="preserve"><value>No warnings</value></data>
+  <data name="Page.Research.JobsTitle" xml:space="preserve"><value>Export Jobs</value></data>
+  <data name="Page.Research.NoJobs" xml:space="preserve"><value>No export jobs</value></data>
+  <data name="Page.Research.Manifest" xml:space="preserve"><value>Download Manifest</value></data>
+  <data name="Page.Research.Report" xml:space="preserve"><value>Download Report</value></data>
+  <data name="Page.Research.Package" xml:space="preserve"><value>Download Package</value></data>
+  <data name="Page.Research.Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Page.Research.Retry" xml:space="preserve"><value>Retry</value></data>
+  <data name="Page.Research.Objects" xml:space="preserve"><value>Exported / Total (Failed)</value></data>
+  <data name="Page.Research.CreatedAt" xml:space="preserve"><value>Created</value></data>
+  <data name="Page.Research.ExportCreated" xml:space="preserve"><value>Export job created.</value></data>
+  <data name="Page.Research.ExportCancelled" xml:space="preserve"><value>Export job cancelled.</value></data>
+  <data name="Page.Research.ExportRetried" xml:space="preserve"><value>Export job retried.</value></data>
+  <data name="Page.Research.PreviewFailed" xml:space="preserve"><value>Preview request is invalid. Check the filter criteria.</value></data>
+  <data name="Page.Research.ExportFailed" xml:space="preserve"><value>Export job creation failed. Check the error code or storage capacity.</value></data>
+  <data name="Status.Queued" xml:space="preserve"><value>Queued</value></data>
+  <data name="Status.Created" xml:space="preserve"><value>Created</value></data>
+  <data name="Status.PartialFailed" xml:space="preserve"><value>Partial Failed</value></data>
+  <data name="Status.Rejected" xml:space="preserve"><value>Rejected</value></data>
+  <data name="Status.Blocked" xml:space="preserve"><value>Blocked</value></data>
+  <data name="Status.Exported" xml:space="preserve"><value>Exported</value></data>
+  <data name="Status.PausedByStorageProtection" xml:space="preserve"><value>Paused by Storage Protection</value></data>
 </root>

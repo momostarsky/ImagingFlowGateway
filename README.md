@@ -121,3 +121,9 @@ docker compose up -d --build
 
 - 安全问题报告流程与仓库安全要求见 [SECURITY.md](SECURITY.md)。
 - 本项目采用 [LICENSE](LICENSE) 中的 ImagingFlow Commercial Source Code License Agreement；未经授权不得再分发或公开托管。
+
+
+## 科研筛选与匿名化导出（M6）配置
+
+- 配置节 `Research`：`MappingKeyPath`（32 字节映射密钥 Base64 文件，权限 0400，默认空且失败关闭）、`ExportRelativePath`（默认 `export`）、`ExportCleanupEnabled`（默认 `false`）、`ExportCleanupRetentionDays`（默认 `30`）、`MaxQueryObjects`（默认 50000）、`MaxQueryBytes`（默认 2 TiB）、`MappingAccessRoles`（默认 `admin`）、`ReidentificationEnabled`（默认 `false`）、`BurnedInOverrideEnabled`（默认 `true`）。
+- 操作手册见 [docs/anonymization-and-research-export.md](docs/anonymization-and-research-export.md)，合规边界初稿见 [docs/compliance-boundary.md](docs/compliance-boundary.md)，API 变更见 [docs/api-changelog.md](docs/api-changelog.md)。

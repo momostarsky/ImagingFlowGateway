@@ -347,4 +347,50 @@
   <data name="Error.RestoreFailed" xml:space="preserve"><value>恢复未成功，请查看详情。</value></data>
   <data name="Message.ArchiveRetried" xml:space="preserve"><value>已触发归档同步重试。</value></data>
   <data name="Message.RestoreCompleted" xml:space="preserve"><value>归档恢复完成。</value></data>
+  <data name="Nav.Research" xml:space="preserve"><value>科研导出</value></data>
+  <data name="Page.Research.Title" xml:space="preserve"><value>科研筛选与匿名化导出</value></data>
+  <data name="Page.Research.Subtitle" xml:space="preserve"><value>按元数据筛选并预览对象集，冻结查询后生成匿名化科研导出包、清单与去标识报告。</value></data>
+  <data name="Page.Research.FilterTitle" xml:space="preserve"><value>筛选条件</value></data>
+  <data name="Page.Research.FilterHint" xml:space="preserve"><value>筛选仅基于对象元数据，预览不会修改或导出文件。</value></data>
+  <data name="Page.Research.StudyDateFrom" xml:space="preserve"><value>检查日期起</value></data>
+  <data name="Page.Research.StudyDateTo" xml:space="preserve"><value>检查日期止</value></data>
+  <data name="Page.Research.Modality" xml:space="preserve"><value>模态</value></data>
+  <data name="Page.Research.BodyPartExamined" xml:space="preserve"><value>检查部位</value></data>
+  <data name="Page.Research.SourceAeTitle" xml:space="preserve"><value>来源 AE Title</value></data>
+  <data name="Page.Research.ProfileLabel" xml:space="preserve"><value>匿名化 Profile</value></data>
+  <data name="Page.Research.PreviewSubmit" xml:space="preserve"><value>预览匹配结果</value></data>
+  <data name="Page.Research.ExportSubmit" xml:space="preserve"><value>创建导出任务</value></data>
+  <data name="Page.Research.PreviewSummary" xml:space="preserve"><value>预览结果</value></data>
+  <data name="Page.Research.StudyCount" xml:space="preserve"><value>Study 数</value></data>
+  <data name="Page.Research.SeriesCount" xml:space="preserve"><value>Series 数</value></data>
+  <data name="Page.Research.ObjectCount" xml:space="preserve"><value>对象数</value></data>
+  <data name="Page.Research.EstimatedBytes" xml:space="preserve"><value>预计字节数</value></data>
+  <data name="Page.Research.Exclusions" xml:space="preserve"><value>排除统计</value></data>
+  <data name="Page.Research.Quarantined" xml:space="preserve"><value>隔离对象</value></data>
+  <data name="Page.Research.Missing" xml:space="preserve"><value>缺失对象</value></data>
+  <data name="Page.Research.NonPersisted" xml:space="preserve"><value>未持久化</value></data>
+  <data name="Page.Research.FileMissing" xml:space="preserve"><value>文件缺失</value></data>
+  <data name="Page.Research.Warnings" xml:space="preserve"><value>警告</value></data>
+  <data name="Page.Research.NoWarnings" xml:space="preserve"><value>无警告</value></data>
+  <data name="Page.Research.JobsTitle" xml:space="preserve"><value>导出任务</value></data>
+  <data name="Page.Research.NoJobs" xml:space="preserve"><value>没有导出任务</value></data>
+  <data name="Page.Research.Manifest" xml:space="preserve"><value>下载清单</value></data>
+  <data name="Page.Research.Report" xml:space="preserve"><value>下载报告</value></data>
+  <data name="Page.Research.Package" xml:space="preserve"><value>下载导出包</value></data>
+  <data name="Page.Research.Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Page.Research.Retry" xml:space="preserve"><value>重试</value></data>
+  <data name="Page.Research.Objects" xml:space="preserve"><value>成功 / 总数（失败）</value></data>
+  <data name="Page.Research.CreatedAt" xml:space="preserve"><value>创建时间</value></data>
+  <data name="Page.Research.ExportCreated" xml:space="preserve"><value>导出任务已创建。</value></data>
+  <data name="Page.Research.ExportCancelled" xml:space="preserve"><value>导出任务已取消。</value></data>
+  <data name="Page.Research.ExportRetried" xml:space="preserve"><value>导出任务已重试。</value></data>
+  <data name="Page.Research.PreviewFailed" xml:space="preserve"><value>预览请求无效，请检查筛选条件。</value></data>
+  <data name="Page.Research.ExportFailed" xml:space="preserve"><value>创建导出任务失败，请查看错误码或存储容量状态。</value></data>
+  <data name="Status.Queued" xml:space="preserve"><value>排队中</value></data>
+  <data name="Status.Created" xml:space="preserve"><value>已创建</value></data>
+  <data name="Status.PartialFailed" xml:space="preserve"><value>部分失败</value></data>
+  <data name="Status.Rejected" xml:space="preserve"><value>已拒绝</value></data>
+  <data name="Status.Blocked" xml:space="preserve"><value>已阻断</value></data>
+  <data name="Status.Exported" xml:space="preserve"><value>已导出</value></data>
+  <data name="Status.PausedByStorageProtection" xml:space="preserve"><value>存储保护暂停</value></data>
 </root>

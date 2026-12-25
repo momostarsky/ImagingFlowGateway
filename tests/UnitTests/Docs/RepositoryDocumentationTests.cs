@@ -303,4 +303,37 @@ public sealed class RepositoryDocumentationTests
             Assert.DoesNotContain("AKIA", content, StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    public void ResearchExportDocumentation_ShouldDescribeBoundariesAndAvoidAbsoluteClaims()
+    {
+        var manual = ReadRepositoryFile("docs", "anonymization-and-research-export.md");
+        var boundary = ReadRepositoryFile("docs", "compliance-boundary.md");
+        var operations = ReadRepositoryFile("docs", "operations.md");
+        var changelog = ReadRepositoryFile("docs", "api-changelog.md");
+        var logging = ReadRepositoryFile("docs", "logging-and-error-codes.md");
+        var readme = ReadRepositoryFile("README.md");
+        var combined = string.Concat(manual, boundary, operations, changelog, logging, readme);
+
+        foreach (var keyword in new[]
+                 {
+                     "StrictSafeHarbor", "LongitudinalShift", "DEID_BURNED_IN_BLOCKED", "DEID_CANARY_HIT",
+                     "MappingKeyPath", "research_exporter", "DEID_BURNED_IN_OVERRIDE", "burned_in_override",
+                     "像素烧录", "独立审查", "不构成", "ExportCleanupEnabled",
+                 })
+        {
+            Assert.Contains(keyword, combined, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("/api/v1/research/query", changelog, StringComparison.Ordinal);
+        Assert.Contains("/api/v1/deidentification/mappings", changelog, StringComparison.Ordinal);
+        Assert.Contains("/api/v1/research/exports/{id}/manifest", changelog, StringComparison.Ordinal);
+        Assert.Contains("EXPORT_PHI_SCAN_FAILED", logging, StringComparison.Ordinal);
+        Assert.Contains("research_mapping_key", operations, StringComparison.Ordinal);
+        Assert.Contains("anonymization-and-research-export.md", readme, StringComparison.Ordinal);
+        Assert.Contains("compliance-boundary.md", readme, StringComparison.Ordinal);
+
+        Assert.DoesNotContain("HIPAA Compliant", combined, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("HIPAA Certified", combined, StringComparison.OrdinalIgnoreCase);
+    }
 }

@@ -520,3 +520,30 @@ Association 协商阶段（`DicomAssociationNegotiator`）：
 - `Invalid Licensing configuration: Licensing:<Field> must be ... .`（`GracePeriodDays` 0..365；`PublicKey` 非空时必须为 Base64 编码的 32 字节 Ed25519 公钥）。
 
 校验项：`Gateway:InstanceName`/`EnvironmentName`/`DataRootPath` 非空；`Database:ConnectionString` 非空；`Dicom:ListenIpAddress` 非空、`ListenPort` 1–65535、`AeTitle` 非空且 ≤16 字符、`MaxObjectSizeBytes`/`MaxClientsAllowed`/`MaxConcurrentStores`/`DeliveryPollIntervalSeconds`/`DeliveryMaxAttempts`/`DeliveryRequestTimeoutSeconds` > 0；`Dicom:Compatibility` 非空、启用宽容解析时 `AllowedCallingAeTitles` 至少包含一个非空且 ≤16 字符的 AE Title、`AllowedTransferSyntaxUids` 中每个 UID 合法；`Storage:MonitorIntervalSeconds` > 0、`WarningFreePercent`/`CriticalFreePercent` ∈ (0,100] 且 `Warning > Critical`、`RecoveryHysteresisPercent` ≥ 0 且 `Critical + 滞回 < 100`、`MinimumFreeSpaceBytes`/`EmergencyReserveBytes`/`RecoveryBufferBytes` ≥ 0、`InitialReservationBytes`/`ReservationIncrementBytes`/`ReceiveGuardChunkBytes` > 0、`RetentionDays` ≥ 1；`Delivery:WorkerCount` ∈ [1,16]、`LeaseDurationSeconds` > 0、`LeaseRenewSeconds` > 0 且小于 `LeaseDurationSeconds`、`BaseRetryDelaySeconds` > 0、`MaxRetryDelaySeconds` > 0 且不小于 `BaseRetryDelaySeconds`、`RetryJitterRatio` ∈ [0,1)；`Observability:MetricsRefreshIntervalSeconds`/`AlertEvaluationIntervalSeconds`/`DeadLetterGrowthThreshold`/`DeadLetterGrowthWindowMinutes`/`DicomListenerHeartbeatIntervalSeconds`/`DicomListenerHeartbeatTimeoutSeconds`/`HealthCheckTimeoutSeconds` > 0、`AlertCooldownSeconds` ≥ 0（`MetricsEndpointEnabled` 为布尔）；`Licensing:GracePeriodDays` ∈ [0,365]、`PublicKey` 非空时为 32 字节 Base64 公钥。 `Storage:Archive`：`WindowStart`/`WindowEnd` 为合法 `HH:mm`/`H:mm` 且不相等；`Enabled=true` 时 `RemoteRootPath` 为非空绝对路径；`ChunkSizeBytes`/`OperationTimeoutSeconds`/`PollIntervalSeconds`/`MaxObjectsPerBatch`/`MaxBytesPerBatch` > 0；`MaxAttemptsPerObject` ≥ 1；`RetryBaseDelaySeconds`/`RetryMaxDelaySeconds` ≥ 0 且上限不小于基准；`MinObjectAgeDays` ≥ 0；`RestoreJobRoutingMode` 为枚举定义值。调度器另校验 `PollInterval` > 0（取自 `Dicom:DeliveryPollIntervalSeconds`）。可观测性配置默认值与运维说明见 [operations.md](./operations.md) 第 1 节，License 配置见 [licensing.md](./licensing.md)。
+
+
+## 5. 科研匿名化与导出错误码/审计动作（M6）
+
+### 5.1 错误码
+
+| 错误码 | 阶段 | 含义 |
+|---|---|---|
+| `RESEARCH_FILTER_INVALID` | 筛选 | 筛选条件格式/值非法 |
+| `RESEARCH_QUERY_NOT_FOUND` | 筛选 | 查询快照不存在 |
+| `RESEARCH_QUERY_LIMIT_OBJECTS` / `RESEARCH_QUERY_LIMIT_BYTES` / `RESEARCH_QUERY_EMPTY` | 筛选冻结 | 超过数量/字节上限或匹配为空 |
+| `PROFILE_VALIDATION_FAILED` / `PROFILE_NOT_FOUND` / `PROFILE_UNKNOWN_RULE_TABLE` / `PROFILE_INVALID_OPTIONS` / `PROFILE_INVALID_DATE_SHIFT` | Profile | Profile 校验/不存在/规则表未知/选项或偏移非法 |
+| `DEID_MISSING_DECLARATION` / `DEID_RESIDUAL_TAG` / `DEID_CANARY_HIT` / `DEID_INVALID_UID` / `DEID_BURNED_IN_BLOCKED` / `DEID_FILE_INVALID` | Fail-Closed 校验 | 6 项校验失败；不写入交付物 |
+| `DEID_FILE_INVALID` / `DEID_SOURCE_MUTATED` | 匿名化流水线 | 源文件无法解析或处理期间被修改 |
+| `MAPPING_KEY_UNAVAILABLE` / `MAPPING_KEY_PERMISSION_INSECURE` / `MAPPING_ACCESS_DENIED` | 映射 | 密钥不可用/权限不安全/访问拒绝 |
+| `REIDENTIFY_DISABLED` / `REIDENTIFY_NOT_FOUND` | 重标识 | 默认禁用或映射未找到 |
+| `EXPORT_JOB_NOT_FOUND` / `EXPORT_INVALID_STATE` / `EXPORT_MANIFEST_NOT_READY` / `EXPORT_REPORT_NOT_READY` / `EXPORT_PACKAGE_NOT_READY` | 导出 | 任务不存在、状态不允许或交付物未就绪 |
+| `EXPORT_STORAGE_CRITICAL` / `EXPORT_CAPACITY_INSUFFICIENT` / `EXPORT_PAUSED_BY_STORAGE_PROTECTION` | 导出容量 | 存储保护导致暂停或容量不足 |
+| `EXPORT_SOURCE_OBJECT_MISSING` / `EXPORT_SOURCE_FILE_MISSING` / `EXPORT_PHI_SCAN_FAILED` / `EXPORT_IO_FAILED` | 导出处理 | 源对象/文件缺失、PHI 扫描命中或 IO 失败 |
+| `EXPORT_BURNED_IN_OVERRIDE_REQUIRED` / `EXPORT_BURNED_IN_OVERRIDE_NOT_ALLOWED` / `EXPORT_BURNED_IN_OVERRIDE_NOT_NEEDED` | 像素烧录 | 需显式放行、禁止放行或无需放行 |
+| `EXPORT_PROFILE_NOT_FOUND` / `EXPORT_PROFILE_INVALID` / `EXPORT_QUERY_NOT_FOUND` / `EXPORT_FAILED` / `EXPORT_CANCELLED` | 导出 | Profile/查询不存在、无效、通用失败或已取消 |
+
+### 5.2 审计动作
+
+`DEIDENT_MAPPING_ACCESS`、`REIDENTIFY_REQUESTED`、`EXPORT_CREATED`、`EXPORT_COMPLETED`、`EXPORT_CANCELLED`、`EXPORT_MANIFEST_DOWNLOADED`、`EXPORT_REPORT_DOWNLOADED`、`EXPORT_PACKAGE_DOWNLOADED`、`DEID_BURNED_IN_OVERRIDE`、`EXPORT_CLEANUP_EXECUTED`。
+
+日志不得记录原始患者标识、映射明文、密钥内容或完整导出文件内容；审计 Resource 使用任务/导出 ID 或匿名标识。

@@ -16,6 +16,12 @@ public sealed class DicomObject
 
     public string? Modality { get; set; }
 
+    public DateOnly? StudyDate { get; set; }
+
+    public DateOnly? SeriesDate { get; set; }
+
+    public string? BodyPartExamined { get; set; }
+
     public string FilePath { get; set; } = string.Empty;
 
     public long Size { get; set; }

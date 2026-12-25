@@ -53,6 +53,7 @@ public sealed class BackupServiceTests
 
         Assert.Contains(BackupLayout.ExcludedDataProtectionKeyRing, parsedManifest.ExcludedItems);
         Assert.Contains(BackupLayout.ExcludedDeidentMappingData, parsedManifest.ExcludedItems);
+        Assert.Contains(BackupLayout.ExcludedResearchMappingKey, parsedManifest.ExcludedItems);
         var configJson = await File.ReadAllTextAsync(
             Path.Combine(result.Backup.BackupPath, BackupLayout.ConfigFileName));
         Assert.DoesNotContain(SecretPassword, configJson, StringComparison.Ordinal);

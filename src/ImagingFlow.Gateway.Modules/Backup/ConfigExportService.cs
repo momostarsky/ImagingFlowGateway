@@ -46,6 +46,7 @@ public sealed class ConfigExportService
         "Delivery__",
         "Observability__",
         "Backup__",
+        "Research__",
     ];
 
     // 仅记录名称与是否设置，从不读取或导出这些变量的值。
@@ -66,6 +67,7 @@ public sealed class ConfigExportService
         "Auth:BootstrapAdminUser",
         "Auth:BootstrapAdminPasswordHash",
         "Deidentification key material (excluded from ordinary backup)",
+        "Research mapping key file path (excluded from ordinary backup)",
         "DataProtection key ring files (excluded from ordinary backup)",
     ];
 

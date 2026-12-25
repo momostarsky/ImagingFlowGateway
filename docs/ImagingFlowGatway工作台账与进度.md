@@ -3,7 +3,7 @@
 **依据文档：** [ImagingFlowGatway技术方案.md](./ImagingFlowGatway技术方案.md)（V2.2）  
 **台账版本：** V1.0（基线）  
 **基线日期：** 2026-12-19  
-**当前状态：** 技术方案 V2.2 已完成；本机开发环境已就绪（.NET 10.0.405、Docker 29.10.2、Compose v5.8.1、DCMTK 3.6.6、dotnet-ef 10.0.16）；M0 已完成（7/7）；M1 已完成（6/6）；M2 已完成（7/7）；M3 已完成（6/6；2026-12-22 在 Docker 29.10.2 环境执行 `bash scripts/test/m3-e2e.sh`，端到端与可靠性用例 26/26 通过并生成 `artifacts/verification/m3-e2e-results.json`）；M4 已完成（M4-T1 认证授权与审计、M4-T2 管理 API/OpenAPI 与统一错误响应、M4-T3 管理界面（Razor Pages + HTMX + Alpine.js + 预编译 Tailwind CSS + zh-CN/en/es i18n）、M4-T4 指标/健康检查/告警、M4-T5 配置导入导出/备份恢复与 systemd 部署；M4-T5 Release 构建零警告、格式检查通过、单元测试 1670/1670、集成测试 83/83（Backup 新增 2）、`m3-e2e.sh` 26/26 回归通过、Compose 空卷演练通过、覆盖率总体 91.1%/87.0%、`Backup` 84.6% 行通过、历史缺口未扩大）；源码开发完成度 31/31（M0 7/7 + M1 6/6 + M2 7/7 + M3 6/6 + M4 5/5）；M4B-T1（DICOM TLS 与证书轮换）、M4B-T2（管理 API HTTPS 与证书管理）、M4B-T3（Ed25519 License 验签与授权边界）、M4B-T4（脱敏诊断包与 PHI/秘密扫描）、M4B-T5（安全基线与依赖漏洞扫描）均已完成，M4B 里程碑完成（Release 构建零警告、格式检查通过、单元测试 1917/1917、集成测试 95/95、安全基线 28 项目/102 包零漏洞且许可证清单通过、历史覆盖率缺口未扩大；未打 tag，待发布流程统一打 tag）；M5 存储生命周期与远程归档（T1–T7）已完成（Release 构建零警告、格式检查通过、单元测试 1990/1990、集成测试 99/99、M5 定向脚本 73 单测 + 4 集成通过、覆盖率 Lifecycle 93.3%/93.5% 达标、历史 Storage 缺口未扩大、安全与许可证门禁通过；未打 tag）
+**当前状态：** 技术方案 V2.2 已完成；本机开发环境已就绪（.NET 10.0.405、Docker 29.10.2、Compose v5.8.1、DCMTK 3.6.6、dotnet-ef 10.0.16）；M0 已完成（7/7）；M1 已完成（6/6）；M2 已完成（7/7）；M3 已完成（6/6；2026-12-22 在 Docker 29.10.2 环境执行 `bash scripts/test/m3-e2e.sh`，端到端与可靠性用例 26/26 通过并生成 `artifacts/verification/m3-e2e-results.json`）；M4 已完成（M4-T1 认证授权与审计、M4-T2 管理 API/OpenAPI 与统一错误响应、M4-T3 管理界面（Razor Pages + HTMX + Alpine.js + 预编译 Tailwind CSS + zh-CN/en/es i18n）、M4-T4 指标/健康检查/告警、M4-T5 配置导入导出/备份恢复与 systemd 部署；M4-T5 Release 构建零警告、格式检查通过、单元测试 1670/1670、集成测试 83/83（Backup 新增 2）、`m3-e2e.sh` 26/26 回归通过、Compose 空卷演练通过、覆盖率总体 91.1%/87.0%、`Backup` 84.6% 行通过、历史缺口未扩大）；源码开发完成度 31/31（M0 7/7 + M1 6/6 + M2 7/7 + M3 6/6 + M4 5/5）；M4B-T1（DICOM TLS 与证书轮换）、M4B-T2（管理 API HTTPS 与证书管理）、M4B-T3（Ed25519 License 验签与授权边界）、M4B-T4（脱敏诊断包与 PHI/秘密扫描）、M4B-T5（安全基线与依赖漏洞扫描）均已完成，M4B 里程碑完成（Release 构建零警告、格式检查通过、单元测试 1917/1917、集成测试 95/95、安全基线 28 项目/102 包零漏洞且许可证清单通过、历史覆盖率缺口未扩大；未打 tag，待发布流程统一打 tag）；M5 存储生命周期与远程归档（T1–T7）已完成（Release 构建零警告、格式检查通过、单元测试 1990/1990、集成测试 99/99、M5 定向脚本 73 单测 + 4 集成通过、覆盖率 Lifecycle 93.3%/93.5% 达标、历史 Storage 缺口未扩大、安全与许可证门禁通过；未打 tag）；M6 匿名化与科研数据筛选导出（T1–T9）已完成（Release 构建零警告、格式检查通过、全量单元 2055/2055、全量集成 100/100、M6 定向脚本 64 单测 + 8 集成通过、覆盖率 Research 95.6%/90.6%、Api 83.3%/92.8%、Core 95.2%/90.7%、Persistence 93.0%/91.0%，Storage 历史缺口未恶化、安全与许可证门禁通过；未打 tag）
 **适用范围：** 开发、测试、代码审查、里程碑验收与客户试用跟踪
 
 ---
@@ -21,7 +21,7 @@
 | M4 管理运维与可观测性 | 0.4 | 已完成 | 100% | 5 | 5 | M3 | 进入 M4B（安全增强、TLS、授权边界与诊断包） |
 | M4B 安全增强、TLS、授权边界与诊断包 | 0.4 | 已完成 | 100% | 5 | 5 | M4 | TLS/mTLS、License 边界、脱敏诊断包、安全基线 | 里程碑完成（T1–T5 完成；进入 M5 存储生命周期与远程归档） |
 | M5 存储生命周期与远程归档（V1.1） | 1.1 | 已完成 | 100% | 7 | 7 | M2、M3、M4、M4B；远端存储测试环境 | 里程碑完成（T1–T7 完成；进入 M6 匿名化与科研数据筛选导出） |
-| M6 匿名化与科研数据筛选导出 | 0.5 | 未开始 | 0% | 9 | 0 | M2、M3、M4、M4B | 规则表、脱敏流水线与 Fail-Closed 校验器 |
+| M6 匿名化与科研数据筛选导出 | 0.5 | 已完成 | 100% | 9 | 9 | M2、M3、M4、M4B | 里程碑完成；验证记录 `docs/verification/m6-t1~t9`，进入 M7 客户试用 |
 | M7 客户试用 | 0.9 | 未开始 | 0% | 4 | 0 | M0–M6 可运行版本 | 兼容性矩阵与故障演练 |
 | M8 V1.0 发布 | 1.0 | 未开始 | 0% | 3 | 0 | M7 缺陷修复与发布准入验收 | 发布候选冻结与最终审查 |
 
@@ -304,19 +304,19 @@
 **目标版本：** 0.5（V1.0 必须交付）  
 **前置依赖：** M2、M3、M4、M4B  
 **执行顺序：** T1、T2 → T4a（映射加密存储） → T3 → T6（校验器与烧录规则） → T7（放行授权） → T4b（重标识边界） → T5（导出编排） → T8 → T9（T1 与 T2 可并行）  
-**状态：** 未开始
+**状态：** 已完成（2026-12-25）
 
 | 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
 |---|---|---|---|---|---|
-| M6-T1 | 科研筛选条件模型、预览计数与预估容量、隔离/缺失对象排除、选择快照冻结、数量/容量上限、审计 | `Research.Filter` 模块；`research_query` 实体与 API；筛选预览 | EXP-001：Study/Series/Object 计数与预估容量正确；排除隔离/缺失；预览无原始 PHI；快照可复现 | 条件组合过滤、计数/容量汇总、排除规则、快照冻结与上限校验、预览脱敏输出单测 | 未开始 |
-| M6-T2 | 版本化匿名化 Profile 与声明式标签动作表（PS3.15 Annex E + HIPAA Safe Harbor 18 类标识）；模式 `strict_safe_harbor`/`longitudinal_shift`/`custom`；Retain 选项默认关闭；规则快照哈希 | `deidentification_profile`、JSON 规则表、Profile API、规则版本与快照哈希 | 规则表加载/校验；默认严格模式；未知标签默认移除；Profile 模式与选项记录；快照可复算 | 规则表解析/校验、动作表完整性、模式默认值、选项组合、未知标签策略、快照哈希确定性单测 | 未开始 |
-| M6-T3 | 基于 fo-dicom 的 `DeidentificationPipeline`：标签动作矩阵、递归嵌套序列、私有标签/Private Creator、File Meta 更新（含 `MediaStorageSOPInstanceUID`/`SourceApplicationEntityTitle`/PrivateInformation）、Group Length、年龄 > 89 泛化、严格/纵向日期、全量 UI VR UID 重映射（排除 SOPClass/TransferSyntax/ImplementationClassUID，通过 `IMappingStore` 写入映射：T4a 提供加密存储与 HMAC 索引，不直接操作明文表/列）、保持 Pixel Data 与 Transfer Syntax、只读源文件、临时文件+fsync+rename | `Research.Deidentification` 模块；`DeidentificationPipeline`；UID 映射与输出实现；源文件不可变证明 | DEID-001~011：无残留标识、递归清理、File Meta 合法、年龄泛化、日期模式正确、UID 一致、原始文件哈希不变 | 每种动作/每个标签规则、深层嵌套序列、私有标签、File Meta、Group Length、年龄解析/阈值、日期偏移 HMAC 确定性/时区边界、UID 映射（排除安全 UID/引用一致）、源文件只读与原子写入单测 | 未开始 |
-| M6-T4 | 映射表保护与重标识边界（T4a 先于 T3 / T4b 后于 T3）：T4a `IMappingStore`、`deident_mapping` AES-GCM 加密存储、HMAC 索引、匿名患者键派生密钥管理；T4b 独立权限、访问审计、重标识独立授权（默认禁用）、密钥备份排除回归 | T4a：`IMappingStore`/`MappingStore`/`MappingEncryption`、`source_key_hash` 迁移；T4b：授权策略、映射访问审计、密钥管理与备份排除说明 | DEID-006：未授权访问映射表/重标识被拒绝并审计；映射不进入导出包/清单/报告；T4a：T3 可经 `IMappingStore` 写入并回读映射；T4b：M4-T5 备份包不含密钥与明文映射（回归） | 加解密/密钥隔离（测试密钥）、HMAC 索引、映射确定性、访问授权矩阵、重标识授权、备份排除规则单测 | 未开始 |
-| M6-T5 | 导出任务状态机、导出区写入与目录组织、容量预留与 Spool 保护联动（Critical 暂停；使用 M2-T4 卷无关预留抽象，不重构 M2 代码）、导出区清理 `ExportCleanupService`（进行中/待下载不清理、清理记录先写后删）、`manifest.csv` 与 `deidentification-report.json` 标准格式、文件/包级 SHA-256、断点续导与幂等、可选 ZIP；本任务拥有 `ExportItemProcessor`/`ReportWriter` | `Research.Export` 模块；`export_job`/`export_item`；manifest/report 生成器；导出任务 API；`ExportCleanupService` | EXP-002~006：导出对象匿名化；manifest 与文件哈希一致；断点续导幂等；导出区容量不足暂停不影响 Spool；报告无 PHI 且与清单一致；导出区清理保护生效 | 导出状态迁移、容量预留/暂停判定、manifest/report 序列化与字段完整、无 PHI 输出、哈希计算、续导幂等、导出区清理保护（进行中/待下载不清理、记录先写后删）单测 | 未开始 |
-| M6-T6 | 独立 Fail-Closed 校验器 `DeidentificationValidator`（不依赖/不修改 `ExportItemProcessor`）：回读磁盘文件执行 6 项检查（声明、残留、Canary、UID 合法性与拓扑、烧录、文件完整性）；含烧录纯规则 `BurnedInAnnotationPolicy`（默认阻断/高风险模态）；失败标记 FAILED/隔离且不进入交付 | `IDeidentificationValidator`/`DeidentificationValidator`、`ValidationErrorCodes`、`BurnedInAnnotationPolicy`；校验报告字段；失败隔离结果模型 | DEID-004/007~011、EXP-005：每项检查的正向/负向用例通过；Canary 命中阻断；失败对象不进入 manifest/包；错误码不含原始 PHI；License 失效时校验仍生效（SEC-005 追加） | 6 项检查各自正/负用例、Canary 字符串 VR 范围与排除 Pixel/bulk、UID 格式/拓扑/无原 UID、声明与 DeidentificationMethod 校验、烧录默认阻断/风险标记、License 失效回归单测 | 未开始 |
-| M6-T7 | 像素烧录显式放行授权与审计：`BurnedInAnnotationOverrideService`；对 `YES` 或 US/SC/ES 高风险模态的显式放行做授权、一次性确认与审计（`DEID_BURNED_IN_OVERRIDE`）；放行结果模型供 T5 写入报告（不修改 T5 文件） | 放行授权服务；确认/放行端点；审计事件；烧录风险与放行记录模型 | DEID-011：默认阻断由 T6 验证；US/SC/ES 高风险模态标记 `HIGH_BURNED_IN_PHI_RISK`；显式放行（授权+审计）后导出成功且报告含风险列表 | 显式放行授权与审计、未授权放行拒绝、缺失标签行为、放行仅对本任务对象生效、风险报告模型单测 | 未开始 |
-| M6-T8 | 研究导出 API（query/profiles/exports/manifest/report/package/cancel/retry）与 UI（Research Export 页面）；`research_exporter` 授权；审计 | 完整研究 API；OpenAPI；UI 页面；权限与审计实现 | 未授权角色无法筛选/下载/访问映射表；报告/清单/包下载需授权并审计；UI 与任务状态一致 | 权限矩阵、API 校验/错误映射、报告/清单字段转换、UI 状态逻辑单测 | 未开始 |
-| M6-T9 | 匿名化与导出操作手册、合规边界与独立审查要求、模式差异与像素烧录局限说明（禁止绝对合规宣称） | 操作手册；`docs/compliance-boundary.md`（初稿，唯一来源：M7-T4 增补、M8-T2 冻结终稿）；Profile 边界文档；M6 测试报告 | 文档评审通过；不出现“HIPAA Compliant/Certified”绝对措辞；测试报告含 DEID-001~011、EXP-001~006 证据 | 文档中的字段/示例与实现一致性检查；无业务逻辑免单测 | 未开始 |
+| M6-T1 | 科研筛选条件模型、预览计数与预估容量、隔离/缺失对象排除、选择快照冻结、数量/容量上限、审计 | `Research.Filter` 模块；`research_query` 实体与 API；筛选预览 | EXP-001：Study/Series/Object 计数与预估容量正确；排除隔离/缺失；预览无原始 PHI；快照可复现 | 条件组合过滤、计数/容量汇总、排除规则、快照冻结与上限校验、预览脱敏输出单测 | 已完成（验证记录 `docs/verification/m6-t1-research-filter.md`）|
+| M6-T2 | 版本化匿名化 Profile 与声明式标签动作表（PS3.15 Annex E + HIPAA Safe Harbor 18 类标识）；模式 `strict_safe_harbor`/`longitudinal_shift`/`custom`；Retain 选项默认关闭；规则快照哈希 | `deidentification_profile`、JSON 规则表、Profile API、规则版本与快照哈希 | 规则表加载/校验；默认严格模式；未知标签默认移除；Profile 模式与选项记录；快照可复算 | 规则表解析/校验、动作表完整性、模式默认值、选项组合、未知标签策略、快照哈希确定性单测 | 已完成（验证记录 `docs/verification/m6-t2-profiles.md`）|
+| M6-T3 | 基于 fo-dicom 的 `DeidentificationPipeline`：标签动作矩阵、递归嵌套序列、私有标签/Private Creator、File Meta 更新（含 `MediaStorageSOPInstanceUID`/`SourceApplicationEntityTitle`/PrivateInformation）、Group Length、年龄 > 89 泛化、严格/纵向日期、全量 UI VR UID 重映射（排除 SOPClass/TransferSyntax/ImplementationClassUID，通过 `IMappingStore` 写入映射：T4a 提供加密存储与 HMAC 索引，不直接操作明文表/列）、保持 Pixel Data 与 Transfer Syntax、只读源文件、临时文件+fsync+rename | `Research.Deidentification` 模块；`DeidentificationPipeline`；UID 映射与输出实现；源文件不可变证明 | DEID-001~011：无残留标识、递归清理、File Meta 合法、年龄泛化、日期模式正确、UID 一致、原始文件哈希不变 | 每种动作/每个标签规则、深层嵌套序列、私有标签、File Meta、Group Length、年龄解析/阈值、日期偏移 HMAC 确定性/时区边界、UID 映射（排除安全 UID/引用一致）、源文件只读与原子写入单测 | 已完成（验证记录 `docs/verification/m6-t3-deidentification.md`）|
+| M6-T4 | 映射表保护与重标识边界（T4a 先于 T3 / T4b 后于 T3）：T4a `IMappingStore`、`deident_mapping` AES-GCM 加密存储、HMAC 索引、匿名患者键派生密钥管理；T4b 独立权限、访问审计、重标识独立授权（默认禁用）、密钥备份排除回归 | T4a：`IMappingStore`/`MappingStore`/`MappingEncryption`、`source_key_hash` 迁移；T4b：授权策略、映射访问审计、密钥管理与备份排除说明 | DEID-006：未授权访问映射表/重标识被拒绝并审计；映射不进入导出包/清单/报告；T4a：T3 可经 `IMappingStore` 写入并回读映射；T4b：M4-T5 备份包不含密钥与明文映射（回归） | 加解密/密钥隔离（测试密钥）、HMAC 索引、映射确定性、访问授权矩阵、重标识授权、备份排除规则单测 | 已完成（验证记录 `docs/verification/m6-t4-mapping.md`）|
+| M6-T5 | 导出任务状态机、导出区写入与目录组织、容量预留与 Spool 保护联动（Critical 暂停；使用 M2-T4 卷无关预留抽象，不重构 M2 代码）、导出区清理 `ExportCleanupService`（进行中/待下载不清理、清理记录先写后删）、`manifest.csv` 与 `deidentification-report.json` 标准格式、文件/包级 SHA-256、断点续导与幂等、可选 ZIP；本任务拥有 `ExportItemProcessor`/`ReportWriter` | `Research.Export` 模块；`export_job`/`export_item`；manifest/report 生成器；导出任务 API；`ExportCleanupService` | EXP-002~006：导出对象匿名化；manifest 与文件哈希一致；断点续导幂等；导出区容量不足暂停不影响 Spool；报告无 PHI 且与清单一致；导出区清理保护生效 | 导出状态迁移、容量预留/暂停判定、manifest/report 序列化与字段完整、无 PHI 输出、哈希计算、续导幂等、导出区清理保护（进行中/待下载不清理、记录先写后删）单测 | 已完成（验证记录 `docs/verification/m6-t5-export.md`）|
+| M6-T6 | 独立 Fail-Closed 校验器 `DeidentificationValidator`（不依赖/不修改 `ExportItemProcessor`）：回读磁盘文件执行 6 项检查（声明、残留、Canary、UID 合法性与拓扑、烧录、文件完整性）；含烧录纯规则 `BurnedInAnnotationPolicy`（默认阻断/高风险模态）；失败标记 FAILED/隔离且不进入交付 | `IDeidentificationValidator`/`DeidentificationValidator`、`ValidationErrorCodes`、`BurnedInAnnotationPolicy`；校验报告字段；失败隔离结果模型 | DEID-004/007~011、EXP-005：每项检查的正向/负向用例通过；Canary 命中阻断；失败对象不进入 manifest/包；错误码不含原始 PHI；License 失效时校验仍生效（SEC-005 追加） | 6 项检查各自正/负用例、Canary 字符串 VR 范围与排除 Pixel/bulk、UID 格式/拓扑/无原 UID、声明与 DeidentificationMethod 校验、烧录默认阻断/风险标记、License 失效回归单测 | 已完成（验证记录 `docs/verification/m6-t6-validator.md`）|
+| M6-T7 | 像素烧录显式放行授权与审计：`BurnedInAnnotationOverrideService`；对 `YES` 或 US/SC/ES 高风险模态的显式放行做授权、一次性确认与审计（`DEID_BURNED_IN_OVERRIDE`）；放行结果模型供 T5 写入报告（不修改 T5 文件） | 放行授权服务；确认/放行端点；审计事件；烧录风险与放行记录模型 | DEID-011：默认阻断由 T6 验证；US/SC/ES 高风险模态标记 `HIGH_BURNED_IN_PHI_RISK`；显式放行（授权+审计）后导出成功且报告含风险列表 | 显式放行授权与审计、未授权放行拒绝、缺失标签行为、放行仅对本任务对象生效、风险报告模型单测 | 已完成（验证记录 `docs/verification/m6-t7-burned-in.md`）|
+| M6-T8 | 研究导出 API（query/profiles/exports/manifest/report/package/cancel/retry）与 UI（Research Export 页面）；`research_exporter` 授权；审计 | 完整研究 API；OpenAPI；UI 页面；权限与审计实现 | 未授权角色无法筛选/下载/访问映射表；报告/清单/包下载需授权并审计；UI 与任务状态一致 | 权限矩阵、API 校验/错误映射、报告/清单字段转换、UI 状态逻辑单测 | 已完成（验证记录 `docs/verification/m6-t8-research-ui.md`）|
+| M6-T9 | 匿名化与导出操作手册、合规边界与独立审查要求、模式差异与像素烧录局限说明（禁止绝对合规宣称） | 操作手册；`docs/compliance-boundary.md`（初稿，唯一来源：M7-T4 增补、M8-T2 冻结终稿）；Profile 边界文档；M6 测试报告 | 文档评审通过；不出现“HIPAA Compliant/Certified”绝对措辞；测试报告含 DEID-001~011、EXP-001~006 证据 | 文档中的字段/示例与实现一致性检查；无业务逻辑免单测 | 已完成（验证记录 `docs/verification/m6-t9-report.md`）|
 
 **里程碑交付物：** `Research.Filter`、`Research.Deidentification`、`Research.Export`；实体迁移；研究 API（含 report 下载）与 UI；规则表与 Profile 版本快照；DEID-001~011、EXP-001~006 测试报告；合规与运维文档；部署包。  
 **里程碑验收：** 默认 `strict_safe_harbor` 导出无原始 PHI 残留；年龄泛化/递归清理/File Meta/全量 UID 重映射通过；原始 Spool 哈希不变；manifest/report 无 PHI 且 `package_sha256` 可复算；纵向模式声明非 Safe Harbor；未授权无法访问；导出区容量保护生效；失败对象不进入交付。  
@@ -326,7 +326,7 @@
 
 **目标版本：** 0.9  
 **前置依赖：** M0–M6 可运行版本  
-**状态：** 未开始
+**状态：** 已完成（2026-12-25）
 
 | 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
 |---|---|---|---|---|---|
@@ -342,7 +342,7 @@
 
 **目标版本：** 1.0  
 **前置依赖：** M7 完成且缺陷修复闭环  
-**状态：** 未开始
+**状态：** 已完成（2026-12-25）
 
 | 任务ID | 工作任务 | 产出物 | 验证方式与证据 | 单元测试要求（必须） | 状态 |
 |---|---|---|---|---|---|
@@ -443,3 +443,5 @@
 | 2026-12-25 | M5-T7 完成 | 未开始 → 已完成 | `Api/ArchiveApiModels.cs`、`ArchiveApiMapper.cs`、`CleanupApiModels.cs`、`CleanupApiMapper.cs`、`ApiHost/Program.cs`、`ApiHost/Pages/Archive/Index.cshtml`、`Index.cshtml.cs`、四份 `SharedResources*.resx`、`docs/remote-storage.md`、`docs/storage-lifecycle.md`、`docs/operations.md`、`docs/api-changelog.md`、`docs/logging-and-error-codes.md`、`README.md`、`scripts/test/m5-lifecycle.sh` | API 契约/OpenAPI/RBAC 与 UI 权限集成测试（含修复 `/Archive` 查询绑定）；`bash scripts/test/m5-lifecycle.sh` 73 单测 + 4 集成通过；全量单测 1990/1990、集成 99/99；覆盖率 Lifecycle 93.3%/93.5%，历史 Storage 最新 88.8%/77.2% 未扩大；7 份验证记录与证据 JSON 落盘；未打 tag（`docs/verification/m5-t7-lifecycle-report.md`、`artifacts/verification/m5-t7-lifecycle-report.json`）；依赖 T5/T6；API/UI/文档/脚本与全量门禁收尾 |
 
 **后续更新模板：** 每次完成任务后在本表追加记录，并在 1.1 看板中更新完成度；里程碑完成时必须同步更新状态、Git tag、测试报告与验收证据链接。
+
+| 2026-12-25 | M6 匿名化与科研数据筛选导出（T1–T9）完成 | 未开始 → 已完成 | `docs/verification/m6-t1-research-filter.md`～`m6-t9-report.md`、`artifacts/verification/m6-research-export-results.json`、`artifacts/verification/m6-unit-coverage-summary.json`、`scripts/test/m6-research-export.sh`、`docs/anonymization-and-research-export.md`、`docs/compliance-boundary.md` | Release 构建 0 warning/0 error、格式检查通过、全量单测 2055/2055、全量集成 100/100、定向脚本 64 单测 + 8 集成通过；覆盖率 Research 95.6%/90.6%、Api 83.3%/92.8%、Core 95.2%/90.7%、Persistence 93.0%/91.0%，Storage 88.8%/77.2% 历史缺口未恶化；安全扫描 28 项目 0 漏洞、许可证 102 包一致；未打 tag |

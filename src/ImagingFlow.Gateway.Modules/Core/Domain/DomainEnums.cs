@@ -138,11 +138,15 @@ public enum StorageProtectionEventType
 
 public enum ExportJobStatus
 {
-    Pending,
+    Created,
+    Queued,
     Running,
     Completed,
+    PartialFailed,
     Failed,
     Cancelled,
+    PausedByStorageProtection,
+    Rejected,
 }
 
 public enum ExportItemStatus

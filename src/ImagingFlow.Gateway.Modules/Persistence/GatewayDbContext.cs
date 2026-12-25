@@ -51,6 +51,8 @@ public sealed class GatewayDbContext(DbContextOptions<GatewayDbContext> options)
 
     public DbSet<DeidentMapping> DeidentMappings => Set<DeidentMapping>();
 
+    public DbSet<ExportCleanupRecord> ExportCleanupRecords => Set<ExportCleanupRecord>();
+
     public DbSet<AlertEvent> AlertEvents => Set<AlertEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

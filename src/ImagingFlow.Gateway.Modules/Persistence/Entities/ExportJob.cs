@@ -12,7 +12,7 @@ public sealed class ExportJob
 
     public string ProfileSnapshotHash { get; set; } = string.Empty;
 
-    public ExportJobStatus Status { get; set; } = ExportJobStatus.Pending;
+    public ExportJobStatus Status { get; set; } = ExportJobStatus.Created;
 
     public string DestinationPath { get; set; } = string.Empty;
 
@@ -32,5 +32,17 @@ public sealed class ExportJob
 
     public DateTimeOffset? FinishedAt { get; set; }
 
+    public DateTimeOffset? PausedAt { get; set; }
+
+    public DateTimeOffset? CleanedAt { get; set; }
+
     public string CreatedBy { get; set; } = string.Empty;
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public string? ErrorCode { get; set; }
+
+    public string? ErrorMessage { get; set; }
+
+    public string? BurnedInOverrideJson { get; set; }
 }

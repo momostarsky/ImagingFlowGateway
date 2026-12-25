@@ -557,6 +557,12 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                         .HasColumnType("character varying(256)")
                         .HasColumnName("source_key");
 
+                    b.Property<string>("SourceKeyHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("source_key_hash");
+
                     b.Property<string>("TargetValue")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -566,6 +572,9 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ExportJobId", "EntityType", "SourceKey")
+                        .IsUnique();
+
+                    b.HasIndex("ExportJobId", "EntityType", "SourceKeyHash")
                         .IsUnique();
 
                     b.ToTable("deident_mapping", (string)null);
@@ -689,6 +698,11 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("BodyPartExamined")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("body_part_examined");
+
                     b.Property<string>("Checksum")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -720,6 +734,10 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("routing_status");
 
+                    b.Property<DateOnly?>("SeriesDate")
+                        .HasColumnType("date")
+                        .HasColumnName("series_date");
+
                     b.Property<string>("SeriesUid")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -747,6 +765,10 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("source_ae_title");
 
+                    b.Property<DateOnly?>("StudyDate")
+                        .HasColumnType("date")
+                        .HasColumnName("study_date");
+
                     b.Property<string>("StudyUid")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -763,6 +785,54 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                     b.HasIndex("StudyUid");
 
                     b.ToTable("dicom_object", (string)null);
+                });
+
+            modelBuilder.Entity("ImagingFlow.Gateway.Persistence.Entities.ExportCleanupRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long>("DeletedBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_bytes");
+
+                    b.Property<Guid>("ExportJobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("export_job_id");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("outcome");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("path");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reason");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExportJobId");
+
+                    b.ToTable("export_cleanup_record", (string)null);
                 });
 
             modelBuilder.Entity("ImagingFlow.Gateway.Persistence.Entities.ExportItem", b =>
@@ -837,6 +907,18 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("BurnedInOverrideJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("burned_in_override");
+
+                    b.Property<DateTimeOffset?>("CleanedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cleaned_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
                     b.Property<string>("CreatedBy")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -848,6 +930,15 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                         .HasMaxLength(1024)
                         .HasColumnType("character varying(1024)")
                         .HasColumnName("destination_path");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("error_code");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasColumnType("text")
+                        .HasColumnName("error_message");
 
                     b.Property<int>("ExportedObjects")
                         .HasColumnType("integer")
@@ -870,6 +961,10 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)")
                         .HasColumnName("package_sha256");
+
+                    b.Property<DateTimeOffset?>("PausedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paused_at");
 
                     b.Property<Guid>("ProfileId")
                         .HasColumnType("uuid")
@@ -935,14 +1030,29 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("estimated_bytes");
 
+                    b.Property<string>("ExcludedReasons")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("excluded_reasons");
+
                     b.Property<string>("FilterExpression")
                         .IsRequired()
                         .HasColumnType("jsonb")
                         .HasColumnName("filter_expression");
 
+                    b.Property<string>("FilterSnapshot")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("filter_snapshot");
+
                     b.Property<int>("MatchedObjectCount")
                         .HasColumnType("integer")
                         .HasColumnName("matched_object_count");
+
+                    b.Property<string>("MatchedObjectIds")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("matched_object_ids");
 
                     b.Property<int>("MatchedStudyCount")
                         .HasColumnType("integer")
@@ -1416,6 +1526,15 @@ namespace ImagingFlow.Gateway.Persistence.Migrations
                 });
 
             modelBuilder.Entity("ImagingFlow.Gateway.Persistence.Entities.DeidentMapping", b =>
+                {
+                    b.HasOne("ImagingFlow.Gateway.Persistence.Entities.ExportJob", null)
+                        .WithMany()
+                        .HasForeignKey("ExportJobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ImagingFlow.Gateway.Persistence.Entities.ExportCleanupRecord", b =>
                 {
                     b.HasOne("ImagingFlow.Gateway.Persistence.Entities.ExportJob", null)
                         .WithMany()

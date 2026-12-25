@@ -21,6 +21,7 @@
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Auth/ImagingFlow.Gateway.Auth.csproj" />
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Backup/ImagingFlow.Gateway.Backup.csproj" />
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Persistence/ImagingFlow.Gateway.Persistence.csproj" />
+    <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Research/ImagingFlow.Gateway.Research.csproj" />
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Dicom/ImagingFlow.Gateway.Dicom.csproj" />
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Storage/ImagingFlow.Gateway.Storage.csproj" />
     <ProjectReference Include="../../src/ImagingFlow.Gateway.Modules/Ingestion/ImagingFlow.Gateway.Ingestion.csproj" />
@@ -36,6 +37,7 @@
 
   <ItemGroup>
     <Compile Include="../Shared/Ed25519TestSigner.cs" Link="TestSupport/Ed25519TestSigner.cs" />
+    <Compile Include="../Shared/SyntheticPhiDatasetFactory.cs" Link="TestSupport/SyntheticPhiDatasetFactory.cs" />
   </ItemGroup>
 
 </Project>

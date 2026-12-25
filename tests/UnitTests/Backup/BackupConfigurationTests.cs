@@ -71,6 +71,7 @@ public sealed class ConfigExportServiceTests
             ("Dicom:ListenPort", "11112"),
             ("Delivery:WorkerCount", "9"),
             ("Observability:DeadLetterGrowthThreshold", "17"),
+            ("Research:MappingKeyPath", "/var/secrets/mapping.key"),
             ("Backup:BackupRootPath", "/var/backups/imagingflow"));
 
         var snapshot = new ConfigExportService(configuration).Export();
@@ -90,8 +91,11 @@ public sealed class ConfigExportServiceTests
         Assert.DoesNotContain("pbkdf2-secret-hash", json, StringComparison.Ordinal);
         Assert.DoesNotContain("bootstrap-admin", json, StringComparison.Ordinal);
         Assert.DoesNotContain("Host=db", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("/var/secrets/mapping.key", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("MappingKeyPath", json, StringComparison.Ordinal);
         Assert.Contains("Database:ConnectionString", snapshot.RedactedSecrets!, StringComparer.Ordinal);
         Assert.Contains("Auth:BootstrapAdminPasswordHash", snapshot.RedactedSecrets!, StringComparer.Ordinal);
+        Assert.Contains(snapshot.RedactedSecrets!, secret => secret.Contains("Research mapping key", StringComparison.Ordinal));
     }
 
     [Fact]

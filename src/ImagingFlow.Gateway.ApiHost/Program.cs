@@ -85,6 +85,7 @@ builder.Services.AddSingleton<IStorageProtectionEventQueryStore>(services => ser
 builder.Services.AddSingleton<IStorageCriticalStateReader>(services => services.GetRequiredService<StorageProtectionEventStore>());
 builder.Services.AddSingleton<IStorageProtectionEventWriter, StorageProtectionEventWriter>();
 builder.Services.AddSingleton<IAuditEventWriter, AuditEventWriter>();
+builder.Services.AddResearchServices(builder.Configuration);
 builder.Services.AddSingleton<ISystemSettingStore, SystemSettingStore>();
 builder.Services.AddSingleton<IAlertEventStore, AlertStore>();
 builder.Services.AddSingleton<ConfigExportService>();
@@ -1305,6 +1306,8 @@ app.MapGet(DiagnosticsApiContract.Path, async (
             statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 }).RequireAuthorization(GatewayPolicies.Admin);
+
+app.MapResearchEndpoints();
 
 app.Run();
 

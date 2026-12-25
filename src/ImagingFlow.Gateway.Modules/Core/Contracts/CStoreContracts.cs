@@ -10,7 +10,10 @@ public sealed record CStoreMetadata(
     string? Modality,
     string? StudyDescription,
     string TransferSyntaxUid,
-    string? SourceAeTitle);
+    string? SourceAeTitle,
+    DateOnly? StudyDate = null,
+    DateOnly? SeriesDate = null,
+    string? BodyPartExamined = null);
 
 public sealed record CStoreIngestionRequest(
     string TempFilePath,

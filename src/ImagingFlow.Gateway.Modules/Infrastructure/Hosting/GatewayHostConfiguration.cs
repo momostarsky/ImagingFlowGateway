@@ -128,6 +128,23 @@ public static class GatewayHostConfiguration
         return options;
     }
 
+    public static ResearchOptions BindResearchOptions(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var options = new ResearchOptions();
+        configuration.GetSection(ResearchOptions.SectionName).Bind(options);
+
+        var errors = ResearchOptionsValidator.Validate(options);
+        if (errors.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Invalid Research configuration: {string.Join(" ", errors)}");
+        }
+
+        return options;
+    }
+
     public static DeliveryOptions BindDeliveryOptions(IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
