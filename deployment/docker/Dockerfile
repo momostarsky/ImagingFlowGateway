@@ -2,8 +2,12 @@
 
 ARG DOTNET_SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:10.0
 ARG DOTNET_ASPNET_IMAGE=mcr.microsoft.com/dotnet/aspnet:10.0
+ARG VERSION=1.0.0
+ARG GIT_SHA=unknown
 
 FROM ${DOTNET_SDK_IMAGE} AS build
+ARG VERSION
+ARG GIT_SHA
 WORKDIR /src
 
 COPY Directory.Build.props Directory.Packages.props .editorconfig ./
@@ -36,10 +40,24 @@ COPY src/ src/
 
 RUN dotnet publish src/ImagingFlow.Gateway.ApiHost/ImagingFlow.Gateway.ApiHost.csproj \
         --configuration Release --no-restore --output /app/api /p:UseAppHost=false \
+        /p:Deterministic=true /p:ContinuousIntegrationBuild=true /p:DeterministicSourcePaths=true \
+        /p:DebugType=None /p:DebugSymbols=false \
+        /p:Version="${VERSION}" /p:SourceRevisionId="${GIT_SHA}" \
     && dotnet publish src/ImagingFlow.Gateway.WorkerHost/ImagingFlow.Gateway.WorkerHost.csproj \
-        --configuration Release --no-restore --output /app/worker /p:UseAppHost=false
+        --configuration Release --no-restore --output /app/worker /p:UseAppHost=false \
+        /p:Deterministic=true /p:ContinuousIntegrationBuild=true /p:DeterministicSourcePaths=true \
+        /p:DebugType=None /p:DebugSymbols=false \
+        /p:Version="${VERSION}" /p:SourceRevisionId="${GIT_SHA}"
 
 FROM ${DOTNET_ASPNET_IMAGE} AS api
+ARG VERSION
+ARG GIT_SHA
+LABEL org.opencontainers.image.title="ImagingFlow Gateway API" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${GIT_SHA}" \
+      org.opencontainers.image.vendor="ImagingFlow"
+ENV IMAGINGFLOW_VERSION="${VERSION}" \
+    IMAGINGFLOW_GIT_SHA="${GIT_SHA}"
 WORKDIR /app
 RUN apt-get update \
     && apt-get install -y --no-install-recommends postgresql-client \
@@ -54,6 +72,14 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=5 \
 ENTRYPOINT ["dotnet", "ImagingFlow.Gateway.ApiHost.dll"]
 
 FROM ${DOTNET_ASPNET_IMAGE} AS worker
+ARG VERSION
+ARG GIT_SHA
+LABEL org.opencontainers.image.title="ImagingFlow Gateway Worker" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${GIT_SHA}" \
+      org.opencontainers.image.vendor="ImagingFlow"
+ENV IMAGINGFLOW_VERSION="${VERSION}" \
+    IMAGINGFLOW_GIT_SHA="${GIT_SHA}"
 WORKDIR /app
 RUN mkdir -p /var/lib/imagingflow && chown -R "$APP_UID:$APP_UID" /var/lib/imagingflow
 COPY --from=build /app/worker ./

@@ -96,12 +96,19 @@ docker compose config --quiet
 - 处理：确认版本包含 M7-DEF-001 修复（`QueueSchedulerHostedService.RunHeartbeatAsync` 使用任务级租约取消令牌）；同时检查目标 `storescp` 是否健康、是否因并发/单连接限制导致失败重试退避。清理方法见 [known-issues.md](known-issues.md)。
 - 排查命令：查询 `transfer_job` 状态分组与最近 `last_error_code`；查看 `transfer_attempt`；对目标端口执行 C-ECHO（`echoscu -aec <AE> <host> <port>`）。
 
-### 6.3 候选包校验失败或部署启动失败
+### 6.3 发布包校验失败或部署启动失败
 
-- `sha256sum -c` 或 `manifest.json` 校验失败：重新传输/重新生成包，禁止使用损坏包上线。
-- systemd 报 `ExecStart` 找不到 `/usr/bin/dotnet`：安装 .NET 10 ASP.NET Runtime 到 `/usr/bin/dotnet`，或按现场安装路径修改 unit 并 `systemctl daemon-reload`（注意保持 `ProtectSystem=strict` 与 `ReadWritePaths` 最小权限）。
-- 启动报数据目录/备份目录权限错误：确认 `imagingflow` 服务用户对 `/var/lib/imagingflow`、API 对 `/var/backups/imagingflow` 有读写权限；Worker 不应持有备份目录写权限。
+- 原生包必须执行 `sha256sum -c imagingflow-gateway-1.0.0-linux-x64.tar.gz.sha256`；改动/损坏包应重新生成，禁止上线。
+- V1.0 自包含原生包不再依赖 `/usr/bin/dotnet`：systemd `ExecStart` 应为 `/opt/imagingflow/current/api/ImagingFlow.Gateway.ApiHost` 与 `/opt/imagingflow/current/worker/ImagingFlow.Gateway.WorkerHost`；若报 `ExecStart` 路径不存在，确认解包到 `releases/<版本>`、由 `install.sh` 切换 `current` 并按目标前缀重新执行 `install.sh`（其会替换单元内前缀）后 `systemctl daemon-reload`。
+- 启动报数据目录/备份目录权限错误：确认 `imagingflow` 服务用户对 `/var/lib/imagingflow`、API 对 `/var/backups/imagingflow` 有读写权限；Worker 不应持有备份目录写权限（`ProtectSystem=strict` 与 `ReadWritePaths` 最小权限）。
 - 健康检查失败：按 [operations.md](operations.md) §3 检查 `/health/live` 与 `/health/ready`；`/health/ready` 包含 database/spool/dicom_listener 检查原因。
+- 仅启动 API 未启动 Worker 时 `/health/ready` 返回 `degraded`（`dicom_listener=degraded`）是预期状态；启动 Worker 后心跳与 DICOM 端口正常应转为 `ready`。
+- 原生包升级/回滚中迁移失败：确认 `IMAGINGFLOW_RELEASE_LINK` 指向已切换的 `current`，备份目录与 `pg_dump`/`pg_restore` 可执行；按 [deployment.md](deployment.md) §4/§5 与 [migration-guide.md](migration-guide.md) 执行回滚或恢复升级前备份。
+
+### 6.3.1 M8-T3 演练与容量问题
+
+- 复现干净环境演练：`bash scripts/test/m8-release-rehearsal.sh`，需要 Docker（本地 `postgres:16-alpine`）、DCMTK（`dump2dcm`/`storescu`/`storescp`）与 Python 3；失败证据见 `artifacts/verification/m8-t3-rehearsal.json` 的 `failure` 与 `steps`。
+- 容量告警/拒绝接收：核对 `Storage:WarningFreePercent=20`（> `CriticalFreePercent=10`）、`Storage:EmergencyReserveBytes=268435456` 与卷实际剩余；`/api/v1/storage/status` 的 `receptionAllowed=false` 时先扩容或清理（清理默认关闭，先试用 `/api/v1/cleanup/dry-run`）。非法阈值（如 Warning ≤ Critical）启动即退出并报 `Invalid Storage configuration`，详见 [storage-capacity-planning.md](storage-capacity-planning.md)。
 
 ### 6.4 互操作/合规脚本失败
 

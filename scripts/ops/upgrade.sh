@@ -89,6 +89,12 @@ run_migrations() {
         IMAGINGFLOW_DB_CONNECTION="$DATABASE_CONNECTION" bash -c "$IMAGINGFLOW_MIGRATIONS_CMD"
         return
     fi
+    local release_link="${IMAGINGFLOW_RELEASE_LINK:-/opt/imagingflow/current}"
+    local api_binary="$release_link/api/ImagingFlow.Gateway.ApiHost"
+    if [[ -x "$api_binary" ]]; then
+        GATEWAY_DB_CONNECTION="$DATABASE_CONNECTION" "$api_binary" --migrate
+        return
+    fi
     GATEWAY_DB_CONNECTION="$DATABASE_CONNECTION" dotnet ef database update \
         --project "$EF_PROJECT" \
         --startup-project "$EF_STARTUP_PROJECT" \

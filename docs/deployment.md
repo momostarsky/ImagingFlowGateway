@@ -4,10 +4,10 @@
 
 ## 1. 部署前提
 
-- 运行时：.NET 10 ASP.NET Runtime（`dotnet` 位于 `/usr/bin/dotnet`）。
+- 运行时：Docker 镜像内置 .NET 10 ASP.NET Runtime；V1.0 自包含原生包（`api/ImagingFlow.Gateway.ApiHost`、`worker/ImagingFlow.Gateway.WorkerHost` apphost）**不再要求目标主机预装 .NET Runtime**；仅从源码构建/开发时需要 .NET 10 SDK。
 - 数据库：PostgreSQL 16，启用所需迁移 `GatewayDbContext`。
 - 备份/恢复：系统需提供 `pg_dump`、`pg_restore`，并在 API 服务账号 `PATH` 中可执行（或通过 `Backup:PgDumpExecutablePath`、`Backup:PgRestoreExecutablePath` 指定绝对路径）。Docker API 镜像已内置 `postgresql-client`。
-- 升级/回滚：除运行时外还需 `dotnet-ef`（10.0.x）与已发布的 `Persistence`/`ApiHost` 程序集；也可用 `IMAGINGFLOW_MIGRATIONS_CMD` 覆盖迁移命令。升级/回滚脚本不依赖 `source` 环境文件，只按键读取，要求 env 文件中存在 `Api__ListenUrl`、`Database__ConnectionString`（或外部提供 `GATEWAY_DB_CONNECTION`）与 `IMAGINGFLOW_ADMIN_API_KEY`。
+- 升级/回滚：自包含原生包可直接执行当前版本目录下 `api/ImagingFlow.Gateway.ApiHost --migrate`（`upgrade.sh` 优先检测 `IMAGINGFLOW_RELEASE_LINK/current/api/ImagingFlow.Gateway.ApiHost`）；旧的源码发布方式仍可回退到 `dotnet ef`（需 `dotnet-ef` 10.0.x）或通过 `IMAGINGFLOW_MIGRATIONS_CMD` 覆盖迁移命令。升级/回滚脚本不依赖 `source` 环境文件，只按键读取，要求 env 文件中存在 `Api__ListenUrl`、`Database__ConnectionString`（或外部提供 `GATEWAY_DB_CONNECTION`）与 `IMAGINGFLOW_ADMIN_API_KEY`。
 - 目录布局（systemd）：
   - 发布目录 `/opt/imagingflow/releases/<版本>/`，当前链接 `/opt/imagingflow/current`（`api/` 与 `worker/` 子目录）。
   - 数据根 `/var/lib/imagingflow`（Spool：`<DataRoot>/spool`；DataProtection 密钥环位于 `<DataRoot>/dataprotection`，由 `Auth:KeyRingRelativePath` 决定）。
@@ -25,7 +25,16 @@
    install -d -o root -g imagingflow -m 0750 /etc/imagingflow
    ```
 
-3. 发布程序到 `/opt/imagingflow/releases/<版本>/api` 与 `/opt/imagingflow/releases/<版本>/worker`，建立链接 `/opt/imagingflow/current`。
+3. 使用 V1.0 自包含原生发布包与 `install.sh` 安装（推荐，替代手工复制发布目录）：见 §11.1；脚本会解包到 `releases/<版本>/` 并原子切换 `current` 链接、生成/保留 `0600` 环境文件，systemd 模式自动安装单元并启动。
+
+   ```bash
+   sha256sum -c imagingflow-gateway-1.0.0-linux-x64.tar.gz.sha256
+   tar -xzf imagingflow-gateway-1.0.0-linux-x64.tar.gz -C /tmp/ifgw-release
+   sudo bash /tmp/ifgw-release/install.sh --config-dir /etc/imagingflow \
+     --data-dir /var/lib/imagingflow --backup-dir /var/backups/imagingflow
+   ```
+
+   首次安装会在 `/etc/imagingflow/imagingflow.env` 生成 `0600` 模板，需按下一项补全后重启服务；升级安装检测到既有 env 文件时保留不覆盖。现有手工部署目标主机也可继续按本节步骤直接放置 `api/` 与 `worker/` 目录。
 4. 编写 `/etc/imagingflow/imagingflow.env`，至少包含：
    - `Gateway__DataRootPath=/var/lib/imagingflow`
    - `Api__ListenUrl=http://127.0.0.1:5080`（或实际监听地址）
@@ -46,7 +55,7 @@
 
 | 项 | `imagingflow-api.service` | `imagingflow-worker.service` |
 |---|---|---|
-| 启动命令 | `/usr/bin/dotnet /opt/imagingflow/current/api/ImagingFlow.Gateway.ApiHost.dll` | `/usr/bin/dotnet /opt/imagingflow/current/worker/ImagingFlow.Gateway.WorkerHost.dll` |
+| 启动命令 | `/opt/imagingflow/current/api/ImagingFlow.Gateway.ApiHost` | `/opt/imagingflow/current/worker/ImagingFlow.Gateway.WorkerHost` |
 | 环境文件 | `/etc/imagingflow/imagingflow.env` | 同左 |
 | 可写路径 | `/var/lib/imagingflow /var/backups/imagingflow` | `/var/lib/imagingflow` |
 | 加固 | `NoNewPrivileges`、`ProtectSystem=strict`、`ProtectHome`、`PrivateTmp`、`PrivateDevices`、`ProtectKernel*`、`RestrictSUIDSGID`、`LockPersonality` | 同左 |
@@ -82,9 +91,9 @@ curl -fsS http://127.0.0.1:5080/health/ready
 1. 校验配置并读取 `Api__ListenUrl`、`Database__ConnectionString`、`IMAGINGFLOW_ADMIN_API_KEY`；将监听地址中的 `0.0.0.0` 归一为 `127.0.0.1` 用于本地调用。
 2. 未指定 `--skip-backup` 时调用 `scripts/ops/backup.sh` 创建升级前备份，并把响应写入 `/var/backups/imagingflow/upgrade/pre-upgrade-<UTC 时间>.json`（权限 `0600`）。
 3. `systemctl stop` 停止 API 与 Worker，标记 `SERVICES_STOPPED`，由 `EXIT` trap 在失败时提示回滚。
-4. 校验连接串后执行迁移：默认 `dotnet ef database update --project <Persistence> --startup-project <ApiHost> --configuration Release --no-build`；可用 `IMAGINGFLOW_MIGRATIONS_CMD` 覆盖，脚本提供 `IMAGINGFLOW_DB_CONNECTION` 环境变量。
+4. 校验连接串后执行迁移：V1.0 自包含原生包默认检测 `IMAGINGFLOW_RELEASE_LINK`（默认 `/opt/imagingflow/current`）下的 `api/ImagingFlow.Gateway.ApiHost`，以 `GATEWAY_DB_CONNECTION` 调用 `--migrate`；否则回退 `dotnet ef database update --project <Persistence> --startup-project <ApiHost> --configuration Release --no-build`；可用 `IMAGINGFLOW_MIGRATIONS_CMD` 覆盖。
 5. 启动 API 与 Worker，轮询 `/health/ready`（最多 60 次、间隔 2 秒）。失败时服务保持停止并提示执行回滚。
-6. 发布目录切换（`current` 链接）应在脚本执行前由发布流程完成或按运维流程在停服窗口执行，确保旧程序集可用于回滚。
+6. 推荐使用 `install.sh` 在停服窗口完成版本安装与 `current` 原子切换（保留旧 `releases/<旧版本>` 供回滚），再执行迁移与启动；手工部署时发布目录切换（`current` 链接）应在脚本执行前或停服窗口完成，确保旧程序集可用于回滚。
 
 选项与环境变量：
 
@@ -102,10 +111,10 @@ curl -fsS http://127.0.0.1:5080/health/ready
 
 1. 读取备份 `manifest.json` 的 `migrationVersion` 作为目标迁移版本；缺失则拒绝。
 2. 停止 API 与 Worker。
-3. 回退数据库迁移到目标版本：默认 `dotnet ef database update "$TARGET_MIGRATION" --configuration Release --no-build`；可用 `IMAGINGFLOW_ROLLBACK_MIGRATIONS_CMD` 覆盖，脚本提供 `IMAGINGFLOW_DB_CONNECTION` 与 `IMAGINGFLOW_ROLLBACK_TARGET`。
+3. 回退数据库迁移到目标版本：默认优先调用包内 `api/ImagingFlow.Gateway.ApiHost --migrate`/目标迁移命令；旧方式为 `dotnet ef database update "$TARGET_MIGRATION" --configuration Release --no-build`，可用 `IMAGINGFLOW_ROLLBACK_MIGRATIONS_CMD` 覆盖，脚本提供 `IMAGINGFLOW_DB_CONNECTION` 与 `IMAGINGFLOW_ROLLBACK_TARGET`。
 4. 启动 API 并等待 `/health/ready`。
 5. 调用 `scripts/ops/restore.sh <backupPath> --force` 强制恢复数据库备份（此时目标迁移版本等于备份版本，兼容检查通过）。
-6. 如指定 `--release-dir`，先停 API、更新 `/opt/imagingflow/current` 链接（`IMAGINGFLOW_RELEASE_LINK` 可覆盖），再启动 API 与 Worker 并等待就绪。
+6. 如指定 `--release-dir`，先停 API、更新 `/opt/imagingflow/current` 链接（`IMAGINGFLOW_RELEASE_LINK` 可覆盖），再启动 API 与 Worker 并等待就绪；原生包可先执行 `install.sh --rollback <上一版本> --no-systemd`（仅切链）或由脚本完成切链。
 
 > 回滚依赖旧版本程序集与可用的 `dotnet-ef`；若迁移回退或恢复失败，服务保持停止状态，需人工介入并保留日志与备份目录。`restore --force` 仅覆盖目标库，不删除或不匹配任何 Spool 文件，恢复响应中的 `missingFiles`/`extraFiles`/`checksumMismatches` 必须为运维人工核对项。
 
@@ -206,63 +215,76 @@ curl -fsS http://127.0.0.1:5080/health/ready
    - 核心能力（接收/存储、容量保护、C-ECHO/C-STORE、保留 dry-run 等）在 License 失效时保持既有行为；不要通过修改代码或伪造配置绕过验签。
 6. 到期处理：宽限期内商业功能只读，应尽快离线续期替换；宽限期结束后商业功能全部关闭并持续告警；核心安全能力不受影响。详见 [licensing.md](licensing.md)、[security.md](security.md) 与 [m4b-t3-license.md](verification/m4b-t3-license.md)。
 
-## 11. 候选部署包与 M7 部署体验验证
+## 11. V1.0 发布包、安装升级与 M8-T3 演练
 
-### 11.1 生成候选部署包
+### 11.1 生成 V1.0 发布包（自包含原生包）
 
 ```bash
-bash scripts/ops/package-release.sh --version 0.9.0-m7-candidate
+bash scripts/ops/package-native-release.sh --version 1.0.0
 ```
 
-- 产出（默认 `artifacts/deployment/`）：
-  - `imagingflow-gateway-<version>-linux-x64.tar.gz`
-  - `imagingflow-gateway-<version>-linux-x64.tar.gz.sha256`
-  - 包里 `manifest.json` 记录每个条目的大小与 SHA-256；同时写入 `artifacts/verification/m7-t3-candidate-package.json` 证据。
-- 包内容：`api/`（已发布 ApiHost）、`worker/`（已发布 WorkerHost）、`deployment/systemd/`、`deployment/docker/`、`docker-compose.yml`、`.env.example`、`scripts/ops/`、部署/运维/排障/合规文档、`README.md`、`LICENSE`、`SECURITY.md`。
-- 运行时要求：目标主机已安装 .NET 10 ASP.NET Runtime（框架依赖发布，非 self-contained）与 PostgreSQL 客户端工具（`psql`/`pg_dump`/`pg_restore`，备份恢复脚本使用）。如需完全离线，在构建端生成包后仅复制 tar.gz，目标主机无需访问 NuGet。
-- 包用于 **systemd/原生主机** 部署（`api/` 与 `worker/` 为已发布程序集）；Docker Compose 部署需从源码仓库构建镜像（`docker compose up -d --build` 或 `scripts/dev/verify-docker.sh`），必要时将镜像 `docker save` 后分发到离线主机。
+- 产出（默认 `artifacts/release/`）：
+  - `imagingflow-gateway-1.0.0-linux-x64.tar.gz`
+  - `imagingflow-gateway-1.0.0-linux-x64.tar.gz.sha256`
+  - `sbom-1.0.0.json`（CycloneDX 1.5，与依赖许可证清单一致）
+  - 证据：`artifacts/verification/m8-t2-native-package.json`、`artifacts/verification/m8-sbom-check.json`。
+- 包内容：`api/ImagingFlow.Gateway.ApiHost` 与 `worker/ImagingFlow.Gateway.WorkerHost` 自包含可执行文件（含 .NET 10 运行时，无需目标机安装 dotnet）、`deployment/systemd/`、`install.sh`、`scripts/ops/`、关键文档、`docker-compose.yml`、`.env.example`、`sbom-<版本>.json`、`manifest.json`（格式 `imagingflow.release-package.v1`，逐条目大小与 SHA-256，`selfContained=true`）。
+- 确定性构建：`dotnet publish` 启用 `Deterministic=true`、`ContinuousIntegrationBuild=true`、`DebugType=None`、`DebugSymbols=false`，tar 固定文件排序/mtime/属主并使用 `gzip -n -9`；同源二次打包 SHA-256 一致（验证见 [m8-t2-security.md](verification/m8-t2-security.md) §4）。
+- Docker 镜像由 `bash scripts/ops/build-release-images.sh --version 1.0.0` 构建（非 root、版本标签、健康检查），与原生包并行作为 V1.0 交付物；Compose 部署仍从仓库构建镜像（`docker compose up -d --build` 或 `scripts/dev/verify-docker.sh`），离线主机可 `docker save` 分发。
 
 **校验与解包：**
 
 ```bash
-cd artifacts/deployment
-sha256sum -c imagingflow-gateway-0.9.0-m7-candidate-linux-x64.tar.gz.sha256
-tar -tzf imagingflow-gateway-0.9.0-m7-candidate-linux-x64.tar.gz | head -30
-tar -xzf imagingflow-gateway-0.9.0-m7-candidate-linux-x64.tar.gz -C /opt/imagingflow/releases/0.9.0-m7-candidate
-# 核对 manifest 中条目哈希（示例由 python 校验）
+cd artifacts/release
+sha256sum -c imagingflow-gateway-1.0.0-linux-x64.tar.gz.sha256
+tar -tzf imagingflow-gateway-1.0.0-linux-x64.tar.gz | head -30
+tar -xzf imagingflow-gateway-1.0.0-linux-x64.tar.gz -C /tmp/ifgw-release
 python3 - <<'PY'
 import hashlib, json, os
-root = "/opt/imagingflow/releases/0.9.0-m7-candidate"
-manifest = json.load(open(os.path.join(root, "manifest.json")))
+root = "/tmp/ifgw-release"
+manifest = json.load(open(os.path.join(root, "manifest.json"), encoding="utf-8"))
 for entry in manifest["entries"]:
     path = os.path.join(root, entry["path"])
     assert os.path.getsize(path) == entry["sizeBytes"], entry["path"]
     assert hashlib.sha256(open(path, "rb").read()).hexdigest() == entry["sha256"], entry["path"]
-print("manifest ok:", manifest["entryCount"], "entries")
+print("manifest ok:", manifest["version"], manifest["selfContained"], len(manifest["entries"]), "entries")
 PY
 ```
 
-### 11.2 使用候选包升级/回滚（systemd）
+### 11.2 安装与升级（`install.sh`，默认自动检测到继续使用既有服务配置）
 
-1. 解包到新的版本目录 `/opt/imagingflow/releases/<version>`，核对 `manifest.json` 与 SHA-256；不要覆盖正在运行的版本目录。
-2. 按第 2 节要求确认 `/etc/imagingflow/imagingflow.env`、数据目录归属、`/usr/bin/dotnet`（或调整 unit 中 `ExecStart` 为实际 dotnet 路径）。
-3. 令 `current` 指向新版本（或按 `scripts/ops/upgrade.sh` 流程运行迁移/备份），重启 `imagingflow-api`、`imagingflow-worker` 并验证 `/health/live`、`/health/ready` 与 `/metrics`。
-4. 回滚：`current` 指回旧版本目录并重启服务；数据库迁移仅在确认向前兼容时保留，否则按 [operations.md](operations.md) §8 从备份恢复。先备份再升级。
+- 选项：`--prefix`（默认 `/opt/imagingflow`）、`--config-dir`（`/etc/imagingflow`）、`--data-dir`（`/var/lib/imagingflow`）、`--backup-dir`（`/var/backups/imagingflow`）、`--user`（`imagingflow`）、`--no-systemd`、`--skip-user`、`--skip-start`、`--rollback <版本>`。
+- 首次安装（runs systemd 时自动创建 `imagingflow` 用户/目录、安装单元、启用并重启服务，轮询 `/health/ready`）：
+  ```bash
+  sudo bash /tmp/ifgw-release/install.sh
+  # 若尚未配置 env，编辑 /etc/imagingflow/imagingflow.env（0600）后：
+  sudo systemctl restart imagingflow-api.service imagingflow-worker.service
+  ```
+- 升级（保留旧 `releases/<旧版本>` 与既有 env 文件；先备份，再停服/安装/迁移/启动）：
+  ```bash
+  IMAGINGFLOW_ADMIN_API_KEY=<admin-key> sudo -E bash scripts/ops/upgrade.sh
+  ```
+- 回滚切链：`sudo bash /tmp/ifgw-rc1/install.sh --rollback <旧版本> --no-systemd`（仅切 `current`），再按 [operations.md](operations.md) §8 / `rollback.sh` 处理迁移与备份恢复；完整步骤与边界见 [migration-guide.md](migration-guide.md)。
+- systemd 单元要点：`ExecStart` 直接指向 `/opt/imagingflow/current/api/ImagingFlow.Gateway.ApiHost` 与 `/opt/imagingflow/current/worker/ImagingFlow.Gateway.WorkerHost`；`ProtectSystem=strict` 下 `ReadWritePaths` 仅保留数据/备份目录，安装脚本按目标目录替换单元路径。
 
-### 11.3 M7 部署体验验证
+### 11.3 M8-T3 干净环境演练与容量规划验证
 
 ```bash
-# 完整模式（Docker + systemd 静态校验 + 候选包生成/校验）
-DOTNET_SDK_IMAGE=mcr.m.daocloud.io/dotnet/sdk:10.0 \
-DOTNET_ASPNET_IMAGE=mcr.m.daocloud.io/dotnet/aspnet:10.0 \
-bash scripts/test/m7-deployment.sh
-
-# 无 Docker 环境（systemd 静态校验 + 候选包）
-bash scripts/test/m7-deployment.sh --skip-docker
+# 受限主机无 root/systemd 权限：临时前缀 staged 安装 + Docker PostgreSQL + DCMTK
+bash scripts/test/m8-release-rehearsal.sh
+# 保留临时目录排障（默认成功后自动清理）
+bash scripts/test/m8-release-rehearsal.sh --keep-work
 ```
 
-- 结果记录：`artifacts/verification/m7-t3-deployment-results.json`，详细步骤与证据见 [verification/m7-t3-deployment.md](verification/m7-t3-deployment.md)。
-- 干净卷部署演练使用独立 Compose 项目名 `ifgw-m7-deploy`，结束后自动 `docker compose down -v` 清理，不污染本地开发卷。
-- 当前环境直连 `mcr.microsoft.com` 可能受网络策略影响；示例使用本机已缓存镜像的镜像地址覆盖 `DOTNET_SDK_IMAGE`/`DOTNET_ASPNET_IMAGE`（与 M1-T6 记录一致）。生产/客户环境应按实际镜像仓库配置。
-- **平台边界：** 本轮在 Linux 验证容器与原生部署流程；Windows 原生主机未实测，Windows 客户优先使用 Docker Desktop / WSL2，按 [known-issues.md](known-issues.md) `M7-OBS-003` 跟踪。
+- 结果证据：`artifacts/verification/m8-t3-rehearsal.json`；详细步骤与结论见 [m8-t3-release-rehearsal.md](verification/m8-t3-release-rehearsal.md)。
+- 演练内容：干净安装 `1.0.0-rc.1` → 节点/C-ECHO/路由/合成 CT 端到端（C-STORE Success、对象入库、任务 `Delivered`、接收端落盘）→ 备份 → 升级 `1.0.0`（保留配置、迁移 9 项不变、旧对象可查、新对象照常投递）→ 回滚 `rc.1` 并强制恢复升级前备份（`extraFiles` 如实报出升级后新增 Spool 文件）→ 全新数据库/数据目录空环境强制恢复并验证对象索引与 Spool 一致（非 `force` 返回 `409 RESTORE_TARGET_NOT_EMPTY`）→ 容量阈值、dry-run 不删除与非法阈值拒绝校验。
+- 容量规划口径与默认值见 [storage-capacity-planning.md](storage-capacity-planning.md)。
+- M7 部署体验验证（Compose 干净卷与 systemd 静态校验）仍可执行：
+  ```bash
+  DOTNET_SDK_IMAGE=mcr.m.daocloud.io/dotnet/sdk:10.0 DOTNET_ASPNET_IMAGE=mcr.m.daocloud.io/dotnet/aspnet:10.0 \
+    bash scripts/test/m7-deployment.sh
+  bash scripts/test/m7-deployment.sh --skip-docker
+  ```
+  记录见 `artifacts/verification/m7-t3-deployment-results.json` 与 [verification/m7-t3-deployment.md](verification/m7-t3-deployment.md)。
+- **平台边界：** Linux x64 容器与原生自包含包已验证；Windows 原生主机未实测，优先 Docker Desktop/WSL2，按 [known-issues.md](known-issues.md) `M7-OBS-003` 跟踪；客户现场 systemd 主机升级与 24h/72h 长稳按 [known-issues.md](known-issues.md) 至 V1.1 现场记录。
 

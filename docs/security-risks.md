@@ -24,8 +24,9 @@
 
 ## 2. 当前漏洞扫描状态
 
-- 最近本地实跑（2026-12-23，`bash scripts/ci/check-vulnerabilities.sh`）：漏洞命中 0（含传递依赖），高危/严重 0；弃用包 `xunit 2.9.3` 已按下表登记；门禁通过。
-- 报告与证据：`artifacts/security/security-baseline-report.json`、`artifacts/security/vulnerability-report.json`、`artifacts/security/deprecation-report.json`、`artifacts/security/security-baseline-summary.md`，验证记录见 [m4b-t5-security-baseline.md](verification/m4b-t5-security-baseline.md)。
+- 最近本地实跑（2026-12-25，M8-T2 最终安全审查，`bash scripts/ci/check-vulnerabilities.sh`）：漏洞命中 0（含传递依赖），高危/严重 0；弃用包 `xunit 2.9.3` 已按下表登记并豁免；门禁通过。
+- 依赖许可证与 SBOM：同日复核 `bash scripts/ci/generate-licenses.sh --check` 与 `bash scripts/ci/generate-sbom.sh --version 1.0.0`，102 个包许可证一致、0 违规；证据见 `artifacts/verification/m8-sbom-check.json` 与 [m8-t2-security.md](verification/m8-t2-security.md)。
+- 报告与证据：`artifacts/security/security-baseline-report.json`、`artifacts/security/vulnerability-report.json`、`artifacts/security/deprecation-report.json`、`artifacts/security/security-baseline-summary.md`，验证记录见 [m8-t2-security.md](verification/m8-t2-security.md) 与 [m4b-t5-security-baseline.md](verification/m4b-t5-security-baseline.md)。
 - 无未处置的高危/严重漏洞。新发现漏洞由 CI `security_baseline` Job 阻断合并，修复或登记后再合并。
 
 ## 3. 处置记录表（脚本解析）

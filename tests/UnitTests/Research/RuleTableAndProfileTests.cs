@@ -34,6 +34,8 @@ public sealed class RuleTableAndProfileTests
         }
 
         var ps315 = registry.GetTable(RuleTableVersions.Ps315AnnexE);
+        Assert.Equal("70b2f4be57f3257c87753ba832fb804a0cc1febff432831eb0539112aac9cc0a", registry.GetSnapshotHash(RuleTableVersions.Ps315AnnexE));
+        Assert.Equal("eeaef448ab5028a712bdb8234bb62d1f89591df0b2aba508f44bbbe095cf57f4", registry.GetSnapshotHash(RuleTableVersions.HipaaSafeHarbor18));
         var required = new[]
         {
             "0010,0010", "0010,0020", "0010,0030", "0010,1000", "0010,1010",

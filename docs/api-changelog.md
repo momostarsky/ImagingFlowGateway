@@ -2,6 +2,15 @@
 
 本文档记录 ImagingFlow Gateway HTTP 管理 API（版本前缀 `/api/v1`）的契约变更、破坏性变更与迁移说明。破坏性变更必须在合并前登记于此，并与 `docs/logging-and-error-codes.md` 的错误码/错误响应规范保持同步。
 
+## 1.0.0（M8-T1，2026-12-25）
+
+### 契约冻结
+
+- **无新增或破坏性 API 变更**：冻结 `/api/v1` 端点、OpenAPI 3.1.1 文档、错误码、审计动作、配置键、迁移链与导出文件字段；机器基线见 `contracts/`，导读见 [api-contract-freeze.md](api-contract-freeze.md)。
+- CI 增加契约快照比对：`scripts/ci/check-contracts.sh`（错误码 182 / 审计动作 45 / 端点 68 / 配置键 101）与 `ApiContractSnapshotIntegrationTests`（OpenAPI 快照）。
+- 后续 V1.0.x 仅允许修复与非破坏性新增；破坏性变更进入 V1.1 并按本文档登记。
+- 版本标记：发布版本 `1.0.0`，Git tag `v1.0.0`（候选 `v1.0.0-rc.N`）；构建注入 `AssemblyInformationalVersion` 与 Git SHA。
+
 ## 0.9.0-dev（M6，2026-12-25）
 
 ### 新增

@@ -33,6 +33,8 @@ public sealed class CiConfigurationTests
         Assert.Contains("dotnet restore ImagingFlowGateway.sln", workflow, StringComparison.Ordinal);
         Assert.Contains("dotnet build ImagingFlowGateway.sln --configuration Release --no-restore --warnaserror", workflow, StringComparison.Ordinal);
         Assert.Contains("dotnet format ImagingFlowGateway.sln --verify-no-changes --no-restore", workflow, StringComparison.Ordinal);
+        Assert.Contains("bash scripts/ci/check-contracts.sh --no-evidence", workflow, StringComparison.Ordinal);
+        Assert.Contains("bash scripts/test/m8-compliance.sh", workflow, StringComparison.Ordinal);
         Assert.Contains("tests/UnitTests/ImagingFlow.Gateway.UnitTests.csproj", workflow, StringComparison.Ordinal);
         Assert.Contains("--collect:\"XPlat Code Coverage\"", workflow, StringComparison.Ordinal);
         Assert.Contains("scripts/ci/check-coverage.sh", workflow, StringComparison.Ordinal);
@@ -66,6 +68,8 @@ public sealed class CiConfigurationTests
         Assert.Contains("Security baseline and dependency scans", workflow, StringComparison.Ordinal);
         Assert.Contains("scripts/ci/check-vulnerabilities.sh", workflow, StringComparison.Ordinal);
         Assert.Contains("scripts/ci/generate-licenses.sh --check", workflow, StringComparison.Ordinal);
+        Assert.Contains("scripts/ci/generate-sbom.sh --version 1.0.0 --no-evidence", workflow, StringComparison.Ordinal);
+        Assert.Contains("artifacts/release/sbom-1.0.0.json", workflow, StringComparison.Ordinal);
         Assert.Contains("security-baseline-results", workflow, StringComparison.Ordinal);
         Assert.Contains("artifacts/security", workflow, StringComparison.Ordinal);
         Assert.Contains("needs.security_baseline.result", workflow, StringComparison.Ordinal);

@@ -1,7 +1,7 @@
 # 已知问题、缺陷与需求清单
 
-- **更新日期：** 2026-12-25（M7 试用验证）
-- **关联文档：** [M7-T2 稳定性与故障演练记录](verification/m7-t2-stability.md)、[M7-T1 互操作记录](verification/m7-t1-interop.md)、[M7-T3 部署验证记录](verification/m7-t3-deployment.md)、[M7-T4 合规边界增补](verification/m7-t4-compliance.md)、[试用反馈报告](trial-feedback.md)
+- **更新日期：** 2026-12-25（M8-T1 缺陷冻结复核）
+- **关联文档：** [M7-T2 稳定性与故障演练记录](verification/m7-t2-stability.md)、[M7-T1 互操作记录](verification/m7-t1-interop.md)、[M7-T3 部署验证记录](verification/m7-t3-deployment.md)、[M7-T4 合规边界增补](verification/m7-t4-compliance.md)、[试用反馈报告](trial-feedback.md)、[M8-T1 契约与缺陷记录](verification/m8-t1-contract-freeze.md)
 - **严重级别定义：** P0 = 数据丢失/虚假成功/安全越权；P1 = 主要流程受阻或明显性能/稳定性缺陷；P2 = 不影响主流程的功能缺口/兼容性限制；P3 = 体验或文档改进。
 
 ---
@@ -23,6 +23,16 @@
 | M7-OBS-003 | P2 | 原生 Windows 部署未在 Windows 主机实测（Docker Desktop/WSL2 路径有文档） | Windows 现场安装路径差异 | 推荐 Docker Compose 或 WSL2；部署文档已注明；本环境仅做 Linux 原生与容器验证 | 若客户选择 Windows 原生，在 Windows 试用主机按部署文档验证并补充记录 |
 | M7-OBS-004 | P2 | JPEG 系列压缩 Transfer Syntax 仅代码级/单元与编解码器初始化验证，未做 DCMTK 端到端压缩对象联调 | 若现场使用 JPEG Lossless/JPEG-LS/JPEG2000/RLE，可能遇到厂商参数集差异 | 默认矩阵列出支持且编解码器版本锁定；宽容模式补充 JPEG Lossless P2/P4/P14；现场如使用压缩语法需专项联调 | 现场按清单实测并补充矩阵证据 |
 | M7-OBS-005 | P2 | 本地故障演练未覆盖真实断电（主机掉电）与 PostgreSQL 进程被 kill 后的全部恢复组合 | 极端断电场景仅通过 Worker SIGKILL、租约过期、启动重扫与幂等测试模拟 | 已有 KillRecovery、LeaseRecovery、SpoolStartupRecovery、NoFalseSuccess、多目标部分失败等 19 条自动化演练；断电恢复依赖 PostgreSQL 持久化与启动重扫 | 预生产环境安排断电/宿主机重启演练并归档 |
+
+### M8-T1 缺陷冻结复核（V1.0 发布准入）
+
+| 项 | 复核结果 | 处置/依据 |
+|---|---|---|
+| P0 缺陷 | 0 条未解决 | 无数据丢失/虚假成功/安全越权开口；Fail-Closed 校验器、容量保护与无虚假成功回归通过 |
+| P1 缺陷 | 0 条未解决 | `M7-DEF-001` 已修复并纳入回归测试（`M7StabilityIntegrationTests`）；持续负载 191/191 投递通过 |
+| P2 缺陷（M7-OBS-001~005） | 5 条，按书面理由延期至 V1.1 现场/预生产跟踪 | 均为真实客户现场或长时/断电验证边界，不在本地伪造；不阻断本地合成环境 V1.0 发布候选，客户现场试用前按 M7-REQ-001~004 执行并归档；详见 [v1.1-planning-baseline.md](v1.1-planning-baseline.md) |
+| P3 体验/文档 | 0 条未解决 | 试用反馈项已在 M7-T4 处理；M8 冻结文档并补齐发布/迁移/运维/容量说明 |
+| 缺陷修复回归要求 | 满足 | 每个修复项附带自动化回归测试；见 [m8-t1-contract-freeze.md](verification/m8-t1-contract-freeze.md) |
 
 ---
 

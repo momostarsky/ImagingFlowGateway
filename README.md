@@ -8,7 +8,7 @@ ImagingFlow Gateway 是部署在医院、影像中心、PACS 或医学 AI 系统
 - 提供可观察、可管理、可审计的传输工作流。
 - 与现有 PACS 并存，不要求客户替换 PACS。
 
-> 当前进度：M0–M6 已完成并落地 M7（客户试用本地验证）：在既有接收/持久化/路由/管理/安全/生命周期/科研导出链路基础上，完成独立 fo-dicom 对端双向互操作与兼容性矩阵、加速长稳与故障演练（修复 P1 `M7-DEF-001` Worker 心跳阻塞）、Docker 干净卷部署体验验证与候选部署包、合规边界增补/脱敏证据扫描/试用反馈与已知问题清单。现场 PACS/设备实测、24h/72h 长稳、Windows 原生路径、真实断电与客户数据审批/签认按 [known-issues.md](docs/known-issues.md) 待现场归档；M8 发布未开始。详见 [兼容性矩阵](docs/compatibility-matrix.md)、[已知问题](docs/known-issues.md) 与 [工作台账](docs/ImagingFlowGatway工作台账与进度.md)。
+> 当前进度：**M0–M8 全部完成，V1.0.0 本地发布归档完成**。在 M7 客户试用本地验证基础上，M8 完成缺陷冻结复核（P0/P1 清零，P2 遗留项 `M7-OBS-001`~`005` 书面延期至 V1.1 现场/预生产复核）、API/配置/错误码/审计动作契约快照冻结与 CI 自动比对、最终安全审查与依赖漏洞/许可证/SBOM 核对、DEID-001~011 与 EXP-001~006 证据归档及 [合规边界终稿](docs/compliance-boundary.md)、Docker 镜像（非 root/版本标签）与 Linux x64 自包含原生包双次构建可复现性验证，以及干净环境安装、`1.0.0-rc.1 → 1.0.0` 升级、回滚、OPS-001 备份恢复与容量规划演练（[m8-t3 演练记录](docs/verification/m8-t3-release-rehearsal.md)）；未在本机执行的 systemd 主机/现场 PACS/长稳项按 [known-issues.md](docs/known-issues.md) 与 [V1.1 规划基线](docs/v1.1-planning-baseline.md) 跟踪。详见 [发布说明](docs/release-notes-1.0.md)、[迁移指南](docs/migration-guide.md)、[契约冻结](docs/api-contract-freeze.md) 与 [工作台账](docs/ImagingFlowGatway工作台账与进度.md)。
 
 ## 1. 架构概览
 
@@ -103,7 +103,12 @@ docker compose up -d --build
 | [离线 License 授权与边界](docs/licensing.md) | Ed25519 License 文件格式、离线激活、配置、宽限期、功能边界矩阵与到期处理 |
 | [DICOM 支持矩阵](docs/dicom-support-matrix.md) | SOP Class / Transfer Syntax 支持矩阵、老旧设备兼容范围与宽容解析模式（[English](docs/dicom-support-matrix.en.md)） |
 | [兼容性矩阵（M7）](docs/compatibility-matrix.md) | 独立实现（DCMTK、独立 fo-dicom 对端）互通场景、Transfer Syntax、宽容模式/拒绝语义与现场接入检查清单 |
-| [已知问题与缺陷清单](docs/known-issues.md) | 缺陷分级、M7-DEF-001 修复记录、已知限制与试用需求清单（区分 V1.0 与后续版本） |
+| [已知问题与缺陷清单](docs/known-issues.md) | 缺陷分级、M7-DEF-001 修复记录、M8 缺陷冻结复核（P0/P1 清零、P2 延期 V1.1）、已知限制与试用需求清单 |
+| [V1.0 发布说明](docs/release-notes-1.0.md) | 版本摘要、能力/变更、交付物与可复现构建、安全合规状态、验证摘要、延期项与限制 |
+| [V1.0 升级与迁移指南](docs/migration-guide.md) | 配置迁移与 101 键入口、9 项迁移链、备份回滚边界、Compose/原生包/systemd 升级步骤与验证清单 |
+| [API 契约冻结](docs/api-contract-freeze.md) | 冻结端点/错误码/审计动作/配置键/OpenAPI 快照、哈希与变更控制 |
+| [V1.1 规划基线](docs/v1.1-planning-baseline.md) | 延期项、现场/长稳验证、兼容约束与 V1.1 候选工作项 |
+| [M8-T1 契约冻结验证](docs/verification/m8-t1-contract-freeze.md)、[M8-T2 安全审查与发布包](docs/verification/m8-t2-security.md)、[M8-T3 发布演练与容量规划](docs/verification/m8-t3-release-rehearsal.md) | 缺陷冻结复核、安全/许可证/SBOM/可复现性验证，干净安装/升级/回滚/OPS-001 恢复与容量校验证据 |
 | [试用反馈报告](docs/trial-feedback.md) | 本地合成演练反馈、反馈处理表与客户现场试用/签认模板 |
 | [M7-T1 互操作验证记录](docs/verification/m7-t1-interop.md)、[M7-T2 稳定性验证记录](docs/verification/m7-t2-stability.md)、[M7-T3 部署体验验证记录](docs/verification/m7-t3-deployment.md)、[M7-T4 合规与试用验证记录](docs/verification/m7-t4-compliance.md) | M7 互操作、长稳/故障演练、部署体验、合规边界增补与脱敏证据摘要 |
 | [路由规则运维指南](docs/routing-operations.md) | 路由条件与优先级/默认规则、多目标投递、`NO_ROUTE` 语义、决策快照字段、路由与对象查询 API、故障排查 |

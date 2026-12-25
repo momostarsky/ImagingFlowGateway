@@ -33,6 +33,18 @@ public sealed class RepositoryDocumentationTests
     [InlineData("docs/verification/m7-t2-stability.md")]
     [InlineData("docs/verification/m7-t3-deployment.md")]
     [InlineData("docs/verification/m7-t4-compliance.md")]
+    [InlineData("docs/api-contract-freeze.md")]
+    [InlineData("docs/release-notes-1.0.md")]
+    [InlineData("docs/migration-guide.md")]
+    [InlineData("docs/v1.1-planning-baseline.md")]
+    [InlineData("docs/verification/m8-t1-contract-freeze.md")]
+    [InlineData("docs/verification/m8-t2-security.md")]
+    [InlineData("docs/verification/m8-t3-release-rehearsal.md")]
+    [InlineData("contracts/endpoints.snapshot.txt")]
+    [InlineData("contracts/error-codes.snapshot.txt")]
+    [InlineData("contracts/audit-actions.snapshot.txt")]
+    [InlineData("contracts/config-keys.snapshot.txt")]
+    [InlineData("contracts/openapi-v1.snapshot.json")]
     public void RequiredRepositoryFiles_ShouldExist(string relativePath)
     {
         var path = Path.Combine([RepositoryRoot, .. relativePath.Split('/')]);
@@ -369,7 +381,7 @@ public sealed class RepositoryDocumentationTests
         Assert.Contains("known-issues.md", readme, StringComparison.Ordinal);
         Assert.Contains("trial-feedback.md", readme, StringComparison.Ordinal);
         Assert.Contains("| M7 客户试用 | 0.9 | 已完成 | 100% | 4 | 4 |", ledger, StringComparison.Ordinal);
-        Assert.Contains("| M8 V1.0 发布 | 1.0 | 未开始 | 0% | 3 | 0 |", ledger, StringComparison.Ordinal);
+        Assert.Contains("| M8 V1.0 发布 | 1.0 | 已完成 | 100% | 3 | 3 |", ledger, StringComparison.Ordinal);
         Assert.Contains("| M7-T4 隐私合规试用交付 | 已完成", plan, StringComparison.Ordinal);
 
         Assert.True(File.Exists(Path.Combine(RepositoryRoot, "tools", "ImagingFlow.Gateway.InteropPeer", "ImagingFlow.Gateway.InteropPeer.csproj")));
@@ -384,6 +396,72 @@ public sealed class RepositoryDocumentationTests
         }
 
         foreach (var document in new[] { readme, matrix, knownIssues, feedback })
+        {
+            Assert.DoesNotContain("HIPAA Compliant", document, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("HIPAA Certified", document, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void M8Deliverables_ShouldFreezeContractsSecurityAndRehearsalBaseline()
+    {
+        var readme = ReadRepositoryFile("README.md");
+        var contract = ReadRepositoryFile("docs", "api-contract-freeze.md");
+        var releaseNotes = ReadRepositoryFile("docs", "release-notes-1.0.md");
+        var migrationGuide = ReadRepositoryFile("docs", "migration-guide.md");
+        var knownIssues = ReadRepositoryFile("docs", "known-issues.md");
+        var securityRisks = ReadRepositoryFile("docs", "security-risks.md");
+        var baseline = ReadRepositoryFile("docs", "v1.1-planning-baseline.md");
+        var boundary = ReadRepositoryFile("docs", "compliance-boundary.md");
+        var t1 = ReadRepositoryFile("docs", "verification", "m8-t1-contract-freeze.md");
+        var t2 = ReadRepositoryFile("docs", "verification", "m8-t2-security.md");
+        var t3 = ReadRepositoryFile("docs", "verification", "m8-t3-release-rehearsal.md");
+        var plan = ReadRepositoryFile("docs", "M8里程碑开发任务计划.md");
+        var ledger = ReadRepositoryFile("docs", "ImagingFlowGatway工作台账与进度.md");
+        var deployment = ReadRepositoryFile("docs", "deployment.md");
+        var combined = string.Concat(readme, contract, releaseNotes, migrationGuide, knownIssues, securityRisks,
+            baseline, t1, t2, t3, plan, ledger, deployment);
+
+        foreach (var keyword in new[]
+                 {
+                     "default-strict-safe-harbor", "70b2f4be57f3257c87753ba832fb804a0cc1febff432831eb0539112aac9cc0a",
+                     "eeaef448ab5028a712bdb8234bb62d1f89591df0b2aba508f44bbbe095cf57f4",
+                     "20261225053759_M6ResearchSchema", "v1.1-planning-baseline.md",
+                     "m8-t2-reproducibility.json", "m8-t3-rehearsal.json", "RESTORE_TARGET_NOT_EMPTY",
+                     "install.sh", "IMAGINGFLOW_RELEASE_LINK", "102",
+                 })
+        {
+            Assert.Contains(keyword, combined, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("V1.0 终稿", boundary, StringComparison.Ordinal);
+        Assert.Contains("| M8 V1.0 发布 | 1.0 | 已完成 | 100% | 3 | 3 |", ledger, StringComparison.Ordinal);
+        Assert.Contains("| M8-T3", plan, StringComparison.Ordinal);
+        Assert.Contains("docs/release-notes-1.0.md", readme, StringComparison.Ordinal);
+        Assert.Contains("docs/migration-guide.md", readme, StringComparison.Ordinal);
+        Assert.Contains("docs/api-contract-freeze.md", readme, StringComparison.Ordinal);
+        Assert.Contains("docs/v1.1-planning-baseline.md", readme, StringComparison.Ordinal);
+        Assert.Contains("M7-OBS-001", knownIssues, StringComparison.Ordinal);
+        Assert.Contains("v1.1-planning-baseline.md", knownIssues, StringComparison.Ordinal);
+        Assert.Contains("m8-sbom-check.json", securityRisks, StringComparison.Ordinal);
+        Assert.Contains("contracts/endpoints.snapshot.txt", t1, StringComparison.Ordinal);
+        Assert.Contains("m8-t2-release.sh", t2, StringComparison.Ordinal);
+        Assert.Contains("scripts/test/m8-release-rehearsal.sh", t3, StringComparison.Ordinal);
+
+        foreach (var script in new[]
+                 {
+                     "scripts/ops/package-native-release.sh", "scripts/ops/build-release-images.sh",
+                     "scripts/ci/generate-sbom.sh", "scripts/ci/check-contracts.sh",
+                     "scripts/test/m8-t2-release.sh", "scripts/test/m8-compliance.sh",
+                     "scripts/test/m8-release-rehearsal.sh", "scripts/test/m8_release_rehearsal.py",
+                     "deployment/install.sh",
+                 })
+        {
+            Assert.True(File.Exists(Path.Combine(RepositoryRoot, script.Replace('/', Path.DirectorySeparatorChar))),
+                $"Missing M8 script: {script}");
+        }
+
+        foreach (var document in new[] { readme, contract, releaseNotes, migrationGuide, baseline, t1, t2, t3 })
         {
             Assert.DoesNotContain("HIPAA Compliant", document, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("HIPAA Certified", document, StringComparison.OrdinalIgnoreCase);

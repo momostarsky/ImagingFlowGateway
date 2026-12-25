@@ -305,10 +305,10 @@ curl -s -H "X-Api-Key: <reader-or-admin-key>" "http://127.0.0.1:5080/api/v1/aler
 |---|---|
 | `scripts/ops/backup.sh` | 调用 `POST /api/v1/backup`，要求 `IMAGINGFLOW_ADMIN_API_KEY`；`IMAGINGFLOW_API_URL` 默认 `http://127.0.0.1:5080` |
 | `scripts/ops/restore.sh <backupPath> [--force]` | 调用 `POST /api/v1/restore` |
-| `scripts/ops/upgrade.sh [--skip-backup]` | 升级前备份并记录响应、停服、执行迁移、启动并轮询 `/health/ready`；失败提示回滚 |
-| `scripts/ops/rollback.sh <backupPath> [--release-dir <dir>]` | 读取备份迁移版本，停服回退迁移，恢复备份（`--force`），可选切换发布链接并重启服务 |
+| `scripts/ops/upgrade.sh [--skip-backup]` | 升级前备份并记录响应、停服、执行迁移、启动并轮询 `/health/ready`；失败提示回滚；V1.0 优先使用 `IMAGINGFLOW_RELEASE_LINK`（默认 `/opt/imagingflow/current`）下包内 `api/ImagingFlow.Gateway.ApiHost --migrate` |
+| `scripts/ops/rollback.sh <backupPath> [--release-dir <dir>]` | 读取备份迁移版本，停服回退迁移，恢复备份（`--force`），可选切换发布链接并重启服务；V1.0 优先使用发布包内 apphost 执行迁移回退 |
 
-升级/回滚脚本通过按行读取 env 文件键获取配置（不 `source` 执行文件），支持 `IMAGINGFLOW_ENV_FILE`、`IMAGINGFLOW_API_SERVICE`、`IMAGINGFLOW_WORKER_SERVICE`、`IMAGINGFLOW_MIGRATIONS_CMD`/`IMAGINGFLOW_ROLLBACK_MIGRATIONS_CMD` 等覆盖变量；完整变量表见 [deployment.md](./deployment.md)。
+升级/回滚脚本通过按行读取 env 文件键获取配置（不 `source` 执行文件），支持 `IMAGINGFLOW_ENV_FILE`、`IMAGINGFLOW_RELEASE_LINK`、`IMAGINGFLOW_API_SERVICE`、`IMAGINGFLOW_WORKER_SERVICE`、`IMAGINGFLOW_MIGRATIONS_CMD`/`IMAGINGFLOW_ROLLBACK_MIGRATIONS_CMD` 等覆盖变量；完整变量表见 [deployment.md](./deployment.md)。
 
 ### 8.5 `Backup` 配置项
 
@@ -393,7 +393,10 @@ curl -s -H "X-Api-Key: <reader-key>" "http://127.0.0.1:5080/api/v1/alerts?page=1
 ## 11. M7 部署、长稳与证据运维（试用期）
 
 - **部署快速验证：** `scripts/dev/verify-docker.sh` 用于本地 Docker 健康检查；完整干净卷/包/静态校验执行 `bash scripts/test/m7-deployment.sh`（镜像地址适配见 [deployment.md](deployment.md) §11.3）。
-- **候选包校验：** 升级前对包执行 `sha256sum -c <package>.sha256` 并核对 `manifest.json` 条目哈希；校验失败禁止上线。
+- **V1.0 发布包与安装：** 自包含原生包由 `scripts/ops/package-native-release.sh --version <版本>` 生成（默认输出 `artifacts/release/`，含 `manifest.json`、`.sha256`、`sbom-<版本>.json`）；安装/升级使用包内 `deployment/install.sh`（保留既有 env，旧版本保留在 `releases/<旧版本>` 供回滚）。镜像由 `scripts/ops/build-release-images.sh --version <版本>` 构建（非 root 用户、版本标签）；可复现性与 SBOM 证据见 [verification/m8-t2-security.md](verification/m8-t2-security.md)。
+- **V1.0 干净环境与容量验证：** `bash scripts/test/m8-release-rehearsal.sh`（受限主机 staged 模式，临时目录 + Docker PostgreSQL + DCMTK）覆盖干净安装、`rc.1 → 1.0.0` 升级、回滚切链+恢复升级前备份、OPS-001 空环境恢复与容量阈值校验；结果 `artifacts/verification/m8-t3-rehearsal.json`，步骤见 [verification/m8-t3-release-rehearsal.md](verification/m8-t3-release-rehearsal.md)。容量公式、默认阈值与预检命令见 [storage-capacity-planning.md](storage-capacity-planning.md)。
+- **候选/既有包校验：** 升级前对发布物执行 `sha256sum -c <package>.sha256` 并核对 `manifest.json` 条目大小与哈希；校验失败禁止上线。
+- **M8 合规与契约门禁：** 发布归档前执行 `bash scripts/test/m8-compliance.sh`（合规边界终稿、脱敏证据、敏感键与措辞）、`bash scripts/ci/check-contracts.sh`（静态快照）与 `ApiContractSnapshotIntegrationTests`（OpenAPI），证据位于 `artifacts/verification/m8-*.json`；详见 [api-contract-freeze.md](api-contract-freeze.md)、[m8-t1-contract-freeze.md](verification/m8-t1-contract-freeze.md)、[m8-t2-security.md](verification/m8-t2-security.md)。
 - **长稳与故障回归：**
   ```bash
   # 快速（15s 负载 + 19 条故障演练）

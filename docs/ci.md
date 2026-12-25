@@ -21,11 +21,11 @@
 
 | Job ID | 名称 | 内容 |
 |---|---|---|
-| `build_and_static_checks` | Build and static checks | `dotnet restore`、`dotnet build --configuration Release --warnaserror`、`dotnet format --verify-no-changes` |
+| `build_and_static_checks` | Build and static checks | `dotnet restore`、`dotnet build --configuration Release --warnaserror`、`dotnet format --verify-no-changes`、`bash scripts/ci/check-contracts.sh --no-evidence`（静态契约快照比对）、`bash scripts/test/m8-compliance.sh`（合规措辞与脱敏证据自检） |
 | `unit_tests` | Unit tests and coverage gate | 运行 `tests/UnitTests` 并收集 XPlat Code Coverage；执行覆盖率门禁；上传测试与覆盖率产物 |
-| `integration_tests` | Integration tests (PostgreSQL Testcontainers) | 安装 DCMTK 并记录版本；运行 `tests/IntegrationTests`（Testcontainers PostgreSQL 16）；上传测试产物 |
+| `integration_tests` | Integration tests (PostgreSQL Testcontainers) | 安装 DCMTK 并记录版本；运行 `tests/IntegrationTests`（Testcontainers PostgreSQL 16，含 `ApiContractSnapshotIntegrationTests` OpenAPI 快照比对）；上传测试产物 |
 | `auxiliary_tests` | Auxiliary test projects | 运行 `tests/E2ETests`、`tests/ReliabilityTests`、`tests/ResearchTests`、`tests/SecurityTests`（当前为空项目，后续里程碑填充） |
-| `security_baseline` | Security baseline and dependency scans | 运行 `scripts/ci/check-vulnerabilities.sh`（NuGet 漏洞含传递依赖、弃用包与风险处置策略）与 `scripts/ci/generate-licenses.sh --check`（依赖许可证清单一致性/策略）；上传安全基线报告 |
+| `security_baseline` | Security baseline and dependency scans | 运行 `scripts/ci/check-vulnerabilities.sh`（NuGet 漏洞含传递依赖、弃用包与风险处置策略）、`scripts/ci/generate-licenses.sh --check`（依赖许可证清单一致性/策略）与 `scripts/ci/generate-sbom.sh --version 1.0.0 --no-evidence`（CycloneDX SBOM 与包清单核对）；上传安全基线报告与 SBOM |
 | `ci_success` | CI success | 汇总以上任务结果；任一任务失败则失败，作为分支保护的单一必需检查 |
 
 ## 2. 质量门禁
@@ -39,6 +39,8 @@
 5. 其余测试项目（E2E/Reliability/Research/Security）可执行且通过。
 6. 安全基线 Job 通过：`dotnet list package --vulnerable --include-transitive`、`dotnet list package --deprecated` 与依赖许可证清单门禁通过；高危/严重漏洞或弃用包必须修复，或在 [security-risks.md](./security-risks.md) 登记未到期的处置记录（含处置说明、责任人与截止日期）。依赖许可证清单须与 `docs/dependency-licenses.md` 一致。
 7. 不提交 `.env`、密钥、证书、真实患者数据或真实环境配置。
+8. 契约快照门禁：`bash scripts/ci/check-contracts.sh --no-evidence` 比对 `contracts/endpoints.snapshot.txt`、`error-codes.snapshot.txt`、`audit-actions.snapshot.txt`、`config-keys.snapshot.txt`；集成测试 `ApiContractSnapshotIntegrationTests` 比对 `contracts/openapi-v1.snapshot.json` 与实时 `/openapi/v1.json`。未声明变更即失败，冻结与更新规则见 [api-contract-freeze.md](api-contract-freeze.md)。
+9. 合规措辞与脱敏证据门禁：`bash scripts/test/m8-compliance.sh` 扫描 `README.md` 与 `docs/**/*.md` 绝对合规宣称（禁止/否定语境中的历史引用不计），并校验合规边界终稿与 `m8-*.json` 敏感键、DEID/EXP 测试引用；M8-T2 最终安全审查与证据见 [verification/m8-t2-security.md](verification/m8-t2-security.md)。
 
 ## 3. 覆盖率门槛
 
@@ -89,7 +91,7 @@ CI 上传以下产物（`actions/upload-artifact@v4`）：
 
 - `unit-test-results`：`artifacts/coverage/`（TRX 测试结果、Cobertura XML、`coverage-summary.json`）
 - `integration-test-results`：`artifacts/test-results/`（TRX 测试结果）
-- `security-baseline-results`：`artifacts/security/`（漏洞/弃用扫描 JSON 报告与 `security-baseline-summary.md`）
+- `security-baseline-results`：`artifacts/security/`（漏洞/弃用扫描 JSON 报告与 `security-baseline-summary.md`）与 `artifacts/release/sbom-1.0.0.json`（CycloneDX 1.5 SBOM）
 
 ## 4.1 安全基线与依赖扫描
 
@@ -104,6 +106,7 @@ CI 上传以下产物（`actions/upload-artifact@v4`）：
 ```bash
 bash scripts/ci/check-vulnerabilities.sh
 bash scripts/ci/generate-licenses.sh --check
+bash scripts/ci/generate-sbom.sh --version 1.0.0 --no-evidence
 ```
 
 ## 5. 分支保护配置（GitHub 仓库设置）
@@ -142,7 +145,9 @@ bash scripts/ci/generate-licenses.sh --check
 - 本地测试：`./scripts/dev/test.sh`（集成测试需要 Docker；无 Docker 权限时使用 `sg docker -c './scripts/dev/test.sh'`）
 - 本地格式检查：`dotnet format ImagingFlowGateway.sln --verify-no-changes --no-restore`
 - 本地覆盖率门禁：`./scripts/ci/check-coverage.sh`
-- 本地安全基线与许可证门禁：`bash scripts/ci/check-vulnerabilities.sh && bash scripts/ci/generate-licenses.sh --check`
+- 本地安全基线与许可证门禁：`bash scripts/ci/check-vulnerabilities.sh && bash scripts/ci/generate-licenses.sh --check && bash scripts/ci/generate-sbom.sh --version 1.0.0 --no-evidence`
+- 本地契约与合规门禁：`bash scripts/ci/check-contracts.sh --no-evidence`、`bash scripts/test/m8-compliance.sh`
+- 本地发布演练（无 root/systemd 受限主机，需要 Docker + DCMTK）：`bash scripts/test/m8-release-rehearsal.sh`，步骤与结果见 [verification/m8-t3-release-rehearsal.md](verification/m8-t3-release-rehearsal.md)
 - 本地 Docker 开发环境验证：`./scripts/dev/verify-docker.sh`
 - 本地 Host 启动验证：`./scripts/dev/verify-hosts.sh`
 

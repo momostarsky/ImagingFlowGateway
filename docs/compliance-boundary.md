@@ -1,6 +1,6 @@
-# 合规边界声明（M7 增补版）
+# 合规边界声明（V1.0 终稿）
 
-本文档为 ImagingFlow Gateway 合规边界声明的唯一来源。M6-T9 起草初稿；M7-T4 根据客户试用反馈增补；M8-T2 冻结终稿。本文档描述技术控制、Profile 版本、模式差异、已知局限与验证证据，不构成法律意见，也不代表任何第三方认证或合规结论。
+本文档为 ImagingFlow Gateway 合规边界声明的唯一来源。M6-T9 起草初稿；M7-T4 根据客户试用反馈增补；M8-T2 冻结终稿（2026-12-25）。本文档描述技术控制、Profile 版本、模式差异、已知局限与验证证据，不构成法律意见，也不代表任何第三方认证或合规结论。
 
 ## 1. 适用范围
 
@@ -111,3 +111,13 @@
 - **禁止：** 任何绝对或认证式表述，包括但不限于声称产品“符合/通过 HIPAA”“已获得合规认证”“可保证完全匿名化/无 PHI 残留”“适用于任何监管场景”；文档、界面、报告与销售材料均应遵循本规范。
 - **对外交付前：** 由使用方完成机构审查与人工抽样复核；涉及客户名称、真实病例、内部 IP/域名的证据需先行脱敏或移除。
 
+
+---
+
+## 11. M8-T2 终稿冻结（V1.0）
+
+- **冻结状态：** 本文档为 V1.0 唯一合规边界来源，随 1.0.0 发布冻结；其他文档、界面与报告引用本声明，不得另立冲突口径。
+- **终稿复核范围：** 认证/授权矩阵、日志与诊断包脱敏、TLS/mTLS、License 能力边界、依赖漏洞与许可证清单、脱敏证据（DEID-001~011、EXP-001~006）与独立校验器报告，详见 [m8-t2-security.md](verification/m8-t2-security.md) 与 `artifacts/verification/m8-t2-compliance-summary.json`、`artifacts/verification/m8-deidentification-evidence.json`（生成命令：`bash scripts/test/m8-compliance.sh`）。
+- **Profile 与规则快照冻结：** 默认 Profile `default-strict-safe-harbor` 版本 1；规则表 `ps315-annex-e.v1` 快照哈希 `70b2f4be57f3257c87753ba832fb804a0cc1febff432831eb0539112aac9cc0a`，`hipaa-safe-harbor-18.v1` 快照哈希 `eeaef448ab5028a712bdb8234bb62d1f89591df0b2aba508f44bbbe095cf57f4`；变更需新版本 Profile 规则表并重新归档证据。
+- **措辞约束：** 全仓库（除本文档列出禁止示例外）禁止绝对合规宣称；CI 与 `scripts/test/m8-compliance.sh` 扫描阻断。
+- **变更控制：** V1.0 发布后对本文档的实质性修改须经安全/合规评审、更新 [known-issues.md](known-issues.md) 与发布说明，并在 V1.1 基线中登记；不得降低既有边界或删除限制说明。

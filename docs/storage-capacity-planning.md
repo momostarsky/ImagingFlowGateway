@@ -92,3 +92,12 @@ curl -s 'http://127.0.0.1:5080/api/v1/storage/events?eventType=CleanupDryRun&pag
 ```
 
 dry-run 响应包含 `mode=DryRun`、`status=Completed`、`candidateCount`、`candidateBytes`、`deletedCount=0`、`highRiskCandidateCount` 与候选列表（对象 ID、SOP Instance UID、字节数、`decision`、`reasonCode`）。执行后必须核对 Spool 文件与 `storage_object` 状态未变化，再进行后续 M5 清理能力评估。
+
+## 6. V1.0 容量规划验证（M8-T3）
+
+验证入口：`bash scripts/test/m8-release-rehearsal.sh`；证据：`artifacts/verification/m8-t3-rehearsal.json` 的 `capacity` 段，步骤说明见 [m8-t3-release-rehearsal.md](verification/m8-t3-release-rehearsal.md) §5。
+
+- 运行态 API 核对（默认配置）：`/api/v1/storage/status` 返回 `status=Normal`、`receptionAllowed=true`、`warningFreePercent=20`、`criticalFreePercent=10`、`emergencyReserveBytes=268435456`、`initialReservationBytes=16777216`、`receiveGuardChunkBytes=4194304`；`/api/v1/storage/policies` 返回 `retentionDays=90`、`cleanupEnabled=false`、`allowCleanupWithoutArchive=false`；`/api/v1/cleanup/dry-run` 返回 `mode=DryRun`、`status=Completed`、`candidateCount=0`、`deletedCount=0`。
+- 示例规划计算（与 §2 公式一致）：`150 检查/日 × 10 MiB × (1 + 10% 在途) = 1.61 GiB/日`；`1.61 × 90 天 × 1.3 + 1 GiB 应急 = 189.53 GiB`；默认 256 MiB 应急预留与 16 MiB 并发/4 MiB 分块均小于规划容量，阈值排序与预留关系校验通过。
+- 负向校验：将 `Storage:WarningFreePercent=10`、`Storage:CriticalFreePercent=20` 后启动 ApiHost，进程以非零退出并输出 `Invalid Storage configuration: Storage:WarningFreePercent must be greater than CriticalFreePercent.`，非法容量配置无法进入服务。
+- 分级：以上为本地合成环境与 API 运行态校验；实际客户容量估算仍需按现场检查量、平均对象大小、并发与归档策略代入 §2 公式，并将示例中的应急预留按 §2 建议调至 1–5 GiB。
