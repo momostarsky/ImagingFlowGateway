@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
+  <title id="title">Storage protection and capacity planning</title>
+  <desc id="desc">Free space zones for the Spool volume: Normal above 20 percent, Warning from 10 to 20 percent, Critical below 10 percent. Recovery hysteresis returns to Normal. Default reserves and planning formula are shown.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#334155"/></marker>
+    <style>
+      .bg{fill:#f8fafc}.card{fill:#ffffff;stroke:#cbd5e1;stroke-width:1.5;rx:14}
+      .title{font:700 26px Arial,Helvetica,sans-serif;fill:#0f172a}.h{font:700 15px Arial,Helvetica,sans-serif;fill:#0f172a}
+      .t{font:13px Arial,Helvetica,sans-serif;fill:#334155}.s{font:12px Arial,Helvetica,sans-serif;fill:#64748b}
+      .wt{font:700 14px Arial,Helvetica,sans-serif;fill:#ffffff}.ws{font:12px Arial,Helvetica,sans-serif;fill:#f8fafc}
+      .green{fill:#16a34a}.amber{fill:#d97706}.red{fill:#dc2626}.slate{fill:#334155}
+      .line{stroke:#334155;stroke-width:2.2;fill:none}
+    </style>
+  </defs>
+  <rect class="bg" width="1200" height="720"/>
+  <text class="title" x="40" y="44">Storage protection — simple traffic-light model</text>
+  <text class="s" x="40" y="68">Applies to the Spool volume. The gateway protects itself so that neither the disk nor the database is corrupted when space runs low.</text>
+
+  <text class="h" x="40" y="112">Spool free space (percentage of volume remaining)</text>
+  <!-- Gauge bar -->
+  <rect x="60" y="130" width="108" height="104" rx="12" class="red"/>
+  <text class="wt" x="80" y="168" style="font-size:16px">CRITICAL</text>
+  <text class="ws" x="80" y="192">0 – 10% free</text>
+  <text class="ws" x="80" y="214">reception stopped</text>
+
+  <rect x="168" y="130" width="120" height="104" class="amber"/>
+  <text class="wt" x="188" y="168" style="font-size:16px">WARNING</text>
+  <text class="ws" x="188" y="192">10 – 20% free</text>
+  <text class="ws" x="188" y="214">plan &amp; act now</text>
+
+  <rect x="288" y="130" width="852" height="104" rx="12" class="green"/>
+  <text class="wt" x="310" y="168" style="font-size:16px">NORMAL — receiving allowed</text>
+  <text class="ws" x="310" y="192">more than 20% free</text>
+  <text class="ws" x="310" y="214">Reception allowed in Normal and Warning; not in Critical, Recovery or Offline.</text>
+
+  <text class="s" x="60" y="258">0% free (full)</text>
+  <text class="s" x="1080" y="258">100% free</text>
+  <path class="line" d="M60,266 L1140,266" marker-end="url(#arrow)"/>
+
+  <!-- Recovery note -->
+  <rect x="60" y="284" width="1080" height="50" rx="10" fill="#fffbeb" stroke="#f59e0b"/>
+  <text class="h" x="76" y="314" style="fill:#92400e">Recovery hysteresis:</text>
+  <text class="t" x="226" y="314">from Critical, free space must reach Critical + 5% AND free bytes ≥ minimum free + emergency reserve (+ buffer) before returning to Normal.</text>
+
+  <!-- Defaults panel -->
+  <rect class="card" x="40" y="358" width="540" height="220"/>
+  <text class="h" x="60" y="390">Default guard values (configurable)</text>
+  <text class="t" x="60" y="418">• Warning threshold: 20% free · Critical threshold: 10% free</text>
+  <text class="t" x="60" y="442">• Emergency reserve: 256 MiB (production often 1–5 GiB)</text>
+  <text class="t" x="60" y="466">• Initial reservation per C-STORE: 16 MiB · increment: 16 MiB</text>
+  <text class="t" x="60" y="490">• Receive guard chunk: 4 MiB · monitor interval: 10 s</text>
+  <text class="t" x="60" y="514">• Default retention: 90 days · automatic cleanup: OFF by default</text>
+  <text class="t" x="60" y="538">• High-risk cleanup without archive: OFF and needs explicit confirmation</text>
+  <text class="s" x="60" y="562">Invalid ordering (Warning ≤ Critical) stops startup with a clear error.</text>
+
+  <!-- Formula panel -->
+  <rect class="card" x="600" y="358" width="560" height="220" fill="#f0fdfa" stroke="#0d9488"/>
+  <text class="h" x="620" y="390" style="fill:#0f766e">Capacity planning rule of thumb</text>
+  <text class="t" x="620" y="418">Daily volume ≈ exams/day × average object size × 1.1 (in-flight)</text>
+  <text class="t" x="620" y="442">Plan ≈ daily volume × 90 days × 1.3 growth margin + emergency reserve</text>
+  <text class="t" x="620" y="470" style="font-weight:700">Example: 150 exams/day × 10 MiB × 1.1 = 1.61 GiB/day</text>
+  <text class="t" x="620" y="494" style="font-weight:700">1.61 × 90 × 1.3 + 1 GiB reserve ≈ 189.53 GiB planned capacity</text>
+  <text class="t" x="620" y="522">Disk: dedicated Spool volume, RAID10 or RAID6 with hot spare,</text>
+  <text class="t" x="620" y="544">XFS/ext4 with noatime, keep 5–10% for OS and metadata.</text>
+
+  <!-- State flow -->
+  <rect x="40" y="604" width="1120" height="80" rx="12" class="card"/>
+  <text class="h" x="60" y="634">State flow</text>
+  <rect x="180" y="618" width="130" height="34" rx="17" class="green"/><text class="wt" x="218" y="640">Normal</text>
+  <path class="line" d="M310,635 L360,635" marker-end="url(#arrow)"/>
+  <rect x="368" y="618" width="130" height="34" rx="17" class="amber"/><text class="wt" x="397" y="640">Warning</text>
+  <path class="line" d="M498,635 L548,635" marker-end="url(#arrow)"/>
+  <rect x="556" y="618" width="130" height="34" rx="17" class="red"/><text class="wt" x="593" y="640">Critical</text>
+  <path class="line" d="M686,635 L736,635" marker-end="url(#arrow)"/>
+  <rect x="744" y="618" width="140" height="34" rx="17" fill="#475569"/><text class="wt" x="780" y="640">Recovery</text>
+  <path class="line" d="M884,635 L934,635" marker-end="url(#arrow)"/>
+  <text class="t" x="942" y="640">back to Normal after hysteresis and reserve recovery</text>
+  <text class="s" x="180" y="674">Disk probe failure or unavailable volume → Offline; reception is not allowed.</text>
+</svg>

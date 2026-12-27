@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 680" role="img" aria-labelledby="title desc">
+  <title id="title">ImagingFlow object workflow</title>
+  <desc id="desc">Six-step flow from DICOM C-STORE receive through capacity check, durable persistence, route matching, delivery with retry, to the destination. Then optional verified archive, cleanup and restore.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#334155"/></marker>
+    <marker id="arrowT" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#0d9488"/></marker>
+    <style>
+      .bg{fill:#f8fafc}.card{fill:#ffffff;stroke:#cbd5e1;stroke-width:1.5;rx:14}
+      .title{font:700 26px Arial,Helvetica,sans-serif;fill:#0f172a}.h{font:700 15px Arial,Helvetica,sans-serif;fill:#0f172a}
+      .t{font:13px Arial,Helvetica,sans-serif;fill:#334155}.s{font:12px Arial,Helvetica,sans-serif;fill:#64748b}
+      .wt{font:700 14px Arial,Helvetica,sans-serif;fill:#ffffff}
+      .line{stroke:#334155;stroke-width:2.2;fill:none}.tline{stroke:#0d9488;stroke-width:2.2;fill:none}
+      .num{fill:#2563eb}.step{fill:#ffffff;stroke:#bfdbfe}.alert{fill:#fef2f2;stroke:#dc2626}
+    </style>
+  </defs>
+  <rect class="bg" width="1200" height="680"/>
+  <text class="title" x="40" y="44">What happens to one DICOM object — reliable store-and-forward</text>
+  <text class="s" x="40" y="68">Every received object follows the same guarded path. Numbers match the steps below.</text>
+
+  <!-- Six steps -->
+  <g>
+    <rect class="card" x="40" y="110" width="168" height="160"/>
+    <circle cx="64" cy="136" r="15" class="num"/><text class="wt" x="59" y="141">1</text>
+    <text class="h" x="88" y="141">Receive</text>
+    <text class="t" x="56" y="170">C-STORE arrives</text>
+    <text class="t" x="56" y="190">at Gateway :11112</text>
+    <text class="s" x="56" y="218">AE Title checked;</text>
+    <text class="s" x="56" y="236">optional DICOM TLS</text>
+
+    <rect class="card" x="230" y="110" width="168" height="160"/>
+    <circle cx="254" cy="136" r="15" class="num"/><text class="wt" x="249" y="141">2</text>
+    <text class="h" x="278" y="141">Guard</text>
+    <text class="t" x="246" y="170">Capacity state</text>
+    <text class="t" x="246" y="190">Normal / Warning?</text>
+    <text class="s" x="246" y="218">Emergency reserve</text>
+    <text class="s" x="246" y="236">and admission control</text>
+
+    <rect class="card" x="420" y="110" width="168" height="160"/>
+    <circle cx="444" cy="136" r="15" class="num"/><text class="wt" x="439" y="141">3</text>
+    <text class="h" x="468" y="141">Persist</text>
+    <text class="t" x="436" y="170">Write file to Spool</text>
+    <text class="t" x="436" y="190">+ index to database</text>
+    <text class="s" x="436" y="218">Only then success</text>
+    <text class="s" x="436" y="236">is returned to sender</text>
+
+    <rect class="card" x="610" y="110" width="168" height="160"/>
+    <circle cx="634" cy="136" r="15" class="num"/><text class="wt" x="629" y="141">4</text>
+    <text class="h" x="658" y="141">Route</text>
+    <text class="t" x="626" y="170">Match enabled rules</text>
+    <text class="t" x="626" y="190">by priority</text>
+    <text class="s" x="626" y="218">Conditions such as</text>
+    <text class="s" x="626" y="236">calling AE or modality</text>
+
+    <rect class="card" x="800" y="110" width="168" height="160"/>
+    <circle cx="824" cy="136" r="15" class="num"/><text class="wt" x="819" y="141">5</text>
+    <text class="h" x="848" y="141">Deliver</text>
+    <text class="t" x="816" y="170">C-STORE to target</text>
+    <text class="t" x="816" y="190">with retry/backoff</text>
+    <text class="s" x="816" y="218">Pause, resume, retry,</text>
+    <text class="s" x="816" y="236">Dead Letter visibility</text>
+
+    <rect class="card" x="990" y="110" width="170" height="160"/>
+    <circle cx="1014" cy="136" r="15" class="num"/><text class="wt" x="1009" y="141">6</text>
+    <text class="h" x="1038" y="141">Arrive</text>
+    <text class="t" x="1006" y="170">Destination PACS / SCP</text>
+    <text class="t" x="1006" y="190">receives the object</text>
+    <text class="s" x="1006" y="218">Job marked Delivered;</text>
+    <text class="s" x="1006" y="236">result is audited</text>
+  </g>
+  <path class="line" d="M208,190 L222,190" marker-end="url(#arrow)"/>
+  <path class="line" d="M398,190 L412,190" marker-end="url(#arrow)"/>
+  <path class="line" d="M588,190 L602,190" marker-end="url(#arrow)"/>
+  <path class="line" d="M778,190 L792,190" marker-end="url(#arrow)"/>
+  <path class="line" d="M968,190 L982,190" marker-end="url(#arrow)"/>
+
+  <!-- Reject callout -->
+  <rect x="40" y="300" width="520" height="72" rx="12" class="alert"/>
+  <text class="h" x="58" y="328" style="fill:#b91c1c">Never a fake success</text>
+  <text class="t" x="58" y="350">Critical / full volume, reserve breach, or database write failure → receive rejected or aborted (DICOM failure), no job created.</text>
+
+  <!-- Post-delivery lifecycle -->
+  <rect x="590" y="300" width="570" height="72" rx="12" fill="#f0fdfa" stroke="#0d9488"/>
+  <text class="h" x="608" y="328" style="fill:#0f766e">After delivery — optional, off by default</text>
+  <text class="t" x="608" y="350">Archive copy → verify size + SHA-256 → mark Verified → cleanup only when policy allows; restore rebuilds delivery jobs.</text>
+
+  <!-- Lifecycle strip -->
+  <text class="h" x="40" y="425">Lifecycle pipeline (optional archive &amp; cleanup)</text>
+  <rect class="card" x="40" y="445" width="230" height="95"/>
+  <text class="h" x="58" y="475">Local Spool copy</text>
+  <text class="t" x="58" y="497">Persisted · primary copy</text>
+  <text class="s" x="58" y="519">retention default 90 days</text>
+  <path class="tline" d="M270,492 L306,492" marker-end="url(#arrowT)"/>
+  <rect class="card" x="314" y="445" width="250" height="95"/>
+  <text class="h" x="332" y="475">Remote archive copy</text>
+  <text class="t" x="332" y="497">Written to mounted SMB/NFS</text>
+  <text class="s" x="332" y="519">size + checksum verified</text>
+  <path class="tline" d="M564,492 L600,492" marker-end="url(#arrowT)"/>
+  <rect class="card" x="608" y="445" width="250" height="95"/>
+  <text class="h" x="626" y="475">Verified state</text>
+  <text class="t" x="626" y="497">Archive copy = Verified</text>
+  <text class="s" x="626" y="519">evidence for safe cleanup</text>
+  <path class="tline" d="M858,492 L894,492" marker-end="url(#arrowT)"/>
+  <rect class="card" x="902" y="445" width="258" height="95"/>
+  <text class="h" x="920" y="475">Cleanup / restore</text>
+  <text class="t" x="920" y="497">Cleanup writes records first</text>
+  <text class="s" x="920" y="519">Restore needs a Verified copy</text>
+
+  <rect x="40" y="572" width="1120" height="66" rx="12" class="card"/>
+  <text class="h" x="58" y="600">Full visibility in the console</text>
+  <text class="t" x="58" y="622">Dashboard · Nodes · Routes · Transfers · Objects · Storage · Archive · Research Export · Audit Logs — every step is traceable.</text>
+  <text class="s" x="1060" y="662">V1.0.0</text>
+</svg>

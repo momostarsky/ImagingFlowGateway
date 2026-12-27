@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 680" role="img" aria-labelledby="title desc">
+  <title id="title">ImagingFlow Gateway 1.0 function architecture</title>
+  <desc id="desc">DICOM modalities send C-STORE to the gateway; gateway stores metadata in PostgreSQL and files in Spool, routes and delivers to a destination PACS; administrators use the management console; optional archive and research export extend the core.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#334155"/></marker>
+    <marker id="arrowBlue" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#2563eb"/></marker>
+    <style>
+      .bg{fill:#f8fafc}.card{fill:#ffffff;stroke:#cbd5e1;stroke-width:1.5;rx:14}
+      .gw{fill:#eff6ff;stroke:#2563eb;stroke-width:2;rx:18}.inner{fill:#ffffff;stroke:#93c5fd;stroke-width:1.5;rx:10}
+      .blue{fill:#2563eb}.teal{fill:#0d9488}.amber{fill:#d97706}.red{fill:#dc2626}.slate{fill:#334155}
+      .title{font:700 26px Arial,Helvetica,sans-serif;fill:#0f172a}.h{font:700 16px Arial,Helvetica,sans-serif;fill:#0f172a}
+      .t{font:14px Arial,Helvetica,sans-serif;fill:#334155}.s{font:12px Arial,Helvetica,sans-serif;fill:#64748b}
+      .wt{font:700 15px Arial,Helvetica,sans-serif;fill:#ffffff}.ws{font:12px Arial,Helvetica,sans-serif;fill:#e2e8f0}
+      .lbl{font:12px Arial,Helvetica,sans-serif;fill:#475569}.dash{stroke:#64748b;stroke-width:2;stroke-dasharray:7 5;fill:none}
+      .line{stroke:#334155;stroke-width:2.2;fill:none}.bline{stroke:#2563eb;stroke-width:2.2;fill:none}
+    </style>
+  </defs>
+  <rect class="bg" width="1200" height="680"/>
+  <text class="title" x="40" y="44">ImagingFlow Gateway 1.0 — Function Architecture</text>
+  <text class="s" x="40" y="68">Local reliability layer between DICOM senders and destination systems · V1.0.0</text>
+
+  <!-- Sender -->
+  <rect class="card" x="40" y="130" width="200" height="150"/>
+  <rect x="40" y="130" width="200" height="34" rx="14" class="blue"/>
+  <rect x="40" y="150" width="200" height="14" fill="#2563eb"/>
+  <text class="wt" x="60" y="153">DICOM Modalities</text>
+  <text class="h" x="60" y="198" font-size="18">CT · MR · CR · US</text>
+  <text class="t" x="60" y="228">DICOM SCU</text>
+  <text class="s" x="60" y="252">sends C-ECHO / C-STORE</text>
+
+  <path class="line" d="M240,205 L330,205" marker-end="url(#arrow)"/>
+  <text class="lbl" x="244" y="190">C-STORE</text>
+  <text class="lbl" x="247" y="228">:11112 (TLS optional)</text>
+
+  <!-- Browser -->
+  <rect class="card" x="40" y="400" width="200" height="110"/>
+  <text class="h" x="60" y="432">Admin Browser</text>
+  <text class="t" x="60" y="458">Web console + REST API</text>
+  <text class="s" x="60" y="482">LAN / VPN only</text>
+  <path class="line" d="M240,455 L350,455" marker-end="url(#arrow)"/>
+  <text class="lbl" x="248" y="442">HTTPS / HTTP :5080</text>
+
+  <!-- Gateway -->
+  <rect class="gw" x="350" y="85" width="500" height="405"/>
+  <text class="h" x="372" y="116" style="font-size:19px">ImagingFlow Gateway (Linux x64)</text>
+  <text class="s" x="372" y="136">API Host + Worker Host · non-root process · local Spool + PostgreSQL</text>
+
+  <rect class="inner" x="372" y="152" width="456" height="58"/>
+  <text class="h" x="388" y="176">DICOM Listener</text>
+  <text class="t" x="388" y="197">C-ECHO · C-STORE · AE Title filtering · optional DICOM TLS / mTLS</text>
+
+  <rect class="inner" x="372" y="226" width="218" height="86"/>
+  <text class="h" x="388" y="250">Spool (local disk)</text>
+  <text class="t" x="388" y="272">Atomic receive</text>
+  <text class="t" x="388" y="292">Capacity guard + reserve</text>
+
+  <rect class="inner" x="610" y="226" width="218" height="86"/>
+  <text class="h" x="626" y="250">Routing + Delivery Queue</text>
+  <text class="t" x="626" y="272">Priority rules · conditions</text>
+  <text class="t" x="626" y="292">Retry · backoff · Dead Letter</text>
+
+  <rect class="inner" x="372" y="328" width="218" height="86"/>
+  <text class="h" x="388" y="352">Archive &amp; Cleanup Worker</text>
+  <text class="t" x="388" y="374">Verify before cleanup</text>
+  <text class="t" x="388" y="394">Opt-in, default OFF</text>
+
+  <rect class="inner" x="610" y="328" width="218" height="86"/>
+  <text class="h" x="626" y="352">Research Export</text>
+  <text class="t" x="626" y="374">De-identification profile</text>
+  <text class="t" x="626" y="394">Fail-closed validator</text>
+
+  <rect x="372" y="430" width="456" height="42" rx="10" class="blue"/>
+  <text class="wt" x="388" y="456">Management API + Web Console :5080 · audit · metrics · health</text>
+
+  <!-- Destination -->
+  <rect class="card" x="920" y="140" width="240" height="125"/>
+  <text class="h" x="940" y="172">Destination PACS / SCP</text>
+  <text class="t" x="940" y="198">Existing DICOM archive</text>
+  <text class="s" x="940" y="222">C-STORE delivery · optional TLS</text>
+  <path class="line" d="M850,203 L912,203" marker-end="url(#arrow)"/>
+  <text class="lbl" x="850" y="188">C-STORE</text>
+
+  <!-- Database -->
+  <path class="card" d="M920,330 L1160,330 L1160,425 Q1040,455 920,425 Z" fill="#f0fdfa" stroke="#0d9488"/>
+  <text class="h" x="940" y="365">PostgreSQL 16</text>
+  <text class="t" x="940" y="389">objects · transfer jobs · policies</text>
+  <text class="t" x="940" y="409">audit · alerts · configuration</text>
+  <path class="dash" d="M850,372 L912,372" marker-end="url(#arrow)"/>
+  <path class="dash" d="M912,398 L850,398" marker-end="url(#arrow)"/>
+  <text class="lbl" x="872" y="360">metadata</text>
+
+  <!-- Optional archive -->
+  <rect class="card" x="920" y="490" width="240" height="90" stroke-dasharray="7 5" fill="#fffbeb" stroke="#d97706"/>
+  <text class="h" x="940" y="520">Mounted Archive (optional)</text>
+  <text class="t" x="940" y="542">SMB / NFS mount</text>
+  <text class="s" x="940" y="562">verified remote copy for restore</text>
+  <path class="dash" d="M825,414 C890,440 900,535 912,535" marker-end="url(#arrowBlue)"/>
+  <text class="lbl" x="852" y="492">archive / restore</text>
+
+  <!-- Legend -->
+  <line x1="40" y1="610" x2="90" y2="610" class="line"/>
+  <text class="lbl" x="98" y="614">DICOM / core data flow</text>
+  <line x1="290" y1="610" x2="340" y2="610" class="dash"/>
+  <text class="lbl" x="348" y="614">Database / admin / optional paths</text>
+  <text class="s" x="40" y="648">Safety rule: never report success before the object and metadata are durably stored. Never delete the only local copy before a verified archive exists.</text>
+</svg>

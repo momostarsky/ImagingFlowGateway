@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" role="img" aria-labelledby="title desc">
+  <title id="title">Backup and restore</title>
+  <desc id="desc">Backup creates database dump, redacted configuration snapshot and manifest with checksums. Restore targets an empty environment or requires explicit force; it verifies Spool consistency and reports missing, extra and mismatched files.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#334155"/></marker>
+    <style>
+      .bg{fill:#f8fafc}.card{fill:#ffffff;stroke:#cbd5e1;stroke-width:1.5;rx:14}
+      .title{font:700 26px Arial,Helvetica,sans-serif;fill:#0f172a}.h{font:700 16px Arial,Helvetica,sans-serif;fill:#0f172a}
+      .t{font:13px Arial,Helvetica,sans-serif;fill:#334155}.s{font:12px Arial,Helvetica,sans-serif;fill:#64748b}
+      .wt{font:700 14px Arial,Helvetica,sans-serif;fill:#ffffff}
+      .blue{fill:#2563eb}.teal{fill:#0d9488}.red{fill:#dc2626}.amber{fill:#d97706}
+      .line{stroke:#334155;stroke-width:2.2;fill:none}
+      .panel{fill:#ffffff;stroke:#cbd5e1;stroke-width:1.5;rx:16}
+    </style>
+  </defs>
+  <rect class="bg" width="1200" height="700"/>
+  <text class="title" x="40" y="44">Backup &amp; restore — protect the database and the Spool files together</text>
+  <text class="s" x="40" y="68">A backup captures the database and a redacted configuration snapshot; the Spool holds the DICOM files. Restore validates them against each other and reports differences.</text>
+
+  <!-- Backup panel -->
+  <rect class="panel" x="40" y="92" width="530" height="480"/>
+  <rect x="40" y="92" width="530" height="40" rx="16" class="blue"/><rect x="40" y="116" width="530" height="16" class="blue"/>
+  <text class="wt" x="60" y="118" style="font-size:16px">1 · Backup (before upgrades and on schedule)</text>
+
+  <rect class="card" x="66" y="158" width="210" height="66"/>
+  <text class="h" x="84" y="184">Admin / ops script</text>
+  <text class="s" x="84" y="204">backup.sh · POST /api/v1/backup</text>
+  <path class="line" d="M276,191 L320,191" marker-end="url(#arrow)"/>
+
+  <rect class="card" x="328" y="150" width="220" height="82"/>
+  <text class="h" x="346" y="176">Backup folder</text>
+  <text class="t" x="346" y="198">database.dump (custom format)</text>
+  <text class="t" x="346" y="216">config.json (secrets removed)</text>
+  <text class="t" x="346" y="234">manifest.json (version + SHA-256)</text>
+
+  <rect class="card" x="66" y="258" width="210" height="74"/>
+  <text class="h" x="84" y="286">Excluded by design</text>
+  <text class="t" x="84" y="308">Key ring · de-identification</text>
+  <text class="t" x="84" y="326">mapping data (not in backup)</text>
+  <path class="line" d="M276,295 L320,295" marker-end="url(#arrow)"/>
+  <rect class="card" x="328" y="258" width="220" height="74" fill="#fffbeb" stroke="#d97706"/>
+  <text class="h" x="346" y="286" style="fill:#92400e">Store separately</text>
+  <text class="t" x="346" y="308">Copy backup folder to</text>
+  <text class="t" x="346" y="326">off-host / protected storage</text>
+
+  <rect class="card" x="66" y="360" width="482" height="178" fill="#f0fdfa" stroke="#0d9488"/>
+  <text class="h" x="84" y="390" style="fill:#0f766e">Golden rules</text>
+  <text class="t" x="84" y="418">• Always back up before an upgrade or configuration change.</text>
+  <text class="t" x="84" y="442">• Keep backup files and Spool files together for restore validation.</text>
+  <text class="t" x="84" y="466">• Record the backup ID / folder name in the maintenance log.</text>
+  <text class="t" x="84" y="490">• Test a restore regularly in a non-production environment.</text>
+  <text class="t" x="84" y="514">• A backup is not complete until a restore has been rehearsed.</text>
+
+  <!-- Restore panel -->
+  <rect class="panel" x="610" y="92" width="550" height="480"/>
+  <rect x="610" y="92" width="550" height="40" rx="16" class="teal"/><rect x="610" y="116" width="550" height="16" class="teal"/>
+  <text class="wt" x="630" y="118" style="font-size:16px">2 · Restore into a clean environment</text>
+
+  <rect class="card" x="636" y="150" width="210" height="66"/>
+  <text class="h" x="654" y="176">Prepare target</text>
+  <text class="s" x="654" y="196">install · configure · migrate · start</text>
+  <path class="line" d="M846,183 L890,183" marker-end="url(#arrow)"/>
+
+  <rect class="card" x="898" y="150" width="238" height="66" fill="#eff6ff" stroke="#2563eb"/>
+  <text class="h" x="916" y="176">Is the target empty?</text>
+  <text class="s" x="916" y="196">No + no force → 409 RESTORE_TARGET_NOT_EMPTY</text>
+
+  <rect class="card" x="636" y="246" width="500" height="74"/>
+  <text class="h" x="654" y="274">Restore check order</text>
+  <text class="t" x="654" y="296">Manifest &amp; SHA-256 → migration compatibility → target state → pg_restore → consistency report</text>
+
+  <rect class="card" x="636" y="344" width="500" height="84"/>
+  <text class="h" x="654" y="372">Consistency report — review with a human</text>
+  <text class="t" x="654" y="394">missingFiles []  ·  extraFiles []  ·  checksumMismatches []</text>
+  <text class="s" x="654" y="414">Extra Spool files newer than the backup are reported, never silently deleted.</text>
+
+  <rect class="card" x="636" y="450" width="500" height="88" fill="#fffbeb" stroke="#d97706"/>
+  <text class="h" x="654" y="478" style="fill:#92400e">After restore</text>
+  <text class="t" x="654" y="500">Restore excluded key ring / mapping material separately, or re-initialize as documented.</text>
+  <text class="t" x="654" y="520">Verify login, objects, storage status, health and one test delivery.</text>
+
+  <rect x="40" y="596" width="1120" height="64" rx="12" class="card"/>
+  <text class="h" x="60" y="624">Upgrade sequence:</text>
+  <text class="t" x="206" y="624">backup → stop services → install new release → migrate → start → health check → test object.</text>
+  <text class="t" x="60" y="646">Rollback: switch back to the previous release, restore the pre-upgrade backup when needed, and review the consistency report.</text>
+</svg>

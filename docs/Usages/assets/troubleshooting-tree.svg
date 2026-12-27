@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">Common troubleshooting tree for non-IT staff</title>
+  <desc id="desc">Four simple branches: web page or login issue, images not arriving or not delivered, storage or certificate warnings, and archive/research/backup issues. Each branch lists what to check and when to call IT.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#64748b"/></marker>
+    <style>
+      .bg{fill:#f8fafc}.title{font:700 26px Arial,Helvetica,sans-serif;fill:#0f172a}
+      .h{font:700 15px Arial,Helvetica,sans-serif;fill:#0f172a}.t{font:13px Arial,Helvetica,sans-serif;fill:#334155}
+      .s{font:12px Arial,Helvetica,sans-serif;fill:#64748b}.wt{font:700 14px Arial,Helvetica,sans-serif;fill:#ffffff}
+      .blue{fill:#2563eb}.teal{fill:#0d9488}.amber{fill:#d97706}.red{fill:#dc2626}.slate{fill:#475569}
+      .col{fill:#ffffff;stroke:#cbd5e1;stroke-width:1.5;rx:16}.box{fill:#f8fafc;stroke:#e2e8f0;rx:10}
+      .line{stroke:#64748b;stroke-width:2;fill:none}
+    </style>
+  </defs>
+  <rect class="bg" width="1200" height="760"/>
+  <text class="title" x="40" y="44">Troubleshooting tree — simple checks before calling IT</text>
+  <text class="s" x="40" y="68">Rule of thumb: check the simple things first, write down what you see, and never delete data or bypass a security warning.</text>
+
+  <!-- Start -->
+  <rect x="450" y="88" width="300" height="46" rx="23" class="slate"/>
+  <text class="wt" x="492" y="117" style="font-size:16px">Something is not working</text>
+  <path class="line" d="M450,111 L270,111 L270,142" marker-end="url(#arrow)"/>
+  <path class="line" d="M600,134 L600,142" marker-end="url(#arrow)"/>
+  <path class="line" d="M750,111 L930,111 L930,142" marker-end="url(#arrow)"/>
+
+  <!-- Column 1 -->
+  <rect class="col" x="40" y="150" width="270" height="430"/>
+  <rect x="40" y="150" width="270" height="42" rx="16" class="blue"/><rect x="40" y="174" width="270" height="18" class="blue"/>
+  <text class="wt" x="58" y="178">A · Page or login problem</text>
+  <rect class="box" x="56" y="208" width="238" height="54"/>
+  <text class="t" x="70" y="230" style="font-weight:700">1. Check network / address</text>
+  <text class="s" x="70" y="248">VPN connected? URL from IT?</text>
+  <rect class="box" x="56" y="274" width="238" height="62"/>
+  <text class="t" x="70" y="296" style="font-weight:700">2. Service healthy?</text>
+  <text class="s" x="70" y="314">IT checks /health/live and</text>
+  <text class="s" x="70" y="330">/health/ready = ready</text>
+  <rect class="box" x="56" y="348" width="238" height="62"/>
+  <text class="t" x="70" y="370" style="font-weight:700">3. Login rejected?</text>
+  <text class="s" x="70" y="388">5 wrong attempts lock account</text>
+  <text class="s" x="70" y="404">for 15 minutes, then retry</text>
+  <rect class="box" x="56" y="422" width="238" height="62"/>
+  <text class="t" x="70" y="444" style="font-weight:700">4. Account disabled or forgot password?</text>
+  <text class="s" x="70" y="462">Admin resets password or</text>
+  <text class="s" x="70" y="478">enables account in Settings</text>
+  <text class="s" x="58" y="514">Escalate: screenshot + time +</text>
+  <text class="s" x="58" y="532">exact message · never send password</text>
+  <text class="s" x="58" y="558">status names: live / ready / degraded</text>
+
+  <!-- Column 2 -->
+  <rect class="col" x="326" y="150" width="270" height="430"/>
+  <rect x="326" y="150" width="270" height="42" rx="16" class="teal"/><rect x="326" y="174" width="270" height="18" class="teal"/>
+  <text class="wt" x="344" y="178">B · Images not arriving / sent</text>
+  <rect class="box" x="342" y="208" width="238" height="62"/>
+  <text class="t" x="356" y="230" style="font-weight:700">1. Sender settings</text>
+  <text class="s" x="356" y="248">Destination IP, port 11112,</text>
+  <text class="s" x="356" y="264">AE Title, calling AE allowed?</text>
+  <rect class="box" x="342" y="282" width="238" height="62"/>
+  <text class="t" x="356" y="304" style="font-weight:700">2. Storage status</text>
+  <text class="s" x="356" y="322">Green or Yellow? Red = receiving</text>
+  <text class="s" x="356" y="338">stopped; call IT immediately.</text>
+  <rect class="box" x="342" y="356" width="238" height="62"/>
+  <text class="t" x="356" y="378" style="font-weight:700">3. Transfer row</text>
+  <text class="s" x="356" y="396">Check RetryWait / Failed /</text>
+  <text class="s" x="356" y="412">Dead Letter; retry after destination up</text>
+  <rect class="box" x="342" y="430" width="238" height="62"/>
+  <text class="t" x="356" y="452" style="font-weight:700">4. Destination test</text>
+  <text class="s" x="356" y="470">Nodes → C-ECHO to PACS;</text>
+  <text class="s" x="356" y="486">if it fails, contact PACS/IT</text>
+  <text class="s" x="344" y="514">Escalate: sender AE, time, modality,</text>
+  <text class="s" x="344" y="532">error text / object or study UID</text>
+
+  <!-- Column 3 -->
+  <rect class="col" x="612" y="150" width="270" height="430"/>
+  <rect x="612" y="150" width="270" height="42" rx="16" class="amber"/><rect x="612" y="174" width="270" height="18" class="amber"/>
+  <text class="wt" x="630" y="178">C · Storage or certificate warning</text>
+  <rect class="box" x="628" y="208" width="238" height="62"/>
+  <text class="t" x="642" y="230" style="font-weight:700">Free space below 20%</text>
+  <text class="s" x="642" y="248">Yellow = plan expansion / archive</text>
+  <text class="s" x="642" y="264">now; do not wait until red</text>
+  <rect class="box" x="628" y="282" width="238" height="70"/>
+  <text class="t" x="642" y="304" style="font-weight:700">Free space below 10%</text>
+  <text class="s" x="642" y="322">Red = reception stopped. IT frees</text>
+  <text class="s" x="642" y="338">space, then Recovery returns to</text>
+  <text class="s" x="642" y="352">Normal automatically.</text>
+  <rect class="box" x="628" y="364" width="238" height="62"/>
+  <text class="t" x="642" y="386" style="font-weight:700">Never delete Spool / DB files</text>
+  <text class="s" x="642" y="404">Use the Storage page and call IT.</text>
+  <text class="s" x="642" y="420">Cleanup is OFF by default.</text>
+  <rect class="box" x="628" y="438" width="238" height="62"/>
+  <text class="t" x="642" y="460" style="font-weight:700">Browser / DICOM certificate error</text>
+  <text class="s" x="642" y="478">Stop. Do not click “continue anyway”.</text>
+  <text class="s" x="642" y="494">Call IT; check expiry, SAN, NTP.</text>
+  <text class="s" x="630" y="532">No “skip validation” switch exists.</text>
+
+  <!-- Column 4 -->
+  <rect class="col" x="898" y="150" width="262" height="430"/>
+  <rect x="898" y="150" width="262" height="42" rx="16" class="slate"/><rect x="898" y="174" width="262" height="18" class="slate"/>
+  <text class="wt" x="916" y="178">D · Archive / Export / Backup</text>
+  <rect class="box" x="914" y="208" width="230" height="62"/>
+  <text class="t" x="928" y="230" style="font-weight:700">Archive task failed?</text>
+  <text class="s" x="928" y="248">Local copy is kept; check mounted</text>
+  <text class="s" x="928" y="264">archive space, permissions, network</text>
+  <rect class="box" x="914" y="282" width="230" height="70"/>
+  <text class="t" x="928" y="304" style="font-weight:700">Restore finds no copy?</text>
+  <text class="s" x="928" y="322">Only Verified copies can restore;</text>
+  <text class="s" x="928" y="338">confirm study / series UID and</text>
+  <text class="s" x="928" y="352">ask IT to check archive status</text>
+  <rect class="box" x="914" y="364" width="230" height="70"/>
+  <text class="t" x="928" y="386" style="font-weight:700">Research export blocked?</text>
+  <text class="s" x="928" y="404">Read message: burned-in risk, validation</text>
+  <text class="s" x="928" y="420">or capacity. Do not bypass; ask</text>
+  <text class="s" x="928" y="434">admin / qualified staff.</text>
+  <rect class="box" x="914" y="446" width="230" height="62"/>
+  <text class="t" x="928" y="468" style="font-weight:700">Backup or restore error?</text>
+  <text class="s" x="928" y="486">Check backup disk and logs;</text>
+  <text class="s" x="928" y="502">409 means target is not empty.</text>
+  <text class="s" x="916" y="540">Escalate with backup ID / job ID.</text>
+
+  <!-- Bottom strip -->
+  <rect x="40" y="604" width="1120" height="118" rx="14" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text class="h" x="60" y="636">Calling IT — what to include (and what never to send)</text>
+  <text class="t" x="60" y="662">Include: time of issue · what you were doing · exact error text or code · screenshot · AE Title / object or study UID · backup or job ID.</text>
+  <text class="t" x="60" y="686">Never send: passwords, API tokens, private keys or license files · real patient data through unapproved e-mail or chat.</text>
+  <text class="s" x="60" y="710">If in doubt, stop and call IT before changing settings or deleting files.</text>
+</svg>

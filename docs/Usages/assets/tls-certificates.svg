@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" role="img" aria-labelledby="title desc">
+  <title id="title">Certificate and TLS security configuration</title>
+  <desc id="desc">Two secure channels: browser to management API over HTTPS TLS 1.2 or 1.3, and DICOM TLS between modalities, gateway and destination. Certificates must be CA-signed, match hostname or IP SAN, be time-synchronized, and private keys kept read-only.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#334155"/></marker>
+    <style>
+      .bg{fill:#f8fafc}.card{fill:#ffffff;stroke:#cbd5e1;stroke-width:1.5;rx:14}
+      .title{font:700 26px Arial,Helvetica,sans-serif;fill:#0f172a}.h{font:700 16px Arial,Helvetica,sans-serif;fill:#0f172a}
+      .t{font:13px Arial,Helvetica,sans-serif;fill:#334155}.s{font:12px Arial,Helvetica,sans-serif;fill:#64748b}
+      .wt{font:700 14px Arial,Helvetica,sans-serif;fill:#ffffff}
+      .blue{fill:#2563eb}.teal{fill:#0d9488}.red{fill:#dc2626}
+      .line{stroke:#334155;stroke-width:2.2;fill:none}
+      .panel{fill:#ffffff;stroke:#cbd5e1;stroke-width:1.5;rx:16}
+    </style>
+  </defs>
+  <rect class="bg" width="1200" height="700"/>
+  <text class="title" x="40" y="44">Certificates &amp; TLS — two protected channels</text>
+  <text class="s" x="40" y="68">TLS is optional in controlled LAN trials and strongly recommended before wider network exposure. There is no “skip certificate validation” switch.</text>
+
+  <!-- Left panel -->
+  <rect class="panel" x="40" y="92" width="540" height="430"/>
+  <rect x="40" y="92" width="540" height="40" rx="16" class="blue"/><rect x="40" y="116" width="540" height="16" class="blue"/>
+  <text class="wt" x="60" y="118" style="font-size:16px">A · Admin Web / API — HTTPS (browser ↔ API)</text>
+
+  <rect class="card" x="70" y="160" width="150" height="70"/>
+  <text class="h" x="88" y="188">Browser</text>
+  <text class="s" x="88" y="208">admin console</text>
+
+  <path class="line" d="M220,195 L350,195" marker-end="url(#arrow)"/>
+  <text class="s" x="232" y="184">HTTPS · TLS 1.2 / 1.3</text>
+
+  <rect class="card" x="358" y="160" width="192" height="70"/>
+  <text class="h" x="376" y="188">Gateway API</text>
+  <text class="s" x="376" y="208">:port (configured)</text>
+
+  <text class="h" x="70" y="272">Settings</text>
+  <text class="t" x="70" y="298">• Api__ListenUrl = https://server:&lt;port&gt;</text>
+  <text class="t" x="70" y="322">• Security__Https__CertificatePath</text>
+  <text class="t" x="70" y="346">• Security__Https__CertificatePassword (secret only)</text>
+  <text class="t" x="70" y="370">• RequireHttps / HSTS / HTTP redirect port optional</text>
+  <text class="t" x="70" y="402">Certificate must be CA-signed, unexpired, contain the DNS/IP SAN</text>
+  <text class="t" x="70" y="426">used by staff, and be readable only by the service account.</text>
+  <text class="t" x="70" y="458">Renewal: write temp file → set permissions → atomic mv →</text>
+  <text class="t" x="70" y="482">restart API service → verify with browser / openssl.</text>
+  <rect x="70" y="500" width="478" height="44" rx="10" fill="#fef2f2" stroke="#dc2626"/>
+  <text class="s" x="84" y="527" style="fill:#b91c1c">Password-protected PFX or PEM + key · never commit or e-mail the private key.</text>
+
+  <!-- Right panel -->
+  <rect class="panel" x="620" y="92" width="540" height="430"/>
+  <rect x="620" y="92" width="540" height="40" rx="16" class="teal"/><rect x="620" y="116" width="540" height="16" class="teal"/>
+  <text class="wt" x="640" y="118" style="font-size:16px">B · DICOM communication — TLS / mTLS</text>
+
+  <rect class="card" x="640" y="160" width="136" height="76"/>
+  <text class="h" x="656" y="188">Modality</text>
+  <text class="s" x="656" y="208">DICOM SCU</text>
+
+  <path class="line" d="M776,198 L830,198" marker-end="url(#arrow)"/>
+  <text class="s" x="778" y="186">TLS</text>
+
+  <rect class="card" x="838" y="160" width="150" height="76"/>
+  <text class="h" x="854" y="188">Gateway</text>
+  <text class="s" x="854" y="208">:11112</text>
+
+  <path class="line" d="M988,198 L1030,198" marker-end="url(#arrow)"/>
+  <text class="s" x="990" y="186">TLS</text>
+
+  <rect class="card" x="1038" y="160" width="104" height="76"/>
+  <text class="h" x="1054" y="188">PACS</text>
+  <text class="s" x="1054" y="208">SCP</text>
+
+  <text class="h" x="640" y="272">Settings (Security:Tls)</text>
+  <text class="t" x="640" y="298">• Enabled, CertificatePath, CertificatePassword (secret)</text>
+  <text class="t" x="640" y="322">• TrustedCaPath, Protocols = Tls12 / Tls13</text>
+  <text class="t" x="640" y="346">• RequireClientCertificate (mTLS) optional</text>
+  <text class="t" x="640" y="370">• Destination node: UseTls = true; certificate hostname must match</text>
+  <text class="t" x="640" y="402">Certificate rotation is checked periodically: a new valid certificate</text>
+  <text class="t" x="640" y="426">is swapped in without breaking active transfers; failed rotation keeps</text>
+  <text class="t" x="640" y="450">the old certificate and raises a critical alert.</text>
+  <rect x="640" y="476" width="502" height="44" rx="10" fill="#eff6ff" stroke="#2563eb"/>
+  <text class="s" x="654" y="503" style="fill:#1d4ed8">Whitelisted certificate fingerprints still require a valid expiry date and are audited.</text>
+
+  <!-- Bottom checklist -->
+  <rect class="card" x="40" y="548" width="1120" height="110"/>
+  <text class="h" x="60" y="580">Before go-live — certificate checklist</text>
+  <text class="t" x="60" y="608">☐ CA-signed certificate  ☐ SAN matches server name / IP  ☐ certificate and private key permissions 0600/0640  ☐ NTP time synchronization</text>
+  <text class="t" x="60" y="632">☐ Both ends tested (browser padlock + DICOM TLS handshake with test tool / vendor)  ☐ Renewal reminder set 30 days ahead  ☐ backup of certificate procedure (not the key by e-mail)</text>
+  <text class="s" x="60" y="652">If a certificate error appears, stop and contact IT. A browser warning is a signal, not a button to ignore.</text>
+</svg>

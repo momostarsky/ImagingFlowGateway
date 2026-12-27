@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
+  <title id="title">Installation flow</title>
+  <desc id="desc">Six installation stages from prerequisites through package verification, install, configuration, migration, start and health check, to first login and test.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#2563eb"/></marker>
+    <style>
+      .bg{fill:#f8fafc}.card{fill:#ffffff;stroke:#cbd5e1;stroke-width:1.5;rx:14}
+      .title{font:700 26px Arial,Helvetica,sans-serif;fill:#0f172a}.h{font:700 15px Arial,Helvetica,sans-serif;fill:#0f172a}
+      .t{font:13px Arial,Helvetica,sans-serif;fill:#334155}.s{font:12px Arial,Helvetica,sans-serif;fill:#64748b}
+      .wt{font:700 14px Arial,Helvetica,sans-serif;fill:#ffffff}
+      .blue{fill:#2563eb}.teal{fill:#0d9488}.amber{fill:#d97706}
+      .line{stroke:#2563eb;stroke-width:2.4;fill:none}
+      .pre{fill:#ecfeff;stroke:#0891b2;stroke-width:1.5;rx:12}
+      .step{fill:#ffffff;stroke:#93c5fd;stroke-width:1.6;rx:16}
+    </style>
+  </defs>
+  <rect class="bg" width="1200" height="720"/>
+  <text class="title" x="40" y="44">Clean installation in six stages</text>
+  <text class="s" x="40" y="68">Native self-contained package (systemd) or Docker Compose. No .NET runtime needs to be installed on the target host for the native package.</text>
+
+  <!-- Prerequisites -->
+  <text class="h" x="40" y="104">Before you start — preparation checklist</text>
+  <rect class="pre" x="40" y="118" width="210" height="86"/>
+  <text class="h" x="56" y="146">Linux x64 host</text>
+  <text class="t" x="56" y="168">systemd, NTP time sync</text>
+  <text class="s" x="56" y="188">root / sudo for install</text>
+  <rect class="pre" x="266" y="118" width="210" height="86"/>
+  <text class="h" x="282" y="146">PostgreSQL 16</text>
+  <text class="t" x="282" y="168">dedicated user + database</text>
+  <text class="s" x="282" y="188">least privilege account</text>
+  <rect class="pre" x="492" y="118" width="210" height="86"/>
+  <text class="h" x="508" y="146">Network ports</text>
+  <text class="t" x="508" y="168">5080 admin (LAN/VPN)</text>
+  <text class="s" x="508" y="188">11112 DICOM · 5432 internal only</text>
+  <rect class="pre" x="718" y="118" width="210" height="86"/>
+  <text class="h" x="734" y="146">Storage volumes</text>
+  <text class="t" x="734" y="168">Spool data + backups</text>
+  <text class="s" x="734" y="188">RAID recommended · separate disks</text>
+  <rect class="pre" x="944" y="118" width="216" height="86"/>
+  <text class="h" x="960" y="146">Certificates &amp; time</text>
+  <text class="t" x="960" y="168">CA-signed certs (optional TLS)</text>
+  <text class="s" x="960" y="188">NTP clock accuracy</text>
+
+  <!-- Row 1 -->
+  <rect class="step" x="40" y="250" width="345" height="138"/>
+  <rect x="40" y="250" width="345" height="34" rx="16" class="blue"/><rect x="40" y="270" width="345" height="14" class="blue"/>
+  <text class="wt" x="58" y="273">1 · Verify package</text>
+  <text class="t" x="58" y="312">sha256sum -c &lt;package&gt;.sha256</text>
+  <text class="t" x="58" y="334">tar -xzf &lt;package&gt;.tar.gz</text>
+  <text class="s" x="58" y="360">Check manifest.json and SHA-256</text>
+
+  <path class="line" d="M385,318 L420,318" marker-end="url(#arrow)"/>
+  <rect class="step" x="428" y="250" width="345" height="138"/>
+  <rect x="428" y="250" width="345" height="34" rx="16" class="teal"/><rect x="428" y="270" width="345" height="14" class="teal"/>
+  <text class="wt" x="446" y="273">2 · Install</text>
+  <text class="t" x="446" y="312">sudo bash install.sh</text>
+  <text class="t" x="446" y="334">releases/&lt;version&gt; + current link</text>
+  <text class="s" x="446" y="360">Creates service user, env template (0600)</text>
+
+  <path class="line" d="M773,318 L808,318" marker-end="url(#arrow)"/>
+  <rect class="step" x="816" y="250" width="344" height="138"/>
+  <rect x="816" y="250" width="344" height="34" rx="16" class="amber"/><rect x="816" y="270" width="344" height="14" class="amber"/>
+  <text class="wt" x="834" y="273">3 · Configure</text>
+  <text class="t" x="834" y="312">Edit /etc/imagingflow/imagingflow.env</text>
+  <text class="t" x="834" y="334">DB · LAN URL · Spool/backup · TLS</text>
+  <text class="s" x="834" y="360">Initial admin bootstrap hash · ops API key</text>
+
+  <!-- Arrow down/zigzag -->
+  <path class="line" d="M988,388 L988,430 L212,430 L212,462" marker-end="url(#arrow)"/>
+
+  <!-- Row 2 -->
+  <rect class="step" x="40" y="470" width="345" height="138"/>
+  <rect x="40" y="470" width="345" height="34" rx="16" class="blue"/><rect x="40" y="490" width="345" height="14" class="blue"/>
+  <text class="wt" x="58" y="493">4 · Migrate database</text>
+  <text class="t" x="58" y="532">api/ImagingFlow.Gateway.ApiHost --migrate</text>
+  <text class="s" x="58" y="558">Compose: one-shot migrate service</text>
+  <text class="s" x="58" y="580">Must finish before API/Worker start</text>
+
+  <path class="line" d="M385,538 L420,538" marker-end="url(#arrow)"/>
+  <rect class="step" x="428" y="470" width="345" height="138"/>
+  <rect x="428" y="470" width="345" height="34" rx="16" class="teal"/><rect x="428" y="490" width="345" height="14" class="teal"/>
+  <text class="wt" x="446" y="493">5 · Start &amp; health check</text>
+  <text class="t" x="446" y="532">systemctl enable --now imagingflow-*.service</text>
+  <text class="t" x="446" y="554">/health/live then /health/ready</text>
+  <text class="s" x="446" y="580">Expect status = ready, 3 checks healthy</text>
+
+  <path class="line" d="M773,538 L808,538" marker-end="url(#arrow)"/>
+  <rect class="step" x="816" y="470" width="344" height="138"/>
+  <rect x="816" y="470" width="344" height="34" rx="16" class="amber"/><rect x="816" y="490" width="344" height="14" class="amber"/>
+  <text class="wt" x="834" y="493">6 · First login &amp; test</text>
+  <text class="t" x="834" y="532">http://&lt;server&gt;:5080/login</text>
+  <text class="t" x="834" y="554">Add destination node → C-ECHO</text>
+  <text class="s" x="834" y="580">Create route → send synthetic C-STORE</text>
+
+  <!-- Footer -->
+  <rect x="40" y="642" width="1120" height="52" rx="12" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text class="h" x="58" y="674" style="fill:#1d4ed8">Upgrade &amp; rollback:</text>
+  <text class="t" x="190" y="674">backup first → stop services → install new release → migrate → start → verify. Old releases/&lt;version&gt; are kept for rollback.</text>
+</svg>
