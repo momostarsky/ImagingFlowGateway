@@ -10,6 +10,37 @@ ImagingFlow Gateway 是部署在医院、影像中心、PACS 或医学 AI 系统
 
 > 当前进度：**M0–M8 全部完成，V1.0.0 本地发布归档完成**。在 M7 客户试用本地验证基础上，M8 完成缺陷冻结复核（P0/P1 清零，P2 遗留项 `M7-OBS-001`~`005` 书面延期至 V1.1 现场/预生产复核）、API/配置/错误码/审计动作契约快照冻结与 CI 自动比对、最终安全审查与依赖漏洞/许可证/SBOM 核对、DEID-001~011 与 EXP-001~006 证据归档及 [合规边界终稿](docs/compliance-boundary.md)、Docker 镜像（非 root/版本标签）与 Linux x64 自包含原生包双次构建可复现性验证，以及干净环境安装、`1.0.0-rc.1 → 1.0.0` 升级、回滚、OPS-001 备份恢复与容量规划演练（[m8-t3 演练记录](docs/verification/m8-t3-release-rehearsal.md)）；未在本机执行的 systemd 主机/现场 PACS/长稳项按 [known-issues.md](docs/known-issues.md) 与 [V1.1 规划基线](docs/v1.1-planning-baseline.md) 跟踪。详见 [发布说明](docs/release-notes-1.0.md)、[迁移指南](docs/migration-guide.md)、[契约冻结](docs/api-contract-freeze.md) 与 [工作台账](docs/ImagingFlowGatway工作台账与进度.md)。
 
+## 使用文档（User Guides）
+
+> 第一次使用本项目？请按 **安装部署手册 → 功能说明书 → 使用手册** 的顺序阅读；需要端到端跑通流程时参考 **DCMTK + TLS 使用示例**。
+
+### 简体中文
+
+| 文档 | 内容 |
+|---|---|
+| [安装部署手册](docs/Usages/zh-CN/安装部署手册.md) | 环境准备、安装包部署、配置、启动与升级 |
+| [功能说明书](docs/Usages/zh-CN/功能说明书.md) | 产品定位、核心能力、数据流与功能边界 |
+| [使用手册](docs/Usages/zh-CN/使用手册.md) | 面向非 IT 人员的日常操作指南（控制台、路由、任务与故障处理） |
+| [使用示例：DCMTK + 私有 CA + TLS 完整流程](docs/Usages/zh-CN/使用示例-DCMTK-TLS完整流程.md) | 从证书准备到接收、路由、转发的端到端实操示例 |
+
+### English
+
+| Document | Content |
+|---|---|
+| [Installation and Deployment Guide](docs/Usages/en/Installation-and-Deployment-Guide.md) | Prerequisites, package deployment, configuration, startup and upgrade |
+| [Function Manual](docs/Usages/en/Function-Manual.md) | Product positioning, core capabilities, data flow and boundaries |
+| [User Manual](docs/Usages/en/User-Manual.md) | Day-to-day operations for non-IT staff (console, routing, jobs, troubleshooting) |
+| [DCMTK + Private CA + TLS End-to-End Example](docs/Usages/en/DCMTK-TLS-End-to-End-Example.md) | Hands-on walkthrough from certificate setup to receive, route and forward |
+
+### Español
+
+| Documento | Contenido |
+|---|---|
+| [Manual de Instalación y Despliegue](docs/Usages/es/Manual-de-Instalación-y-Despliegue.md) | Requisitos previos, despliegue del paquete, configuración, arranque y actualización |
+| [Manual de Funciones](docs/Usages/es/Manual-de-Funciones.md) | Posicionamiento del producto, capacidades principales, flujo de datos y límites |
+| [Manual de Usuario](docs/Usages/es/Manual-de-Usuario.md) | Guía de operación diaria para personal no técnico (consola, enrutamiento, tareas y solución de problemas) |
+| [Ejemplo completo DCMTK + CA privada + TLS](docs/Usages/es/Ejemplo-Completo-DCMTK-TLS.md) | Ejemplo práctico de extremo a extremo: certificados, recepción, enrutamiento y reenvío |
+
 ## 1. 架构概览
 
 - 技术栈：.NET 10（C# latest）、ASP.NET Core Minimal API、Worker Service、PostgreSQL 16 + EF Core 10（Npgsql）、fo-dicom 5.2.6、fo-dicom.Codecs 6.1.3（Efferent Health 跨平台编解码器）。
